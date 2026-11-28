@@ -351,6 +351,177 @@ export function runRoomStoreContract(
       );
     });
 
+    // ai-host: claimAiSlot(部屋ごとの間隔と、UTC 日ごとの上限を 1 つの原子的な操作で確保する)。
+    // 時刻はすべて引数で与える。部屋の expiresAt は見ない契約なので、遠い将来にして実際の TTL に消されないようにする。
+    describe('claimAiSlot', () => {
+      const WINDOW_MS = 20_000;
+      const T0 = Date.UTC(2030, 0, 15, 12, 0, 0, 0);
+      const NEXT_DAY = Date.UTC(2030, 0, 16, 0, 0, 0, 0);
+      const limits = (dailyCap: number, windowMs = WINDOW_MS) => ({ windowMs, dailyCap });
+      const aiRoom = (id: string): Room =>
+        room({
+          roomId: id,
+          roomCode: String(1000 + (Number(/\d+$/.exec(id)?.[0] ?? 0) % 9000)),
+          expiresAt: T0 + 7 * 86_400_000,
+        });
+      const makeRooms = async (store: RoomStore, ids: string[]): Promise<void> => {
+        for (const id of ids) expect(await store.createRoom(aiRoom(id), T0)).toEqual({ ok: true });
+      };
+      const okCount = (results: Array<{ ok: boolean }>): number =>
+        results.filter((r) => r.ok).length;
+
+      it('① returns ok for a new room', async () => {
+        const store = await createStore();
+        await makeRooms(store, ['a1']);
+        expect(await store.claimAiSlot('a1', T0, limits(10))).toEqual({ ok: true });
+      });
+
+      it('② rejects a second claim right after with room_window', async () => {
+        const store = await createStore();
+        await makeRooms(store, ['a1']);
+        await store.claimAiSlot('a1', T0, limits(10));
+        expect(await store.claimAiSlot('a1', T0, limits(10))).toEqual({
+          ok: false,
+          reason: 'room_window',
+        });
+      });
+
+      it('③ rejects at now + windowMs - 1 and accepts at now + windowMs', async () => {
+        const store = await createStore();
+        await makeRooms(store, ['a1']);
+        expect(await store.claimAiSlot('a1', T0, limits(10))).toEqual({ ok: true });
+        expect(await store.claimAiSlot('a1', T0 + WINDOW_MS - 1, limits(10))).toEqual({
+          ok: false,
+          reason: 'room_window',
+        });
+        expect(await store.claimAiSlot('a1', T0 + WINDOW_MS, limits(10))).toEqual({ ok: true });
+      });
+
+      it('④ returns room_not_found for an unknown room', async () => {
+        const store = await createStore();
+        expect(await store.claimAiSlot('nope', T0, limits(10))).toEqual({
+          ok: false,
+          reason: 'room_not_found',
+        });
+      });
+
+      it('⑤ allows dailyCap claims in one UTC day across rooms, then daily_cap', async () => {
+        const store = await createStore();
+        await makeRooms(store, ['a1', 'a2', 'a3']);
+        const results = [
+          await store.claimAiSlot('a1', T0, limits(2)),
+          await store.claimAiSlot('a2', T0, limits(2)),
+          await store.claimAiSlot('a3', T0, limits(2)),
+        ];
+        expect(results).toEqual([{ ok: true }, { ok: true }, { ok: false, reason: 'daily_cap' }]);
+        expect(okCount(results)).toBeLessThanOrEqual(2);
+      });
+
+      it('⑥ starts a new counter at 00:00:00.000 UTC', async () => {
+        const store = await createStore();
+        await makeRooms(store, ['a1', 'a2']);
+        // 前日の最後のミリ秒に上限(1)に達する。windowMs を 1 にして、間隔の影響を除く
+        expect(await store.claimAiSlot('a1', NEXT_DAY - 1, limits(1, 1))).toEqual({ ok: true });
+        expect(await store.claimAiSlot('a2', NEXT_DAY - 1, limits(1, 1))).toEqual({
+          ok: false,
+          reason: 'daily_cap',
+        });
+        expect(await store.claimAiSlot('a2', NEXT_DAY, limits(1, 1))).toEqual({ ok: true });
+        // 翌日の上限(1)にも達した
+        expect(await store.claimAiSlot('a1', NEXT_DAY + 1, limits(1, 1))).toEqual({
+          ok: false,
+          reason: 'daily_cap',
+        });
+      });
+
+      it('⑦ a daily_cap rejection does not consume the room window', async () => {
+        const store = await createStore();
+        await makeRooms(store, ['a1', 'a2']);
+        expect(await store.claimAiSlot('a1', NEXT_DAY - 1, limits(1))).toEqual({ ok: true });
+        expect(await store.claimAiSlot('a2', NEXT_DAY - 1, limits(1))).toEqual({
+          ok: false,
+          reason: 'daily_cap',
+        });
+        // 1ms 後の翌日。a2 の間隔が消費されていたら room_window になる
+        expect(await store.claimAiSlot('a2', NEXT_DAY, limits(1))).toEqual({ ok: true });
+      });
+
+      it('⑧ a room_window rejection does not consume the daily counter', async () => {
+        const store = await createStore();
+        const cap = 3;
+        await makeRooms(store, ['a1', 'a2', 'a3', 'a4']);
+        const results = [await store.claimAiSlot('a1', T0, limits(cap))];
+        for (let k = 1; k <= 5; k += 1) {
+          expect(await store.claimAiSlot('a1', T0 + k, limits(cap))).toEqual({
+            ok: false,
+            reason: 'room_window',
+          });
+        }
+        results.push(await store.claimAiSlot('a2', T0 + 10, limits(cap)));
+        results.push(await store.claimAiSlot('a3', T0 + 11, limits(cap)));
+        expect(results).toEqual([{ ok: true }, { ok: true }, { ok: true }]);
+        // ちょうど cap 回で止まる
+        expect(await store.claimAiSlot('a4', T0 + 12, limits(cap))).toEqual({
+          ok: false,
+          reason: 'daily_cap',
+        });
+        expect(okCount(results)).toBeLessThanOrEqual(cap);
+      });
+
+      it('⑨ dailyCap 0 is always daily_cap and does not consume the room window', async () => {
+        const store = await createStore();
+        await makeRooms(store, ['a1']);
+        for (let k = 0; k < 3; k += 1) {
+          expect(await store.claimAiSlot('a1', T0 + k, limits(0))).toEqual({
+            ok: false,
+            reason: 'daily_cap',
+          });
+        }
+        // 間隔を消費していなければ、上限を上げたすぐあとに確保できる
+        expect(await store.claimAiSlot('a1', T0 + 3, limits(1))).toEqual({ ok: true });
+      });
+
+      it('⑩ reports room_window when both the window and the daily cap reject', async () => {
+        const store = await createStore();
+        await makeRooms(store, ['a1']);
+        expect(await store.claimAiSlot('a1', T0, limits(1))).toEqual({ ok: true });
+        expect(await store.claimAiSlot('a1', T0 + 1, limits(1))).toEqual({
+          ok: false,
+          reason: 'room_window',
+        });
+      });
+
+      it('⑪ concurrent claims: exactly one for one room; at most min(M, dailyCap) across rooms', async () => {
+        // 同じ部屋への N 個の同時の呼び出し
+        const sameRoom = await createStore();
+        await makeRooms(sameRoom, ['a1']);
+        const n = 10;
+        const sameResults = await Promise.all(
+          Array.from({ length: n }, () => sameRoom.claimAiSlot('a1', T0, limits(1000))),
+        );
+        expect(okCount(sameResults)).toBe(1);
+        for (const r of sameResults) {
+          if (!r.ok) expect(['room_window', 'contention']).toContain(r.reason);
+        }
+
+        // M 個の別の部屋への同時の呼び出し(上限が M より小さい場合と大きい場合)
+        for (const [m, cap] of [
+          [8, 5],
+          [3, 5],
+        ] as const) {
+          const store = await createStore();
+          const ids = Array.from({ length: m }, (_, i) => `b${i}`);
+          await makeRooms(store, ids);
+          const results = await Promise.all(
+            ids.map((id) => store.claimAiSlot(id, T0, limits(cap))),
+          );
+          expect(okCount(results)).toBeLessThanOrEqual(Math.min(m, cap));
+          for (const r of results) {
+            if (!r.ok) expect(['daily_cap', 'contention']).toContain(r.reason);
+          }
+        }
+      });
+    });
     // Feature: local-prototype, Property 12: RoomStore はモデルと同じ結果を返す
     // **Validates: Requirements 10.3, 10.10, 13.5**
     describe('model equivalence', () => {

@@ -31,6 +31,18 @@
         "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
         "timestamp": 1795880091968
       }
+    ],
+    "2.1 `RoomStore` に `claimAiSlot` を足し、`MemoryRoomStore`、`DynamoDbRoomStore`、契約テストを同時に更新する(必須①)": [
+      {
+        "executionId": "be3b52f1-91a8-4041-9163-30f5bbc3ae9a",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795880723775
+      },
+      {
+        "executionId": "be3b52f1-91a8-4041-9163-30f5bbc3ae9a",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795881088157
+      }
     ]
   }
 }

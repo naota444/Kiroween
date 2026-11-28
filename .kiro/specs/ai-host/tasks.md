@@ -81,7 +81,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`
 
 - [ ] 2. 【今すぐ・core と保存】`claimAiSlot`(部屋ごとの間隔と1日の上限を1つの原子的な操作で確保)
-  - [ ] 2.1 `RoomStore` に `claimAiSlot` を足し、`MemoryRoomStore`、`DynamoDbRoomStore`、契約テストを同時に更新する(必須①)
+  - [x] 2.1 `RoomStore` に `claimAiSlot` を足し、`MemoryRoomStore`、`DynamoDbRoomStore`、契約テストを同時に更新する(必須①)
     - 前提: タスク 1.1(`utcDayKey`)。`DynamoDbRoomStore`(aws-deploy のタスク 3)は `main` に入っている。**interface を足すと `DynamoDbRoomStore` の typecheck が落ちるため、同じタスク・同じコミットで直す**
     - 触るファイル: `packages/core/src/room-store.ts`(`AiSlotLimits`、`AiSlotResult`、`claimAiSlot` を追記。既存メソッドは変えない)、`packages/core/src/memory-room-store.ts`、`packages/core/src/testing/room-store-contract.ts`、`backend/lambdas/src/dynamo-keys.ts`(日次カウンターのキーと `ttl` の純関数)、`backend/lambdas/src/dynamo-keys.test.ts`、`backend/lambdas/src/dynamodb-room-store.ts`、`backend/lambdas/src/dynamodb-room-store.claim-ai-slot.test.ts`(新規。スタブのクライアントを使い、AWS を呼ばない)、`packages/core/src/index.ts`(型の export)
     - 契約: 部屋が存在し、`lastAiCallAt` が未設定または `now - lastAiCallAt >= windowMs` で、かつ `now` の UTC 日のカウンターが `dailyCap` 未満のときだけ、両方を更新して `ok: true`。どちらかを満たさなければ何も更新しない。`reason` の優先順は `room_not_found` > `room_window` > `daily_cap`。`contention` は DynamoDB の競合で再試行しても確保できなかったとき
