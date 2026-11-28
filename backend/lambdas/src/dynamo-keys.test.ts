@@ -11,15 +11,23 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   buildAddParticipantUpdate,
+  buildActiveCodesScan,
   buildAppendDrawingUpdate,
+  buildCodeLockPutCondition,
+  buildDrawingsQuery,
+  buildGeoRoomsQuery,
   buildRemoveParticipantUpdate,
+  buildRoomPutCondition,
   classifyAddParticipantFailure,
+  codeFromKey,
   codeLockToItem,
+  collectPages,
   connectionKey,
   connectionToItem,
   connectionTtl,
   drawingKey,
   drawingToItem,
+  GSI1_NAME,
   identityToken,
   itemToConnection,
   itemToDrawing,
@@ -508,5 +516,123 @@ describe('classifyAddParticipantFailure', () => {
       joinedAt: 2,
     };
     expect(classifyAddParticipantFailure(item, other, 1)).toEqual({ ok: false, reason: 'full' });
+  });
+});
+
+// ---------- createRoom / Query / Scan の式、collectPages ----------
+
+function namesIn(text: string): string[] {
+  return [...new Set(text.match(/#[A-Za-z]\w*/g) ?? [])].sort();
+}
+
+function valuesIn(text: string): string[] {
+  return [...new Set(text.match(/:[A-Za-z]\w*/g) ?? [])].sort();
+}
+
+describe('createRoom / Query / Scan の式', () => {
+  it('部屋 META の Put の条件', () => {
+    const parts = buildRoomPutCondition();
+    expect(parts.ConditionExpression).toBe('attribute_not_exists(#pk)');
+    expect(Object.keys(parts.ExpressionAttributeNames).sort()).toEqual(
+      namesIn(parts.ConditionExpression),
+    );
+  });
+
+  it('予約の Put の条件: 古い部屋がなければ attribute_not_exists だけ', () => {
+    const parts = buildCodeLockPutCondition(1000);
+    expect(parts.ConditionExpression).toBe('attribute_not_exists(#pk)');
+    expect(parts.ExpressionAttributeNames).toEqual({ '#pk': 'pk' });
+    expect(parts.ExpressionAttributeValues).toBeUndefined();
+  });
+
+  it('予約の Put の条件: 古い部屋があれば、期限切れで roomId が同じときだけ置き換える', () => {
+    const parts = buildCodeLockPutCondition(1000, 'old1');
+    expect(parts.ConditionExpression).toBe(
+      'attribute_not_exists(#pk) OR (#expiresAt <= :now AND #roomId = :oldRoomId)',
+    );
+    expect(Object.keys(parts.ExpressionAttributeNames).sort()).toEqual(
+      namesIn(parts.ConditionExpression),
+    );
+    expect(parts.ExpressionAttributeValues).toEqual({ ':now': 1000, ':oldRoomId': 'old1' });
+    expect(Object.keys(parts.ExpressionAttributeValues ?? {}).sort()).toEqual(
+      valuesIn(parts.ConditionExpression),
+    );
+  });
+
+  it('絵の Query: pk と DRAWING# の接頭辞', () => {
+    const q = buildDrawingsQuery('r1');
+    expect(q.IndexName).toBeUndefined();
+    expect(q.ExpressionAttributeValues).toEqual({ ':pk': 'ROOM#r1', ':drawing': 'DRAWING#' });
+    expect(Object.keys(q.ExpressionAttributeNames).sort()).toEqual(
+      namesIn(q.KeyConditionExpression),
+    );
+    expect(Object.keys(q.ExpressionAttributeValues).sort()).toEqual(
+      valuesIn(q.KeyConditionExpression),
+    );
+  });
+
+  it('GSI の Query: GEO# の geohash と ROOM# の接頭辞(接続は含めない)', () => {
+    const q = buildGeoRoomsQuery('xn774c');
+    expect(q.IndexName).toBe(GSI1_NAME);
+    expect(q.ExpressionAttributeValues).toEqual({ ':g': 'GEO#xn774c', ':room': 'ROOM#' });
+    expect(Object.keys(q.ExpressionAttributeNames).sort()).toEqual(
+      namesIn(q.KeyConditionExpression),
+    );
+    expect(Object.keys(q.ExpressionAttributeValues).sort()).toEqual(
+      valuesIn(q.KeyConditionExpression),
+    );
+  });
+
+  it('予約の Scan: CODE# で、期限切れでないものを pk だけ射影する', () => {
+    const s = buildActiveCodesScan(5000);
+    const text = `${s.FilterExpression} ${s.ProjectionExpression}`;
+    expect(s.ExpressionAttributeValues).toEqual({ ':code': 'CODE#', ':now': 5000 });
+    expect(Object.keys(s.ExpressionAttributeNames).sort()).toEqual(namesIn(text));
+    expect(Object.keys(s.ExpressionAttributeValues).sort()).toEqual(valuesIn(text));
+    expect(s.ProjectionExpression).toBe('#pk');
+  });
+
+  it('codeFromKey は CODE# を外す。接頭辞が違えば例外', () => {
+    expect(codeFromKey('CODE#1234')).toBe('1234');
+    expect(() => codeFromKey('ROOM#1234')).toThrow();
+  });
+});
+
+describe('collectPages', () => {
+  it('LastEvaluatedKey が返らなくなるまでたどり、全ページを連結する', async () => {
+    const pages: Record<string, { items: number[]; lastKey?: Record<string, unknown> }> = {
+      first: { items: [1, 2], lastKey: { k: 'a' } },
+      a: { items: [3], lastKey: { k: 'b' } },
+      b: { items: [4, 5] },
+    };
+    const seen: Array<Record<string, unknown> | undefined> = [];
+    const result = await collectPages<number>((startKey) => {
+      seen.push(startKey);
+      const page = pages[startKey === undefined ? 'first' : String(startKey['k'])];
+      if (page === undefined) throw new Error('想定外の startKey');
+      return Promise.resolve(page);
+    });
+    expect(result).toEqual([1, 2, 3, 4, 5]);
+    expect(seen).toEqual([undefined, { k: 'a' }, { k: 'b' }]);
+  });
+
+  it('1 ページだけなら 1 回しか呼ばない。空でもよい', async () => {
+    let calls = 0;
+    const result = await collectPages<number>(() => {
+      calls += 1;
+      return Promise.resolve({ items: [] });
+    });
+    expect(result).toEqual([]);
+    expect(calls).toBe(1);
+  });
+
+  it('途中のページが空でも、LastEvaluatedKey があれば続ける', async () => {
+    let calls = 0;
+    const result = await collectPages<number>(() => {
+      calls += 1;
+      return Promise.resolve(calls < 3 ? { items: [], lastKey: { k: calls } } : { items: [calls] });
+    });
+    expect(result).toEqual([3]);
+    expect(calls).toBe(3);
   });
 });

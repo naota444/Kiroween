@@ -102,7 +102,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - **Validates: Requirements 4.1, 4.9, 5.1, 6.2**
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`
 
-  - [ ] 3.3 `DynamoDbRoomStore` を作る
+  - [x] 3.3 `DynamoDbRoomStore` を作る
     - 前提: local-prototype の `RoomStore` interface(タスク 4.3)が `main` にあること
     - 触るファイル: `backend/lambdas/src/dynamodb-room-store.ts`(新規)
     - design の 1.3 の表のとおりに、`RoomStore` の全メソッドを実装する。要点: `createRoom` は予約項目の条件付き `Put` を含む `TransactWriteItems`(キャンセル理由で `code_taken` を決める。期限切れの予約は置き換え、古い部屋の絵は後で消す)。`addParticipant` は1回の条件付き `UpdateItem` で、失敗時は `ALL_OLD` を見て `not_found` / `added: false` / `full` / `identity_taken` を決める。`appendDrawing` は `nextSeq` の加算 → 絵の `Put` → 超過分の `DeleteItem`
