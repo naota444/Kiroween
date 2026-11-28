@@ -211,7 +211,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - **Validates: Requirements 1.x, 2.1, 7.1〜7.4, 8.x, 9.x, 10.2**
     - 完了の確認: `npm.cmd test`、`npm.cmd run synth -w infra`、`npm.cmd run lint`、`npm.cmd run typecheck`
 
-  - [ ] 5.5 CI と同じ条件で `synth` が通ることを確認する(必須⑤)
+  - [x] 5.5 CI と同じ条件で `synth` が通ることを確認する(必須⑤)
     - 前提: タスク 4.3(実物のハンドラー)が入っていること
     - Docker を使わず、AWS の認証情報を渡さず(`AWS_EC2_METADATA_DISABLED=true`、`CDK_DISABLE_VERSION_CHECK=1`)、`apps/web/dist` と `packages/core/dist` を消した状態で、`npm.cmd run synth -w infra` が通ることを確かめる。バンドルが `packages/core/src` から読めていること(`cdk.out` の Lambda アセットにハンドラーが入っている)を確認する
     - 通らなければ、`esbuild` の解決、`--alias`、`projectRoot`、`depsLockFilePath` を直す(タスク 2.1、5.2)
