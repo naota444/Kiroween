@@ -178,7 +178,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`
 
 - [ ] 5. 【CDK】3つのスタック
-  - [ ] 5.1 `DoodleNearbyDataStack` を作る
+  - [x] 5.1 `DoodleNearbyDataStack` を作る
     - 触るファイル: `infra/lib/data-stack.ts`(新規)
     - `Table`: オンデマンド、`pk`/`sk`(S)、TTL 属性 `ttl`、GSI `gsi1`(`gsi1pk`/`gsi1sk`、射影 `ALL`)、AWS 所有キーの暗号化、PITR なし、`deletionProtection: true`、`removalPolicy: RETAIN`。物理名は付けない。スタックに `terminationProtection: true`。出力 `TableName`
     - 完了の確認: `npm.cmd run typecheck`、`npm.cmd run lint`
