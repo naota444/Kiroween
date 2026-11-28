@@ -1,5 +1,13 @@
-import { describe, expect, it } from 'vitest';
-import { createBotHarness, sentToBots, type Harness, type TestClient } from './bot-test-support.js';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  FakeAiHost,
+  createBotHarness,
+  makeAssets,
+  makePngBase64,
+  sentToBots,
+  type Harness,
+  type TestClient,
+} from './bot-test-support.js';
 import { botConnectionId, isBotConnectionId } from './bot-ports.js';
 import { MAX_PARTICIPANTS, type ServerMessage } from './messages.js';
 import type { ConnectionState } from './room-types.js';
@@ -174,5 +182,240 @@ describe('BotService: bot join and leave', () => {
     await createRoom(a);
     expect(h.scheduled).toHaveLength(0);
     expect(h.aiHost.calls).toHaveLength(0);
+  });
+});
+
+// ---- 絵の受理のあと(AI のコメントとボットの返信)----
+
+const PNG = makePngBase64(16, 16);
+
+async function drawing(client: TestClient, roomId: string, imageData: string = PNG): Promise<void> {
+  await client.send({ type: 'drawing_submit', roomId, imageData, imageKey: null });
+}
+
+const drawingsTo = (client: TestClient) =>
+  client.received().filter((m) => m.type === 'drawing_added');
+const commentsTo = (client: TestClient) => client.received().filter((m) => m.type === 'ai_comment');
+
+describe('BotService: bot drawing and AI host', () => {
+  it('asks the AI host once, sends ai_comment, and schedules exactly one bot drawing', async () => {
+    const h = createBotHarness();
+    const a = h.client('a');
+    const { roomId } = await createRoom(a);
+    await drawing(a, roomId);
+    expect(h.aiHost.calls).toHaveLength(1);
+    expect(h.aiHost.calls[0]).toEqual({ roomId, imageData: PNG });
+    expect(commentsTo(a)).toEqual([{ type: 'ai_comment', roomId, text: 'Nice cat!' }]);
+    expect(h.scheduled).toHaveLength(1);
+    expect(h.scheduled[0]?.ms).toBeGreaterThanOrEqual(1000);
+    expect(h.scheduled[0]?.ms).toBeLessThanOrEqual(5000);
+    expect(drawingsTo(a)).toHaveLength(1); // 人の絵だけ。ボットの絵はまだ
+    await h.runScheduled();
+    expect(drawingsTo(a)).toHaveLength(2);
+    expect(h.scheduled).toHaveLength(0); // ボットの絵は、さらにボットの絵を呼ばない
+    expect(sentToBots(h.ports)).toEqual([]);
+  });
+
+  it('draws one prepared picture as the bot, using the same path as a human drawing', async () => {
+    const assets = makeAssets(['cat', 'house', 'sun']);
+    const h = createBotHarness({ preparedDrawings: assets });
+    const a = h.client('a');
+    const { roomId } = await createRoom(a);
+    await drawing(a, roomId);
+    await h.runScheduled();
+    const added = drawingsTo(a);
+    const botDrawing = added[1];
+    if (botDrawing?.type !== 'drawing_added') throw new Error('bot drawing missing');
+    expect(assets.map((x) => x.imageData)).toContain(botDrawing.imageData);
+    expect(botDrawing.seq).toBe(2);
+    const bot = (await botsIn(h, roomId))[0];
+    expect(botDrawing.sender).toEqual(bot?.identity);
+    expect(await h.store.listDrawings(roomId)).toHaveLength(2);
+  });
+
+  it('picks the bot drawing whose subject matches what the AI host recognized', async () => {
+    const assets = makeAssets(['cat', 'house', 'sun']);
+    const aiHost = new FakeAiHost({
+      ok: true,
+      unsafe: false,
+      comment: 'A house!',
+      subject: 'house',
+    });
+    const h = createBotHarness({ preparedDrawings: assets, aiHost });
+    const a = h.client('a');
+    const { roomId } = await createRoom(a);
+    await drawing(a, roomId);
+    await h.runScheduled();
+    const botDrawing = drawingsTo(a)[1];
+    if (botDrawing?.type !== 'drawing_added') throw new Error('bot drawing missing');
+    expect(botDrawing.imageData).toBe(assets[1]?.imageData);
+  });
+
+  it('schedules one bot drawing per human drawing, and none in a room without a bot', async () => {
+    const h = createBotHarness();
+    const a = h.client('a');
+    const { roomId } = await createRoom(a);
+    for (let i = 0; i < 3; i += 1) await drawing(a, roomId);
+    expect(h.scheduled).toHaveLength(3);
+    // ボットのいない部屋(ボットを経由せずに作った部屋)
+    const solo: ConnectionState = { connectionId: 'solo', geohash: null, roomId: null };
+    const soloState = await h.roomService.handleMessage(solo, {
+      type: 'create_room',
+      geohash: null,
+    });
+    h.scheduled.length = 0;
+    const s = h.client('solo');
+    s.state = soloState;
+    await drawing(s, soloState.roomId ?? '');
+    expect(h.scheduled).toHaveLength(0);
+  });
+
+  it('claims at most one AI slot per 20 seconds in a room, and still delivers every drawing', async () => {
+    const h = createBotHarness();
+    const a = h.client('a');
+    const { roomId } = await createRoom(a);
+    await drawing(a, roomId);
+    await h.runScheduled(); // ボットの絵の枠も、20秒以内なので拒否される
+    await drawing(a, roomId);
+    expect(h.aiHost.calls).toHaveLength(1);
+    expect(drawingsTo(a)).toHaveLength(3); // 人2枚 + ボット1枚
+    h.clock.advance(20_000);
+    await drawing(a, roomId);
+    expect(h.aiHost.calls).toHaveLength(2);
+  });
+
+  it('does not call the AI host when the daily cap is reached, but the bot still draws', async () => {
+    const h = createBotHarness({ aiLimits: { windowMs: 20_000, dailyCap: 0 } });
+    const a = h.client('a');
+    const { roomId } = await createRoom(a);
+    await drawing(a, roomId);
+    expect(h.aiHost.calls).toHaveLength(0);
+    expect(commentsTo(a)).toHaveLength(0);
+    expect(h.logs).toEqual(['{"type":"ai_daily_cap_reached","cap":0}']);
+    expect(h.logs[0]).not.toContain(roomId);
+    await h.runScheduled();
+    expect(drawingsTo(a)).toHaveLength(2); // ランダムな事前の絵で返す
+  });
+
+  it.each([
+    ['not a PNG', 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'],
+    ['wider than 512 px', makePngBase64(513, 8)],
+    ['taller than 512 px', makePngBase64(8, 513)],
+  ])('does not claim a slot or call the AI host for an image that is %s', async (_name, image) => {
+    const h = createBotHarness();
+    const claim = vi.spyOn(h.store, 'claimAiSlot');
+    const a = h.client('a');
+    const { roomId } = await createRoom(a);
+    await drawing(a, roomId, image);
+    expect(claim).not.toHaveBeenCalled();
+    expect(h.aiHost.calls).toHaveLength(0);
+    expect(drawingsTo(a)).toHaveLength(1); // 絵は配られる
+    expect(h.scheduled).toHaveLength(1); // ボットは返す
+  });
+
+  it('keeps delivering when the AI host fails, and sends no comment', async () => {
+    const aiHost = new FakeAiHost({ ok: false });
+    const h = createBotHarness({ aiHost });
+    const a = h.client('a');
+    const { roomId } = await createRoom(a);
+    await drawing(a, roomId);
+    expect(drawingsTo(a)).toHaveLength(1);
+    expect(commentsTo(a)).toHaveLength(0);
+    await h.runScheduled();
+    expect(drawingsTo(a)).toHaveLength(2);
+    expect(a.received().some((m) => m.type === 'error')).toBe(false);
+  });
+
+  it('treats a throwing claimAiSlot as a refusal', async () => {
+    const h = createBotHarness();
+    vi.spyOn(h.store, 'claimAiSlot').mockRejectedValue(new Error('store down'));
+    const a = h.client('a');
+    const { roomId } = await createRoom(a);
+    await drawing(a, roomId);
+    expect(h.aiHost.calls).toHaveLength(0);
+    expect(drawingsTo(a)).toHaveLength(1);
+    expect(h.scheduled).toHaveLength(1);
+  });
+
+  it('sends no comment about an unsafe drawing when the host gives none, and changes the subject when it does', async () => {
+    const silent = new FakeAiHost({ ok: true, unsafe: true, comment: null, subject: null });
+    const h1 = createBotHarness({ aiHost: silent });
+    const a1 = h1.client('a');
+    const r1 = await createRoom(a1);
+    await drawing(a1, r1.roomId);
+    expect(commentsTo(a1)).toHaveLength(0);
+    expect(h1.scheduled).toHaveLength(1);
+
+    const redirect = new FakeAiHost({
+      ok: true,
+      unsafe: true,
+      comment: "Let's try drawing something else!",
+      subject: null,
+    });
+    const h2 = createBotHarness({ aiHost: redirect });
+    const a2 = h2.client('a');
+    const r2 = await createRoom(a2);
+    await drawing(a2, r2.roomId);
+    expect(commentsTo(a2)).toEqual([
+      { type: 'ai_comment', roomId: r2.roomId, text: "Let's try drawing something else!" },
+    ]);
+  });
+
+  it('subtracts the time the AI call took from the bot delay', async () => {
+    const aiHost = new FakeAiHost();
+    const h = createBotHarness({ aiHost });
+    const original = aiHost.comment.bind(aiHost);
+    aiHost.comment = async (input) => {
+      h.clock.advance(3000); // AI の呼び出しに 3 秒かかった
+      return original(input);
+    };
+    const a = h.client('a');
+    const { roomId } = await createRoom(a);
+    await drawing(a, roomId);
+    expect(h.scheduled[0]?.ms).toBeLessThanOrEqual(2000);
+    expect(h.scheduled[0]?.ms).toBeGreaterThanOrEqual(0);
+  });
+
+  it('does not draw after the last human has left', async () => {
+    const h = createBotHarness();
+    const a = h.client('a');
+    const { roomId } = await createRoom(a);
+    await drawing(a, roomId);
+    await a.send({ type: 'leave', roomId });
+    await h.runScheduled();
+    expect(await h.store.listDrawings(roomId)).toHaveLength(1);
+  });
+
+  it('dispose() cancels the pending bot drawing', async () => {
+    const h = createBotHarness({ defaultScheduler: true, botDelayMs: { min: 50, max: 50 } });
+    vi.useFakeTimers();
+    try {
+      const a = h.client('a');
+      const { roomId } = await createRoom(a);
+      await drawing(a, roomId);
+      h.botService.dispose();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(drawingsTo(a)).toHaveLength(1); // ボットの絵は出ない
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('runs the default timer only because of a human drawing', async () => {
+    const h = createBotHarness({ defaultScheduler: true, botDelayMs: { min: 50, max: 50 } });
+    vi.useFakeTimers();
+    try {
+      const a = h.client('a');
+      const { roomId } = await createRoom(a);
+      expect(vi.getTimerCount()).toBe(0); // 参加だけでは、タイマーは動かない
+      await drawing(a, roomId);
+      expect(vi.getTimerCount()).toBe(1);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(drawingsTo(a)).toHaveLength(2);
+      expect(vi.getTimerCount()).toBe(0);
+      h.botService.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

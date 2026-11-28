@@ -1,9 +1,15 @@
-import type { AiHost } from './ai-host.js';
+import type { AiHost, AiHostSubject } from './ai-host.js';
 import { AI_CALL_WINDOW_MS, AI_DAILY_CAP_DEFAULT } from './ai-limits.js';
 import { botConnectionId, guardBotPorts, isBotConnectionId } from './bot-ports.js';
-import type { BotDrawingAsset } from './bot-drawing-picker.js';
+import { pickBotDrawing, type BotDrawingAsset } from './bot-drawing-picker.js';
 import { systemClock, type Clock } from './clock.js';
-import type { ClientMessage } from './messages.js';
+import {
+  MAX_AI_TEXT_LENGTH,
+  MAX_IMAGE_DATA_CHARS,
+  type ClientMessage,
+  type DrawingSubmit,
+} from './messages.js';
+import { isAcceptableForAi } from './png-guard.js';
 import type { RoomService, ServicePorts } from './room-service.js';
 import type { AiSlotLimits, RoomStore } from './room-store.js';
 import type { ConnectionState, Room } from './room-types.js';
@@ -86,15 +92,22 @@ export class BotService {
     state: ConnectionState,
     message: ClientMessage,
   ): Promise<ConnectionState> {
+    const startedAt = this.clock.now();
+    let next: ConnectionState;
     try {
-      return await this.serialized(async () => {
-        const next = await this.roomService.handleMessage(state, message);
-        await this.safely(() => this.maintainBot(state, next, message));
-        return next;
+      next = await this.serialized(async () => {
+        const result = await this.roomService.handleMessage(state, message);
+        await this.safely(() => this.maintainBot(state, result, message));
+        return result;
       });
     } catch {
       return state;
     }
+    // 絵はすでに全員へ配られている。AI の呼び出しとボットの返信は、そのあとに行う
+    if (message.type === 'drawing_submit') {
+      await this.safely(() => this.afterHumanDrawing(state, message, startedAt));
+    }
+    return next;
   }
 
   /** handleDisconnect のラッパー。切断のあとに「最後の人が出た」場合の判定も行う */
@@ -117,6 +130,102 @@ export class BotService {
     this.disposed = true;
     for (const timer of this.timers) clearTimeout(timer);
     this.timers.clear();
+  }
+
+  // ---- 絵の受理のあと(AI のコメントとボットの返信)----
+
+  /** 人の絵が受理されたあと。AI を呼び(枠が取れたときだけ)、ボットの絵を1枚だけ予約する */
+  private async afterHumanDrawing(
+    state: ConnectionState,
+    message: DrawingSubmit,
+    startedAt: number,
+  ): Promise<void> {
+    // imageKey だけの絵は、画像の中身を読めないので AI にも渡さず、ボットも返さない
+    const imageData = message.imageData;
+    if (imageData === null || imageData.length > MAX_IMAGE_DATA_CHARS) return;
+    // 受理されたかの判定に listDrawings は使わない(50枚で最大約 1.5MB の読み取りになる)。
+    // 送信者が参加者であれば受理されたとみなす。誤って通っても、claimAiSlot が呼び出し回数を守る
+    const room = await this.readLiveRoom(message.roomId);
+    if (room === null) return;
+    if (!room.participants.some((p) => p.connectionId === state.connectionId)) return;
+    const botIsHere = this.hasBot(room);
+    const subject = await this.askAiHost(room.roomId, imageData);
+    if (!botIsHere) return;
+    // 人の絵1枚につき、ボットの絵は1枚。AI にかかった時間は、待ちから引く
+    const { min, max } = this.botDelayMs;
+    const wanted = min + this.random() * Math.max(0, max - min);
+    const delay = Math.max(0, Math.round(wanted - (this.clock.now() - startedAt)));
+    this.scheduleDelay(() => this.submitBotDrawing(room.roomId, subject), delay);
+  }
+
+  /** 予約した時間になったら、事前の絵を1枚選んでボットとして送る */
+  private async submitBotDrawing(roomId: string, subject: AiHostSubject | null): Promise<void> {
+    if (this.disposed) return;
+    let sent: string | null = null;
+    try {
+      sent = await this.serialized(async () => {
+        const room = await this.readLiveRoom(roomId);
+        // 人が全員出ていた、またはボットがいない部屋には送らない
+        if (room === null || !this.hasBot(room) || this.humansIn(room) === 0) return null;
+        const asset = pickBotDrawing(subject, this.preparedDrawings, this.random);
+        if (asset.imageData.length > MAX_IMAGE_DATA_CHARS) return null;
+        await this.roomService.handleMessage(this.botState(roomId), {
+          type: 'drawing_submit',
+          roomId,
+          imageData: asset.imageData,
+          imageKey: null,
+        });
+        return asset.imageData;
+      });
+    } catch {
+      return;
+    }
+    // ボットの絵でも枠を試す。直前から20秒たっていなければ拒否され、何も起きない
+    if (sent !== null) {
+      const imageData = sent;
+      await this.safely(async () => {
+        await this.askAiHost(roomId, imageData);
+      });
+    }
+  }
+
+  /**
+   * 絵1枚について、AI のコメントを試みる。
+   * 枠が取れたときだけ AiHost を呼び、コメントがあれば部屋の全員へ ai_comment を送る。
+   * 認識した主題を返す(呼ばなかった・失敗・不適切なときは null)。例外を投げない。
+   */
+  private async askAiHost(roomId: string, imageData: string): Promise<AiHostSubject | null> {
+    try {
+      // PNG でない・大きすぎる画像は、枠も AiHost も使わない
+      if (!isAcceptableForAi(imageData)) return null;
+      const slot = await this.store.claimAiSlot(roomId, this.clock.now(), this.aiLimits);
+      if (!slot.ok) {
+        if (slot.reason === 'daily_cap') {
+          this.log(JSON.stringify({ type: 'ai_daily_cap_reached', cap: this.aiLimits.dailyCap }));
+        }
+        return null;
+      }
+      const result = await this.aiHost.comment({ roomId, imageData });
+      if (!result.ok) return null;
+      const text =
+        result.comment === null ? '' : [...result.comment].slice(0, MAX_AI_TEXT_LENGTH).join('');
+      if (text !== '') await this.sendAiComment(roomId, text);
+      return result.unsafe ? null : result.subject;
+    } catch {
+      return null;
+    }
+  }
+
+  private async sendAiComment(roomId: string, text: string): Promise<void> {
+    const room = await this.store.getRoomById(roomId);
+    if (room === null) return;
+    for (const participant of room.participants) {
+      try {
+        await this.ports.send(participant.connectionId, { type: 'ai_comment', roomId, text });
+      } catch {
+        // 切断済みなど。ほかの参加者への送信を止めない
+      }
+    }
   }
 
   // ---- ボットの参加と退出 ----

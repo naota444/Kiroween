@@ -119,6 +119,9 @@ export type HarnessOptions = {
   preparedDrawings?: BotDrawingAsset[];
   aiLimits?: AiSlotLimits;
   seed?: number;
+  /** true なら、scheduleDelay を渡さず BotService の既定(setTimeout)を使う */
+  defaultScheduler?: boolean;
+  botDelayMs?: { min: number; max: number };
 };
 
 export function createBotHarness(options: HarnessOptions = {}): Harness {
@@ -146,9 +149,14 @@ export function createBotHarness(options: HarnessOptions = {}): Harness {
     ...(options.aiLimits ? { aiLimits: options.aiLimits } : {}),
     clock,
     random,
-    scheduleDelay: (fn, ms) => {
-      scheduled.push({ fn, ms });
-    },
+    ...(options.defaultScheduler
+      ? {}
+      : {
+          scheduleDelay: (fn: () => void | Promise<void>, ms: number) => {
+            scheduled.push({ fn, ms });
+          },
+        }),
+    ...(options.botDelayMs ? { botDelayMs: options.botDelayMs } : {}),
     log: (line) => logs.push(line),
   });
   return {

@@ -125,7 +125,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd run build`
     - _Requirements: 1.1〜1.8, 7.1_
 
-  - [ ] 3.2 `BotService` の絵の返信と AI 司会者の呼び出しを作る(必須②)
+  - [x] 3.2 `BotService` の絵の返信と AI 司会者の呼び出しを作る(必須②)
     - 前提: タスク 3.1、1.1(`isAcceptableForAi`、`utcDayKey` を含む)
     - 触るファイル: `packages/core/src/bot-service.ts`、`packages/core/src/bot-service.test.ts`
     - 絵の受理の判定: `drawing_submit` で、`imageData` が non-null かつ `MAX_IMAGE_DATA_CHARS` 以下で、`store.getRoomById` の参加者に `state.connectionId` がいること(`listDrawings` は使わない)
