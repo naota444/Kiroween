@@ -17,7 +17,8 @@
     "typecheck": "tsc -b",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "smoke": "tsx tests/smoke/run.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",

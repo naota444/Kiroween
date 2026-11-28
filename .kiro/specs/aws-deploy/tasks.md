@@ -220,21 +220,21 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - _Requirements: 7.5, 7.6, 9.4_
 
 - [ ] 6. 【確認と文書】
-  - [ ] 6.1 スモークテストのスクリプトを作る
+  - [x] 6.1 スモークテストのスクリプトを作る
     - 触るファイル: `tests/smoke/run.ts`(新規)、`package.json`(ルートの `scripts` に `"smoke": "tsx tests/smoke/run.ts"`)
     - `npm run smoke -- <PublicUrl>`: 2つの `ws` クライアントで `wss://<host>/ws` につなぎ、`create_room`(`geohash: null`)→ `room_created` → 2つ目が `join_by_code` → `room_joined`(1つ目に `participant_joined`)→ 1つ目が 1×1 の PNG の `drawing_submit` → 両方が `drawing_added` を受信 → 両方が `leave` → `room_left`。各ステップは10秒でタイムアウトし、失敗したら失敗したステップ名を出して終了コード 1。最後に接続を閉じる
     - Vitest の対象に含めない(`tests/vitest.config.ts` の `include` が `tests/repo` だけであることを確認する)。CI では動かさない。引数が `https://` 以外ならエラーにする
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`(スモークが実行されない)。引数なしで実行すると使い方を出して終了コード 1
     - _Requirements: 10.4, 10.5_
 
-  - [ ] 6.2 `docs/deploy.md`(英語)を書く
+  - [x] 6.2 `docs/deploy.md`(英語)を書く
     - 触るファイル: `docs/deploy.md`(新規)
-    - 内容: 構成図(mermaid 1つ)、初回の手順(ブートストラップの確認、`GithubOidcStack` がデプロイ済みであること、`AWS_ROLE_ARN`、`AWS_REGION`、`DEPLOY_ENABLED` の設定、初回は手動で `cdk deploy 'DoodleNearby*'`)、スモークテストの実行、利用者に影響する制限(アイドル 10 分、接続 2 時間)、止まったときの確認(spend limit、Lambda の同時実行の上限、`aws freetier get-account-plan-state`)、コンテストの終了後に削除する手順(`DoodleNearbyDataStack` の終了保護と `RETAIN` の外し方)と、削除の前に所有者に確認すること
+    - 内容: 構成図(mermaid 1つ)、初回の手順(ブートストラップの確認、`GithubOidcStack` がデプロイ済みであること、`AWS_ROLE_ARN`、`AWS_REGION`、`DEPLOY_ENABLED` の設定、初回は手動で `cdk deploy 'DoodleNearby*'`)、スモークテストの実行、利用者に影響する制限(アイドル 10 分、接続 2 時間)、止まったときの確認(spend limit、Lambda の同時実行の上限、`aws freetier get-account-plan-state`)、コンテストの終了後に削除する手順(`DoodleNearbyDataStack` の終了保護、テーブルの削除保護(`deletionProtection`)、`RETAIN` の外し方)と、削除の前に所有者に確認すること
     - 秘密情報とアカウント ID を書かない。`--hotswap` と `--express` を勧めない
     - 完了の確認: `npm.cmd run lint`(Prettier が `docs/` を検査する)
     - _Requirements: 8.6, 8.7, 11.1, 11.3_
 
-  - [ ] 6.3 `docs/judges.md`(英語)を書く
+  - [x] 6.3 `docs/judges.md`(英語)を書く
     - 触るファイル: `docs/judges.md`(新規)
     - 内容: 公開 URL の置き場所(初回デプロイのあとに埋める)、1台で試す手順(URL を開く、位置情報を許可 / 拒否、部屋を作る、描く、送る)、2台または2つのタブで試す手順(部屋番号で参加)、接続が切れたときの動作(アイドル 10 分、2 時間)。アカウント ID と秘密情報を書かない
     - ルートの `README.md` と `apps/*/README.md` は変えない(リンクを足す場合は所有者に確認する)
