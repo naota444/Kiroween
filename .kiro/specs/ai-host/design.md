@@ -380,7 +380,7 @@ export interface RoomStore {
 
 **上限に達したときの確保の拒否は、永続的ではない**: 翌 UTC 日の 00:00:00.000 になれば、同じ部屋でも再び確保できる。
 
-- **`MemoryRoomStore`**: `Entry` に `lastAiCallAt: number | null` を追加し、ストアに `Map<string, number>`(日付キー → 回数)を持つ。`claimAiSlot` は `await` を挟まず同期的に (a)(b) を判定して更新する(既存メソッドと同じ原子性の取り方)。古い日のカウンターは呼び出しのたびに削除して、メモリを抑える。基準は今回の `now` ではなく、これまでに見た最も新しい UTC 日(`latestAiDay`)で、その前日より古いカウンターを消す。消したかもしれない古い日(`latestAiDay` の前日より前)への呼び出しは数えられないため、`room_not_found` と `room_window` の判定の後で `daily_cap` として拒否し、何も更新しない(`now` が2日以上戻っても、1日の上限を超えないため)。
+- **`MemoryRoomStore`**: `Entry` に `lastAiCallAt: number | null` を追加し、ストアに `Map<string, number>`(日付キー → 回数)を持つ。`claimAiSlot` は `await` を挟まず同期的に (a)(b) を判定して更新する(既存メソッドと同じ原子性の取り方)。古い日のカウンターは、`ok: true` になった呼び出しのときだけ削除して、メモリを抑える。基準は今回の `now` ではなく、これまでに見た最も新しい UTC 日(`latestAiDay`)で、その前日より古いカウンターを消す。`latestAiDay` の更新も `ok: true` のときだけ行い、拒否した呼び出し(`room_not_found`、`room_window`、`daily_cap`)は何も更新しない(遠い未来の `now` で1回拒否されただけで基準の日が進み、今日の呼び出しがすべて拒否されることを防ぐため)。消したかもしれない古い日(更新前の `latestAiDay` の前日より前)への呼び出しは数えられないため、`room_not_found` と `room_window` の判定の後で `daily_cap` として拒否する(`now` が2日以上戻っても、1日の上限を超えないため)。
 - **`DynamoDbRoomStore`**(`backend/lambdas`。この Spec のタスクで実装する。決定事項 17): 1回の `TransactWriteItems`。
   1. 部屋の項目(`ROOM#<roomId>` / `META`)の `Update`: `SET lastAiCallAt = :now`、条件 `attribute_exists(pk) AND (attribute_not_exists(lastAiCallAt) OR lastAiCallAt <= :threshold)`(`:threshold = now - windowMs`)。
   2. 日次カウンターの項目(`AICAP#<YYYY-MM-DD>` / `COUNT`)の `Update`: `SET #count = if_not_exists(#count, :zero) + :one, #ttl = :ttl`、条件 `attribute_not_exists(#count) OR #count < :cap`。`#ttl` は、その UTC 日の終わり(epoch 秒)+ 48時間。
