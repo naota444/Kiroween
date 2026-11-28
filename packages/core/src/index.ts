@@ -13,3 +13,5 @@ export * from './room-service.js';
 export * from './ai-limits.js';
 export * from './png-guard.js';
 export * from './bot-ports.js';
+export * from './ai-host.js';
+export * from './bot-drawing-picker.js';

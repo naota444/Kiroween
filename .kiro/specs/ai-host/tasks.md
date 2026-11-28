@@ -51,7 +51,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
 
 ## Tasks
 
-- [ ] 1. 【今すぐ・core】AI の制限と純関数、`AiHost`、ボット宛の遮断
+- [x] 1. 【今すぐ・core】AI の制限と純関数、`AiHost`、ボット宛の遮断
   - [x] 1.1 `ai-limits`、`png-guard`、`bot-ports` を作る
     - 触るファイル(新規): `packages/core/src/ai-limits.ts`、`packages/core/src/png-guard.ts`、`packages/core/src/bot-ports.ts`、それぞれの `*.test.ts`。`packages/core/src/index.ts`(export の追加)、`packages/core/src/index.test.ts`(既存。export の一覧の確認がある場合は直す)
     - `ai-limits.ts`: `AI_CALL_WINDOW_MS`(20,000)、`AI_DAILY_CAP_DEFAULT`(2,000)、`AI_DAILY_CAP_MAX`(100,000)、`parseAiDailyCap(raw)`(`/^\d+$/` に一致し、0 以上 100,000 以下の整数ならその値、それ以外は既定値)、`utcDayKey(now)`(`new Date(now).toISOString().slice(0, 10)`)
@@ -62,7 +62,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd run build`
     - _Requirements: 1.9, 4.1, 4.8, 8.2, 8.3_
 
-  - [ ] 1.2 `AiHost` の interface、`MockAiHost`、`pickBotDrawing` を作る
+  - [x] 1.2 `AiHost` の interface、`MockAiHost`、`pickBotDrawing` を作る
     - 触るファイル(新規): `packages/core/src/ai-host.ts`、`packages/core/src/bot-drawing-picker.ts`、それぞれの `*.test.ts`。`packages/core/src/index.ts`(export の追加)
     - `ai-host.ts`: `AiHostInput`、`AiHostSubject`、`AiHostResult`(`ok: false` は例外を投げずに失敗を表す)、`AiHost` interface、`MockAiHost`(`roomId` の文字コード合計で固定の英語のコメントを選ぶ。ネットワークを呼ばない。`subject` は `'other'`)。コメントは `MAX_AI_TEXT_LENGTH`(40)以下
     - `bot-drawing-picker.ts`: `BotDrawingAsset`、`pickBotDrawing(subject, prepared, random)`(主題が一致する絵があればその中から、なければ(`null` を含む)全体から選ぶ)。データは含めない
