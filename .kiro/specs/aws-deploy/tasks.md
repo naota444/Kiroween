@@ -135,7 +135,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 失敗したケースは、条件式(`dynamo-keys.ts`、`dynamodb-room-store.ts`)を直して再実行する。**このタスクが通るまで、7.1(初回デプロイ)に進まない**
     - _Requirements: 4.2〜4.8, 10.3_
 
-- [ ] 4. 【ハンドラー】Lambda の薄い層
+- [x] 4. 【ハンドラー】Lambda の薄い層
   - [x] 4.1 `ports.ts` を作る
     - 触るファイル: `backend/lambdas/src/ports.ts`(新規)
     - `createPorts({ endpoint, sender, connections, buildRoomList, pending })` は `{ ports, flusher }` を返す。`send`(`JSON.stringify` して `postToConnection`。410 とその他の失敗はその接続だけ無視。410 のときは接続状態を削除。`MAX_MESSAGE_BYTES` 超は送らずログだけ)。`roomsChanged(geohash)` は geohash を `flusher.changed` に記録するだけ(I/O をしない)。`flusher.flush()` が、記録した geohash の近傍の購読者を `listSubscribers` で引き(`connectionId` で重複なし)、購読者の `geohash` ごとに `buildRoomList` を1回だけ呼び、最大10接続ずつ並行で送る。送ったら `changed` を空にする
@@ -161,7 +161,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 3.1〜3.3, 3.11_
 
-  - [ ] 4.4 ハンドラーのテストを書く(必須③)
+  - [x] 4.4 ハンドラーのテストを書く(必須③)
     - 触るファイル: `backend/lambdas/src/handler.test.ts`(新規)
     - 偽の `ConnectionStore`(メモリ)、偽の送信(送ったメッセージを記録)、`MemoryRoomStore` + 実物の `RoomService` を使う
     - 確認する点: 位置なしの部屋の作成 → 部屋番号での参加 → 絵の送信で、両方に `drawing_added` が届く。`MAX_MESSAGE_BYTES` ちょうどは受け付け、1バイト超は `message_too_large` で `RoomService` を呼ばない。バイナリは `invalid_json`。不正な JSON は parser のコード。`$disconnect` で `participant_left` が他の参加者に届き、状態が消える。410 の接続は状態が消え、ほかの接続への送信は続く。一斉送信が10接続ずつ

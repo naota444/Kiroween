@@ -124,6 +124,25 @@
         "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
         "timestamp": 1795878706462
       }
+    ],
+    "4.4 ハンドラーのテストを書く(必須③)": [
+      {
+        "executionId": "c9e64860-64b3-4390-9e58-f8a3d882f12a",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795878718603
+      },
+      {
+        "executionId": "c9e64860-64b3-4390-9e58-f8a3d882f12a",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795878859366
+      }
+    ],
+    "4. 【ハンドラー】Lambda の薄い層": [
+      {
+        "executionId": "c9e64860-64b3-4390-9e58-f8a3d882f12a",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795878859477
+      }
     ]
   }
 }
