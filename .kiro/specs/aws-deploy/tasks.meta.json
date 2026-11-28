@@ -74,6 +74,20 @@
         "chatSessionId": "sess_366d5b8b-6298-45fa-95f2-6ad423361a4e",
         "timestamp": 1795741394718
       }
+    ],
+    "3.6 統合テストを実際の DynamoDB で実行する(所有者の認証情報。実行前に確認する)": [
+      {
+        "executionId": "38941470-9d18-473a-8a7e-69d25cfa6d23",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795878042745
+      }
+    ],
+    "3. 【保存】`DynamoDbRoomStore` と `ConnectionStore`": [
+      {
+        "executionId": "38941470-9d18-473a-8a7e-69d25cfa6d23",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795878042823
+      }
     ]
   }
 }
