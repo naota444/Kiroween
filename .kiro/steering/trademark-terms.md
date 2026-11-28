@@ -1,4 +1,4 @@
-﻿---
+---
 inclusion: manual
 ---
 # 商標 NG 語リスト

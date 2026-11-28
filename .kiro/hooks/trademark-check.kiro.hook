@@ -6,7 +6,9 @@
     "when":  {
                  "type":  "fileEdited",
                  "patterns":  [
-                                  "apps/web/**/*",
+                                  "apps/web/index.html",
+                                  "apps/web/src/labels.ts",
+                                  "apps/web/src/error-messages.ts",
                                   "README.md",
                                   "docs/**/*"
                               ]
