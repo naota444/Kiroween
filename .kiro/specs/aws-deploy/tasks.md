@@ -220,7 +220,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - _Requirements: 7.5, 7.6, 9.4_
 
 - [ ] 6. 【確認と文書】
-  - [ ] 6.1 スモークテストのスクリプトを作る
+  - [x] 6.1 スモークテストのスクリプトを作る
     - 触るファイル: `tests/smoke/run.ts`(新規)、`package.json`(ルートの `scripts` に `"smoke": "tsx tests/smoke/run.ts"`)
     - `npm run smoke -- <PublicUrl>`: 2つの `ws` クライアントで `wss://<host>/ws` につなぎ、`create_room`(`geohash: null`)→ `room_created` → 2つ目が `join_by_code` → `room_joined`(1つ目に `participant_joined`)→ 1つ目が 1×1 の PNG の `drawing_submit` → 両方が `drawing_added` を受信 → 両方が `leave` → `room_left`。各ステップは10秒でタイムアウトし、失敗したら失敗したステップ名を出して終了コード 1。最後に接続を閉じる
     - Vitest の対象に含めない(`tests/vitest.config.ts` の `include` が `tests/repo` だけであることを確認する)。CI では動かさない。引数が `https://` 以外ならエラーにする
