@@ -88,6 +88,71 @@
         "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
         "timestamp": 1795878042823
       }
+    ],
+    "4.1 `ports.ts` を作る": [
+      {
+        "executionId": "c9e64860-64b3-4390-9e58-f8a3d882f12a",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795878396095
+      },
+      {
+        "executionId": "c9e64860-64b3-4390-9e58-f8a3d882f12a",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795878481237
+      }
+    ],
+    "4.2 `handler.ts` を作る": [
+      {
+        "executionId": "c9e64860-64b3-4390-9e58-f8a3d882f12a",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795878491850
+      },
+      {
+        "executionId": "c9e64860-64b3-4390-9e58-f8a3d882f12a",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795878608686
+      },
+      {
+        "executionId": "ba0efd1f-8398-411d-b0ec-8242c7bf5de0",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795879073447
+      },
+      {
+        "executionId": "ba0efd1f-8398-411d-b0ec-8242c7bf5de0",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795879208332
+      }
+    ],
+    "4.3 `index.ts` で実物を組み立てる": [
+      {
+        "executionId": "c9e64860-64b3-4390-9e58-f8a3d882f12a",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795878619744
+      },
+      {
+        "executionId": "c9e64860-64b3-4390-9e58-f8a3d882f12a",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795878706462
+      }
+    ],
+    "4.4 ハンドラーのテストを書く(必須③)": [
+      {
+        "executionId": "c9e64860-64b3-4390-9e58-f8a3d882f12a",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795878718603
+      },
+      {
+        "executionId": "c9e64860-64b3-4390-9e58-f8a3d882f12a",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795878859366
+      }
+    ],
+    "4. 【ハンドラー】Lambda の薄い層": [
+      {
+        "executionId": "c9e64860-64b3-4390-9e58-f8a3d882f12a",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795878859477
+      }
     ]
   }
 }

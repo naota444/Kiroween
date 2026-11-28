@@ -165,12 +165,16 @@ export type WsEvent = {
   isBase64Encoded?: boolean;
 };
 export type HandlerDeps = {
-  service: RoomService;
+  store: RoomStore;                  // 部屋の保存先(DynamoDB / メモリ)
   connections: ConnectionStore;
-  sender: (endpoint: string) => { post(connectionId: string, data: string): Promise<void> };
+  sender: ConnectionSender;          // ports.ts で定義。(endpoint) => { post(connectionId, data) }
+  orderRooms: OrderRoomSummaries;
   clock: Clock;
+  random?: () => number;
+  newId?: () => string;
   log: (line: string) => void;
 };
+// RoomService はイベントごとに作る(createPorts の宛先と pending がイベントごとに変わるため)
 export function createWsHandler(deps: HandlerDeps): (event: WsEvent) => Promise<{ statusCode: number }>;
 ```
 
@@ -208,7 +212,7 @@ export type RoomListFlusher = {
 
 export function createPorts(args: {
   endpoint: string;                 // https://<domainName>/<stage>
-  sender: HandlerDeps['sender'];
+  sender: ConnectionSender;         // HandlerDeps['sender'] と同じ型
   connections: ConnectionStore;
   buildRoomList: (geohash: string) => Promise<RoomList>;
   pending: Promise<unknown>[];      // send の完了を待つための一覧
@@ -231,7 +235,7 @@ export function createPorts(args: {
 3. `pending` を `allSettled` で待つ。
 4. `return`。
 
-`$disconnect` では、`handleDisconnect` → **接続状態を削除** → `flush()` → `pending` を待つ。`handleMessage` が例外を投げた場合も、状態を保存できる範囲で保存してから `flush()` する(記録された geohash があれば)。`RoomService` が `roomsChanged` を `await` してもしなくても、記録だけなので結果は変わらない。
+`$disconnect` では、`handleDisconnect` → **接続状態を削除**(`finally`。`handleDisconnect` が投げても削除する) → `flush()` → `pending` を待つ。`$disconnect` の失敗では、接続がすでに切れているので `internal_error` は送らず、エラーコードをログに残すだけにする。`handleMessage` が例外を投げた場合も、状態を保存できる範囲で保存してから `flush()` する(記録された geohash があれば)。`RoomService` が `roomsChanged` を `await` してもしなくても、記録だけなので結果は変わらない。
 #### 2.2 接続状態の保存(`ConnectionStore`)
 
 ```ts
@@ -246,9 +250,9 @@ export interface ConnectionStore {
 
 ### 3. 組み立て(`index.ts`)
 
-- モジュールのスコープで、DynamoDB クライアント(`DynamoDBDocumentClient`)と `DynamoDbRoomStore`、`ConnectionStore` を1回だけ作る(ウォーム再利用)。
-- `RoomService` は、イベントごとに `createPorts` が変わる(宛先の `endpoint` と `pending` が違う)ので、**イベントごとに作る**。`RoomService` は状態を持たない(状態は `RoomStore` と `ConnectionState`)ので、作るコストは小さい。
-- `orderRooms` には core の `orderRoomSummaries` を渡す。`clock`、`random`、`newId` は既定(`systemClock`、`Math.random`、`crypto.randomUUID`)。
+- モジュールのスコープで、DynamoDB クライアント(`DynamoDBDocumentClient.from(new DynamoDBClient({}))`。オプションなし)と `DynamoDbRoomStore`、`ConnectionStore`、`sender` を1回だけ作り、`createWsHandler` に `store`、`connections`、`sender`、`orderRooms`、`clock`、`log` を渡す(ウォーム再利用)。
+- `RoomService` は `index.ts` では作らない。`createWsHandler` が、イベントごとに `createPorts` が変わる(宛先の `endpoint` と `pending` が違う)ので、**イベントごとに作る**。`RoomService` は状態を持たない(状態は `RoomStore` と `ConnectionState`)ので、作るコストは小さい。
+- `orderRooms` には core の `orderRoomSummaries` を渡す。`clock` には `systemClock` を渡す。`random`、`newId` は省略し、`RoomService` の既定(`Math.random`、`crypto.randomUUID`)を使う。
 - 環境変数は `TABLE_NAME` に加えて、Spec「ai-host」のための `AI_MODE`、`AI_MODEL_ID`、`AI_DAILY_CAP` を CDK が渡す(要件 12.2。値は `constants.ts`)。この Spec のハンドラーは `AI_*` を読まない。読むのは Spec「ai-host」のハンドラーの変更である。
 - AWS SDK v3(`@aws-sdk/client-dynamodb`、`lib-dynamodb`、`client-apigatewaymanagementapi`)は、Node.js 22 の Lambda ランタイムに入っているものを使い、バンドルしない。`backend/lambdas/package.json` の `dependencies` には、型とローカルのテストのために書く(バージョンは固定)。
 

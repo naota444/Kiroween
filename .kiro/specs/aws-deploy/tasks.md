@@ -135,15 +135,15 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 失敗したケースは、条件式(`dynamo-keys.ts`、`dynamodb-room-store.ts`)を直して再実行する。**このタスクが通るまで、7.1(初回デプロイ)に進まない**
     - _Requirements: 4.2〜4.8, 10.3_
 
-- [ ] 4. 【ハンドラー】Lambda の薄い層
-  - [ ] 4.1 `ports.ts` を作る
+- [x] 4. 【ハンドラー】Lambda の薄い層
+  - [x] 4.1 `ports.ts` を作る
     - 触るファイル: `backend/lambdas/src/ports.ts`(新規)
     - `createPorts({ endpoint, sender, connections, buildRoomList, pending })` は `{ ports, flusher }` を返す。`send`(`JSON.stringify` して `postToConnection`。410 とその他の失敗はその接続だけ無視。410 のときは接続状態を削除。`MAX_MESSAGE_BYTES` 超は送らずログだけ)。`roomsChanged(geohash)` は geohash を `flusher.changed` に記録するだけ(I/O をしない)。`flusher.flush()` が、記録した geohash の近傍の購読者を `listSubscribers` で引き(`connectionId` で重複なし)、購読者の `geohash` ごとに `buildRoomList` を1回だけ呼び、最大10接続ずつ並行で送る。送ったら `changed` を空にする
     - `send` が返した `Promise` を `pending` にも積む(`RoomService` が `await` しない場合でも、ハンドラーが完了を待てるように)
     - 完了の確認: `npm.cmd run typecheck`、`npm.cmd run lint`
     - _Requirements: 3.7, 3.9, 5.3, 5.4, 5.5_
 
-  - [ ] 4.2 `handler.ts` を作る
+  - [x] 4.2 `handler.ts` を作る
     - 触るファイル: `backend/lambdas/src/handler.ts`(新規)
     - `createWsHandler(deps)`: `$connect`(空の接続状態を保存)、`$disconnect`(状態があれば `handleDisconnect`、状態を削除)、`$default`(バイナリ → `invalid_json`、`Buffer.byteLength` が `MAX_MESSAGE_BYTES` 超 → `message_too_large`、`parseClientMessage` の失敗 → そのコード、成功 → 状態を読む(なければ空)→ `handleMessage` → 新しい状態を保存)。サイズはパースの前に測る。ちょうど `MAX_MESSAGE_BYTES` は受け付ける
     - 全体を `try/catch` で囲み、本人へ `internal_error` を送る(送れなければ無視)。常に `statusCode: 200`。**順序: 接続状態の読み取り → `handleMessage` → 新しい状態の保存 → `flusher.flush()` → `pending` を `allSettled` で待つ → `return`。** `$disconnect` は、`handleDisconnect` → 状態の削除 → `flush()` → `pending` を待つ。`handleMessage` が例外を投げても、保存できる状態を保存してから `flush()` する
@@ -153,7 +153,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd run typecheck`、`npm.cmd run lint`
     - _Requirements: 3.3〜3.10, 6.4_
 
-  - [ ] 4.3 `index.ts` で実物を組み立てる
+  - [x] 4.3 `index.ts` で実物を組み立てる
     - 前提: local-prototype の `RoomService`、`orderRoomSummaries`(タスク 4.5、4.21)が `main` にあること
     - 触るファイル: `backend/lambdas/src/index.ts`(既存の `import '@doodle-nearby/core'` を、`export const handler` に置き換える)
     - モジュールのスコープで `DynamoDBDocumentClient`、`DynamoDbRoomStore`、`ConnectionStore` を1回だけ作る。環境変数は `TABLE_NAME` だけ(未設定なら起動時に分かるエラーにする)。`orderRooms` は core の `orderRoomSummaries`。`clock`、`random`、`newId` は既定
@@ -161,7 +161,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 3.1〜3.3, 3.11_
 
-  - [ ] 4.4 ハンドラーのテストを書く(必須③)
+  - [x] 4.4 ハンドラーのテストを書く(必須③)
     - 触るファイル: `backend/lambdas/src/handler.test.ts`(新規)
     - 偽の `ConnectionStore`(メモリ)、偽の送信(送ったメッセージを記録)、`MemoryRoomStore` + 実物の `RoomService` を使う
     - 確認する点: 位置なしの部屋の作成 → 部屋番号での参加 → 絵の送信で、両方に `drawing_added` が届く。`MAX_MESSAGE_BYTES` ちょうどは受け付け、1バイト超は `message_too_large` で `RoomService` を呼ばない。バイナリは `invalid_json`。不正な JSON は parser のコード。`$disconnect` で `participant_left` が他の参加者に届き、状態が消える。410 の接続は状態が消え、ほかの接続への送信は続く。一斉送信が10接続ずつ

@@ -1,0 +1,360 @@
+// ハンドラー(handler.ts)と ports.ts のテスト。
+// 保存先はメモリ、送信口は記録するだけの偽物。RoomService は本物を使う。
+import {
+  MAX_MESSAGE_BYTES,
+  MemoryRoomStore,
+  createManualClock,
+  neighborCells,
+  orderRoomSummaries,
+  RoomService,
+  type ConnectionState,
+  type RoomList,
+  type ServerMessage,
+} from '@doodle-nearby/core';
+import fc from 'fast-check';
+import { describe, expect, it, vi } from 'vitest';
+import type { ConnectionStore } from './connection-store.js';
+import { createWsHandler, type WsEvent } from './handler.js';
+import { BROADCAST_CONCURRENCY, createPorts, type ConnectionSender } from './ports.js';
+
+const BASE = 'u4pruy';
+const IMAGE = 'QUJDREVGR0g9';
+
+/** メモリ上の ConnectionStore。includeInRoom が true なら GSI の絞り込みをせず部屋の中の接続も返す */
+class FakeConnectionStore implements ConnectionStore {
+  readonly states = new Map<string, ConnectionState>();
+  getCalls = 0;
+  constructor(private readonly includeInRoom = false) {}
+  async get(connectionId: string): Promise<ConnectionState | null> {
+    this.getCalls += 1;
+    return this.states.get(connectionId) ?? null;
+  }
+  async put(state: ConnectionState): Promise<void> {
+    this.states.set(state.connectionId, { ...state });
+  }
+  async delete(connectionId: string): Promise<void> {
+    this.states.delete(connectionId);
+  }
+  async listSubscribers(geohash: string): Promise<ConnectionState[]> {
+    return [...this.states.values()].filter(
+      (s) => s.geohash === geohash && (this.includeInRoom || s.roomId === null),
+    );
+  }
+}
+
+type Sent = { connectionId: string; message: ServerMessage; raw: string };
+
+/** 送信を記録する偽の送信口。失敗させる接続と、遅延(並行数の計測用)を指定できる */
+function createFakeSender(options: { delayMs?: number } = {}) {
+  const sent: Sent[] = [];
+  const gone = new Set<string>();
+  const goneStyle: { value: 'name' | 'status' } = { value: 'name' };
+  let inFlight = 0;
+  let maxInFlight = 0;
+  const sender: ConnectionSender = () => ({
+    async post(connectionId, data) {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      try {
+        if (options.delayMs !== undefined) {
+          await new Promise((r) => setTimeout(r, options.delayMs));
+        } else {
+          await Promise.resolve();
+        }
+        if (gone.has(connectionId)) {
+          if (goneStyle.value === 'name')
+            throw Object.assign(new Error('gone'), { name: 'GoneException' });
+          throw Object.assign(new Error('gone'), { $metadata: { httpStatusCode: 410 } });
+        }
+        sent.push({ connectionId, message: JSON.parse(data) as ServerMessage, raw: data });
+      } finally {
+        inFlight -= 1;
+      }
+    },
+  });
+  return {
+    sender,
+    sent,
+    gone,
+    goneStyle,
+    maxInFlight: () => maxInFlight,
+    to: (id: string) => sent.filter((s) => s.connectionId === id).map((s) => s.message),
+  };
+}
+
+function setup(options: { delayMs?: number } = {}) {
+  const store = new MemoryRoomStore();
+  const connections = new FakeConnectionStore();
+  const fake = createFakeSender(options);
+  const clock = createManualClock(1_000_000);
+  const logs: string[] = [];
+  let n = 0;
+  const handler = createWsHandler({
+    store,
+    connections,
+    sender: fake.sender,
+    orderRooms: orderRoomSummaries,
+    clock,
+    newId: () => `id-${(n += 1)}`,
+    log: (l) => logs.push(l),
+  });
+  const ev = (
+    routeKey: string,
+    connectionId: string,
+    body?: unknown,
+    extra: Partial<WsEvent> = {},
+  ): WsEvent => ({
+    requestContext: { routeKey, connectionId, domainName: 'example.test', stage: 'prod' },
+    body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
+    ...extra,
+  });
+  const connect = (id: string) => handler(ev('$connect', id));
+  const send = (id: string, body: unknown, extra: Partial<WsEvent> = {}) =>
+    handler(ev('$default', id, body, extra));
+  return { store, connections, fake, handler, logs, ev, connect, send };
+}
+
+async function roomCodeOf(t: ReturnType<typeof setup>, id: string): Promise<string> {
+  const created = t.fake.to(id).find((m) => m.type === 'room_created');
+  if (created?.type !== 'room_created') throw new Error('no room_created');
+  return created.roomCode;
+}
+
+describe('createWsHandler', () => {
+  it('create → join by code → drawing: both receive drawing_added', async () => {
+    const t = setup();
+    await t.connect('conn-aaaa');
+    await t.connect('conn-bbbb');
+    await t.send('conn-aaaa', { type: 'create_room', geohash: null });
+    const code = await roomCodeOf(t, 'conn-aaaa');
+    await t.send('conn-bbbb', { type: 'join_by_code', roomCode: code });
+    const roomId = t.connections.states.get('conn-aaaa')?.roomId ?? '';
+    expect(roomId).not.toBe('');
+    expect(t.connections.states.get('conn-bbbb')?.roomId).toBe(roomId);
+    await t.send('conn-aaaa', { type: 'drawing_submit', roomId, imageData: IMAGE, imageKey: null });
+    for (const id of ['conn-aaaa', 'conn-bbbb']) {
+      expect(t.fake.to(id).filter((m) => m.type === 'drawing_added')).toHaveLength(1);
+    }
+  });
+
+  it('accepts a body of exactly MAX_MESSAGE_BYTES and rejects 1 byte over without calling RoomService', async () => {
+    const t = setup();
+    await t.connect('conn-aaaa');
+    const base = '{"type":"leave","roomId":"nope"}';
+    const exact = base + ' '.repeat(MAX_MESSAGE_BYTES - Buffer.byteLength(base));
+    expect(Buffer.byteLength(exact)).toBe(MAX_MESSAGE_BYTES);
+    const getsBefore = t.connections.getCalls;
+    await t.send('conn-aaaa', exact);
+    expect(t.connections.getCalls).toBeGreaterThan(getsBefore); // 解析を通り RoomService まで進んだ
+    expect(
+      t.fake.to('conn-aaaa').some((m) => m.type === 'error' && m.code === 'message_too_large'),
+    ).toBe(false);
+
+    const getsAfterExact = t.connections.getCalls;
+    t.fake.sent.length = 0;
+    await t.send('conn-aaaa', exact + ' ');
+    expect(t.connections.getCalls).toBe(getsAfterExact); // 状態の読み込みも RoomService も呼ばれない
+    const msgs = t.fake.to('conn-aaaa');
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0]).toMatchObject({ type: 'error', code: 'message_too_large' });
+  });
+
+  it('measures size in bytes, not characters', async () => {
+    const t = setup();
+    await t.connect('conn-aaaa');
+    // 全角 1 文字 = 3 バイト。文字数では上限以下でもバイト数で超える
+    const body = '{"type":"leave","roomId":"' + 'あ'.repeat(MAX_MESSAGE_BYTES / 3) + '"}';
+    expect(body.length).toBeLessThan(MAX_MESSAGE_BYTES);
+    await t.send('conn-aaaa', body);
+    expect(t.fake.to('conn-aaaa')[0]).toMatchObject({ type: 'error', code: 'message_too_large' });
+  });
+
+  it('answers invalid_json for a base64 (binary) body', async () => {
+    const t = setup();
+    await t.connect('conn-aaaa');
+    await t.send('conn-aaaa', 'e30=', { isBase64Encoded: true });
+    expect(t.fake.to('conn-aaaa')).toEqual([
+      expect.objectContaining({ type: 'error', code: 'invalid_json' }),
+    ]);
+  });
+
+  it('answers the parser code (invalid_json) for broken JSON', async () => {
+    const t = setup();
+    await t.connect('conn-aaaa');
+    await t.send('conn-aaaa', '{not json');
+    expect(t.fake.to('conn-aaaa')).toEqual([
+      expect.objectContaining({ type: 'error', code: 'invalid_json' }),
+    ]);
+  });
+
+  it('$disconnect notifies the other participant and removes the connection state', async () => {
+    const t = setup();
+    await t.connect('conn-aaaa');
+    await t.connect('conn-bbbb');
+    await t.send('conn-aaaa', { type: 'create_room', geohash: null });
+    const code = await roomCodeOf(t, 'conn-aaaa');
+    await t.send('conn-bbbb', { type: 'join_by_code', roomCode: code });
+    t.fake.sent.length = 0;
+    await t.handler(t.ev('$disconnect', 'conn-bbbb'));
+    expect(t.fake.to('conn-aaaa').some((m) => m.type === 'participant_left')).toBe(true);
+    expect(t.connections.states.has('conn-bbbb')).toBe(false);
+  });
+
+  it('$disconnect deletes the state and sends nothing even when handleDisconnect throws', async () => {
+    const t = setup();
+    await t.connect('conn-aaaa');
+    await t.connect('conn-bbbb');
+    await t.send('conn-aaaa', { type: 'create_room', geohash: null });
+    const code = await roomCodeOf(t, 'conn-aaaa');
+    await t.send('conn-bbbb', { type: 'join_by_code', roomCode: code });
+    t.fake.sent.length = 0;
+    const spy = vi
+      .spyOn(RoomService.prototype, 'handleDisconnect')
+      .mockRejectedValueOnce(new Error('boom'));
+    try {
+      const res = await t.handler(t.ev('$disconnect', 'conn-bbbb'));
+      expect(res.statusCode).toBe(200);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(t.connections.states.has('conn-bbbb')).toBe(false);
+    expect(t.fake.sent).toEqual([]);
+  });
+
+  it.each(['name', 'status'] as const)(
+    'deletes the state of a gone (410, %s) connection and keeps sending to others',
+    async (style) => {
+      const t = setup();
+      t.fake.goneStyle.value = style;
+      for (const id of ['sub-gone-1', 'sub-live-2']) {
+        await t.connections.put({ connectionId: id, geohash: BASE, roomId: null });
+      }
+      t.fake.gone.add('sub-gone-1');
+      await t.connect('conn-aaaa');
+      await t.send('conn-aaaa', { type: 'create_room', geohash: BASE });
+      expect(t.connections.states.has('sub-gone-1')).toBe(false);
+      expect(t.connections.states.has('sub-live-2')).toBe(true);
+      expect(t.fake.to('sub-live-2').map((m) => m.type)).toEqual(['room_list']);
+    },
+  );
+
+  it('broadcasts with at most 10 concurrent posts and reaches all 25 subscribers', async () => {
+    const t = setup({ delayMs: 2 });
+    const ids = Array.from({ length: 25 }, (_, i) => `sub-${String(i).padStart(4, '0')}`);
+    for (const id of ids)
+      await t.connections.put({ connectionId: id, geohash: BASE, roomId: null });
+    await t.connect('conn-aaaa');
+    t.fake.sent.length = 0;
+    await t.send('conn-aaaa', { type: 'create_room', geohash: BASE });
+    for (const id of ids) {
+      expect(t.fake.to(id).filter((m) => m.type === 'room_list')).toHaveLength(1);
+    }
+    expect(t.fake.maxInFlight()).toBeLessThanOrEqual(BROADCAST_CONCURRENCY);
+    expect(t.fake.maxInFlight()).toBeGreaterThan(1);
+  });
+
+  it('does not send room_list to the person who created or joined the room', async () => {
+    const t = setup();
+    await t.connections.put({ connectionId: 'sub-0001', geohash: BASE, roomId: null });
+    await t.connect('conn-aaaa');
+    await t.connect('conn-bbbb');
+    await t.send('conn-aaaa', { type: 'create_room', geohash: BASE });
+    expect(t.fake.to('conn-aaaa').some((m) => m.type === 'room_list')).toBe(false);
+    expect(t.fake.to('sub-0001').map((m) => m.type)).toEqual(['room_list']);
+    const code = await roomCodeOf(t, 'conn-aaaa');
+    await t.send('conn-bbbb', { type: 'join', roomId: null, geohash: BASE, roomCode: code });
+    expect(t.fake.to('conn-bbbb').some((m) => m.type === 'room_list')).toBe(false);
+    expect(t.fake.to('conn-aaaa').some((m) => m.type === 'room_list')).toBe(false);
+  });
+
+  it('keeps geohash, room code and imageData out of the logs', async () => {
+    const t = setup();
+    await t.connections.put({ connectionId: 'sub-0001', geohash: BASE, roomId: null });
+    await t.connect('conn-aaaa');
+    await t.connect('conn-bbbb');
+    await t.send('conn-aaaa', { type: 'create_room', geohash: BASE });
+    const code = await roomCodeOf(t, 'conn-aaaa');
+    await t.send('conn-bbbb', { type: 'join', roomId: null, geohash: BASE, roomCode: code });
+    const roomId = t.connections.states.get('conn-aaaa')?.roomId ?? '';
+    await t.send('conn-aaaa', { type: 'drawing_submit', roomId, imageData: IMAGE, imageKey: null });
+    await t.send('conn-aaaa', '{broken');
+    await t.handler(t.ev('$disconnect', 'conn-bbbb'));
+    expect(t.logs.length).toBeGreaterThan(0);
+    const all = t.logs.join('\n');
+    expect(all).not.toContain(BASE);
+    expect(all).not.toContain(IMAGE);
+    expect(all).not.toContain(`"${code}"`);
+    expect(all).not.toMatch(new RegExp(`(?<!\\d)${code}(?!\\d)`));
+  });
+});
+
+describe('createPorts', () => {
+  const list: RoomList = { type: 'room_list', rooms: [] };
+
+  it('records only in roomsChanged and sends at flush', async () => {
+    const connections = new FakeConnectionStore();
+    await connections.put({ connectionId: 'sub-0001', geohash: BASE, roomId: null });
+    const fake = createFakeSender();
+    const { ports, flusher } = createPorts({
+      endpoint: 'https://example.test/prod',
+      sender: fake.sender,
+      connections,
+      buildRoomList: async () => list,
+      pending: [],
+    });
+    ports.roomsChanged(BASE);
+    ports.roomsChanged(BASE);
+    expect(fake.sent).toHaveLength(0);
+    expect(flusher.changed.size).toBe(1);
+    await flusher.flush();
+    expect(fake.to('sub-0001')).toEqual([list]);
+    expect(flusher.changed.size).toBe(0);
+  });
+
+  // Feature: aws-deploy, Property 3: 一覧の宛先
+  // Validates: Requirements 3.3〜3.9, 5.3〜5.5, 10.1
+  it('Property 3: room_list goes exactly to lobby connections near the changed geohash', async () => {
+    const near = neighborCells(BASE);
+    const far = ['ezs42e', 'gcpvj0', '9q8yyk', 'u09tvw'];
+    const cell = fc.oneof(fc.constantFrom(...near), fc.constantFrom(...far));
+    const conn = fc.record({
+      roomId: fc.option(fc.constant('room-1'), { nil: null }),
+      geohash: fc.option(cell, { nil: null }),
+    });
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(conn, { maxLength: 30 }),
+        cell,
+        fc.boolean(),
+        async (conns, changedGeohash, includeInRoom) => {
+          const connections = new FakeConnectionStore(includeInRoom);
+          const states = conns.map((c, i) => ({
+            connectionId: `c-${String(i).padStart(4, '0')}`,
+            geohash: c.geohash,
+            roomId: c.roomId,
+          }));
+          for (const s of states) await connections.put(s);
+          const fake = createFakeSender();
+          const { ports, flusher } = createPorts({
+            endpoint: 'https://example.test/prod',
+            sender: fake.sender,
+            connections,
+            buildRoomList: async () => list,
+            pending: [],
+          });
+          ports.roomsChanged(changedGeohash);
+          await flusher.flush();
+          const area = new Set(neighborCells(changedGeohash));
+          const expected = states
+            .filter((s) => s.roomId === null && s.geohash !== null && area.has(s.geohash))
+            .map((s) => s.connectionId)
+            .sort();
+          const actual = fake.sent.map((s) => s.connectionId).sort();
+          expect(actual).toEqual(expected);
+          expect(fake.sent.every((s) => s.message.type === 'room_list')).toBe(true);
+        },
+      ),
+      { numRuns: 100 },
+    );
+  });
+});
