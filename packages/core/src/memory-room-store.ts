@@ -159,26 +159,31 @@ export class MemoryRoomStore implements RoomStore {
 
   claimAiSlot(roomId: string, now: number, limits: AiSlotLimits): Promise<AiSlotResult> {
     // await を挟まず、判定と更新を同期的に行う(原子性)
+    // 拒否する呼び出しは何も変えない。latestAiDay の更新と古いカウンターの削除は ok:true のときだけ行う
     const today = utcDayKey(now);
-    // これまでに見た最も新しい日を基準に、その前日より古いカウンターを捨てる
-    // (今回の now ではなく latestAiDay 基準。now が過去に戻っても数え直しにならない)
-    if (this.latestAiDay === null || today > this.latestAiDay) this.latestAiDay = today;
-    const oldestKept = utcDayKey(Date.parse(`${this.latestAiDay}T00:00:00Z`) - 86_400_000);
-    for (const day of [...this.aiDayCounts.keys()]) {
-      if (day < oldestKept) this.aiDayCounts.delete(day);
-    }
     const entry = this.byId.get(roomId);
     if (!entry) return Promise.resolve({ ok: false, reason: 'room_not_found' });
     if (entry.lastAiCallAt !== null && now - entry.lastAiCallAt < limits.windowMs) {
       return Promise.resolve({ ok: false, reason: 'room_window' });
     }
-    // 破棄済みかもしれない古い日は数えられないため、上限に達したものとして拒否する
-    // (何も更新しない。これで 1 日の上限を厳密に守る)
-    if (today < oldestKept) return Promise.resolve({ ok: false, reason: 'daily_cap' });
+    // 更新前の latestAiDay を基準に、その前日より古い日を「破棄済みかもしれない日」とみなす
+    // (今回の now ではなく latestAiDay 基準。now が過去に戻っても数え直しにならない)
+    // 数えられないため上限に達したものとして拒否する(これで 1 日の上限を厳密に守る)
+    if (this.latestAiDay !== null) {
+      const oldestKept = utcDayKey(Date.parse(`${this.latestAiDay}T00:00:00Z`) - 86_400_000);
+      if (today < oldestKept) return Promise.resolve({ ok: false, reason: 'daily_cap' });
+    }
     const count = this.aiDayCounts.get(today) ?? 0;
     if (count >= limits.dailyCap) return Promise.resolve({ ok: false, reason: 'daily_cap' });
     entry.lastAiCallAt = now;
     this.aiDayCounts.set(today, count + 1);
+    // 成功したときだけ latestAiDay を進め、新しい latestAiDay の前日より古いカウンターを捨てる
+    // (捨てた日は新しい oldestKept より古いので、以後は daily_cap で拒否され上限は破られない)
+    if (this.latestAiDay === null || today > this.latestAiDay) this.latestAiDay = today;
+    const keepFrom = utcDayKey(Date.parse(`${this.latestAiDay}T00:00:00Z`) - 86_400_000);
+    for (const day of [...this.aiDayCounts.keys()]) {
+      if (day < keepFrom) this.aiDayCounts.delete(day);
+    }
     return Promise.resolve({ ok: true });
   }
 

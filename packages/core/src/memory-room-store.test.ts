@@ -214,6 +214,16 @@ describe('MemoryRoomStore.claimAiSlot (property)', () => {
     expect(await store.claimAiSlot(ids[1] as string, dayD2, limits)).toEqual({ ok: true });
   });
 
+  it('a refused far-future call does not advance the latest day', async () => {
+    const { store, ids } = await storeWithRooms(1);
+    const limits = { windowMs: 1000, dailyCap: 2 };
+    expect(await store.claimAiSlot('missing', BASE_DAY + 30 * DAY_MS, limits)).toEqual({
+      ok: false,
+      reason: 'room_not_found',
+    });
+    expect(await store.claimAiSlot(ids[0] as string, BASE_DAY, limits)).toEqual({ ok: true });
+  });
+
   it('Property 8: ok:true count never exceeds dailyCap (concurrent, same day, any order)', async () => {
     await fc.assert(
       fc.asyncProperty(
