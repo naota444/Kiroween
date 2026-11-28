@@ -136,7 +136,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd run build`
     - _Requirements: 2.1〜2.6, 3.1, 3.2, 3.4, 3.6, 4.5〜4.8, 6.2, 7.1, 8.4, 8.7, 8.8_
 
-  - [ ] 3.3 `createBotRoomServices` と、ボット宛に送らないことのプロパティテストを作る(必須③)
+  - [x] 3.3 `createBotRoomServices` と、ボット宛に送らないことのプロパティテストを作る(必須③)
     - 前提: タスク 3.2
     - 触るファイル(新規): `packages/core/src/bot-services.ts`、`packages/core/src/bot-services.test.ts`。`packages/core/src/index.ts`(export の追加)
     - `createBotRoomServices(options)`: `guardBotPorts` で包んだポートを `RoomService` と `BotService` の**両方**に渡し、`{ roomService, botService }` を返す。`preparedDrawings` が空なら、起動時に分かる例外にする
