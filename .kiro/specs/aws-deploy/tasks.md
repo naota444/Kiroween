@@ -119,7 +119,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd run typecheck`、`npm.cmd run lint`
     - _Requirements: 5.1, 5.2, 5.4_
 
-  - [ ] 3.5 `DynamoDbRoomStore` の統合テストを書く(必須②。opt-in)
+  - [x] 3.5 `DynamoDbRoomStore` の統合テストを書く(必須②。opt-in)
     - 触るファイル: `backend/lambdas/src/dynamodb-room-store.integration.test.ts`(新規)、`backend/lambdas/vitest.config.ts`(統合テストは `RUN_AWS_INTEGRATION=1` のときだけ実行。それ以外は `describe.skip` にする)
     - `beforeAll` で一時テーブル `doodle-nearby-it-<ランダム>` を、本番と同じスキーマ(`pk`/`sk`、`gsi1`、TTL 属性、オンデマンド)で作成し、`ACTIVE` まで待つ。`afterAll` で必ず削除する(テストが失敗しても)。テーブル名の接頭辞を出力する
     - `runRoomStoreContract`(`@doodle-nearby/core/testing`、S 側のもの)を `DynamoDbRoomStore` で、**`deletesImmediately: false`** を付けて実行する
