@@ -330,3 +330,126 @@ export function classifyAddParticipantFailure(
   }
   return { ok: false, reason: 'identity_taken' };
 }
+
+// ---------- createRoom / Query / Scan の式(3.3 で追加) ----------
+
+/** GSI の名前(design 1.1) */
+export const GSI1_NAME = 'gsi1';
+
+/** 部屋 META の Put の条件。部屋 ID がすでにある場合は失敗する */
+export function buildRoomPutCondition(): {
+  ConditionExpression: string;
+  ExpressionAttributeNames: Record<string, string>;
+} {
+  return {
+    ConditionExpression: 'attribute_not_exists(#pk)',
+    ExpressionAttributeNames: { '#pk': 'pk' },
+  };
+}
+
+/**
+ * 部屋番号の予約の Put の条件。
+ * oldRoomId なし: 予約がなければ成功。
+ * oldRoomId あり: 予約がない、または、期限切れで roomId が読み取ったときのままなら成功
+ * (読み取りのあとに別の作成者が予約を入れ替えたときは失敗する)。
+ */
+export function buildCodeLockPutCondition(
+  now: number,
+  oldRoomId?: string,
+): {
+  ConditionExpression: string;
+  ExpressionAttributeNames: Record<string, string>;
+  ExpressionAttributeValues?: Record<string, string | number>;
+} {
+  if (oldRoomId === undefined) {
+    return {
+      ConditionExpression: 'attribute_not_exists(#pk)',
+      ExpressionAttributeNames: { '#pk': 'pk' },
+    };
+  }
+  return {
+    ConditionExpression:
+      'attribute_not_exists(#pk) OR (#expiresAt <= :now AND #roomId = :oldRoomId)',
+    ExpressionAttributeNames: { '#pk': 'pk', '#expiresAt': 'expiresAt', '#roomId': 'roomId' },
+    ExpressionAttributeValues: { ':now': now, ':oldRoomId': oldRoomId },
+  };
+}
+
+export type QueryParts = {
+  KeyConditionExpression: string;
+  IndexName?: string;
+  ExpressionAttributeNames: Record<string, string>;
+  ExpressionAttributeValues: Record<string, string>;
+};
+
+/** 部屋の絵を、seq の昇順に Query する(ScanIndexForward は既定の昇順) */
+export function buildDrawingsQuery(roomId: string): QueryParts {
+  return {
+    KeyConditionExpression: '#pk = :pk AND begins_with(#sk, :drawing)',
+    ExpressionAttributeNames: { '#pk': 'pk', '#sk': 'sk' },
+    ExpressionAttributeValues: {
+      ':pk': roomKey(roomId).pk,
+      ':drawing': DRAWING_SK_PREFIX,
+    },
+  };
+}
+
+/** GSI で、geohash のマスにある部屋だけを Query する(接続は gsi1sk の接頭辞で除く) */
+export function buildGeoRoomsQuery(geohash: string): QueryParts {
+  return {
+    IndexName: GSI1_NAME,
+    KeyConditionExpression: '#gpk = :g AND begins_with(#gsk, :room)',
+    ExpressionAttributeNames: { '#gpk': 'gsi1pk', '#gsk': 'gsi1sk' },
+    ExpressionAttributeValues: { ':g': geoPartition(geohash), ':room': GSI_ROOM_SK_PREFIX },
+  };
+}
+
+/** GSI で、geohash のマスにいる接続状態だけを Query する(部屋は gsi1sk の接頭辞で除く) */
+export function buildGeoSubscribersQuery(geohash: string): QueryParts {
+  return {
+    IndexName: GSI1_NAME,
+    KeyConditionExpression: '#gpk = :g AND begins_with(#gsk, :conn)',
+    ExpressionAttributeNames: { '#gpk': 'gsi1pk', '#gsk': 'gsi1sk' },
+    ExpressionAttributeValues: { ':g': geoPartition(geohash), ':conn': GSI_CONN_SK_PREFIX },
+  };
+}
+export type ScanParts = {
+  FilterExpression: string;
+  ProjectionExpression: string;
+  ExpressionAttributeNames: Record<string, string>;
+  ExpressionAttributeValues: Record<string, string | number>;
+};
+
+/** 期限切れでない部屋番号の予約を、pk だけ射影して Scan する */
+export function buildActiveCodesScan(now: number): ScanParts {
+  return {
+    FilterExpression: 'begins_with(#pk, :code) AND #expiresAt > :now',
+    ProjectionExpression: '#pk',
+    ExpressionAttributeNames: { '#pk': 'pk', '#expiresAt': 'expiresAt' },
+    ExpressionAttributeValues: { ':code': CODE_PREFIX, ':now': now },
+  };
+}
+
+/** CODE#<roomCode> の pk から roomCode を取り出す */
+export function codeFromKey(pk: string): string {
+  return stripPrefix(pk, CODE_PREFIX);
+}
+
+export type Page<T> = { items: T[]; lastKey?: Record<string, unknown> | undefined };
+
+/**
+ * Query / Scan のページを、LastEvaluatedKey が返らなくなるまでたどり、全件を連結する。
+ * Limit では切らない(1 回の応答は最大 1MB のため)。
+ */
+export async function collectPages<T>(
+  fetchPage: (startKey: Record<string, unknown> | undefined) => Promise<Page<T>>,
+): Promise<T[]> {
+  const all: T[] = [];
+  let startKey: Record<string, unknown> | undefined;
+  do {
+    const page = await fetchPage(startKey);
+    all.push(...page.items);
+    startKey = page.lastKey;
+  } while (startKey !== undefined);
+  return all;
+}

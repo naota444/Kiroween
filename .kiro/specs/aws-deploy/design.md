@@ -134,7 +134,7 @@ flowchart LR
 
 | メソッド | 操作 | 原子性と競合 |
 |---|---|---|
-| `createRoom(room, now)` | 先に `CODE#<code>` を `GetItem`(強い読み取り)。期限切れの予約があれば、古い部屋の `META` の削除をトランザクションに含める。`TransactWriteItems` で ①部屋 `META` を `attribute_not_exists(pk)` 付きで `Put`、②予約を `attribute_not_exists(pk) OR expiresAt <= :now` 付きで `Put`。キャンセル理由が②の条件失敗なら `code_taken`。成功後、古い部屋の絵を `Query` して `BatchWriteItem` で消す(ベストエフォート) | 部屋番号の一意性は予約項目の条件で保つ |
+| `createRoom(room, now)` | 先に `CODE#<code>` を `GetItem`(強い読み取り)。期限切れの予約があれば、古い部屋の `META` の削除をトランザクションに含める。`TransactWriteItems` で ①部屋 `META` を `attribute_not_exists(pk)` 付きで `Put`、②予約を、予約がなければ `attribute_not_exists(pk)`、期限切れの予約を置き換えるときは `attribute_not_exists(pk) OR (expiresAt <= :now AND roomId = :oldRoomId)`(読み取りで見た古い部屋の ID。読み取りのあとに別の作成者が予約を入れ替えても、別の部屋を消さないため)付きで `Put`。キャンセル理由が②の条件失敗なら `code_taken`。成功後、古い部屋の絵を `Query` して `BatchWriteItem` で消す(ベストエフォート) | 部屋番号の一意性は予約項目の条件で保つ |
 | `getRoomById` | `GetItem`(`ConsistentRead`)。`META` を `Room` に変換。参加者は `joinedAt` 昇順 | — |
 | `getRoomByCode` | `CODE#<code>` を `GetItem` → `roomId` → 部屋を `GetItem`。予約があっても部屋がなければ `null` | 2回の強い読み取り |
 | `listRoomsByGeohashes` | 各 geohash(最大9)を `Query`(`gsi1pk = GEO#g`、`gsi1sk begins_with ROOM#`)。並列で引き、ページをたどって連結。期限切れも返してよい | GSI は結果整合(下の「リスク」) |
