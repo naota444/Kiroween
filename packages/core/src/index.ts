@@ -10,3 +10,6 @@ export * from './participant-identity.js';
 export * from './room-store.js';
 export * from './memory-room-store.js';
 export * from './room-service.js';
+export * from './ai-limits.js';
+export * from './png-guard.js';
+export * from './bot-ports.js';

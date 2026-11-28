@@ -52,7 +52,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
 ## Tasks
 
 - [ ] 1. 【今すぐ・core】AI の制限と純関数、`AiHost`、ボット宛の遮断
-  - [ ] 1.1 `ai-limits`、`png-guard`、`bot-ports` を作る
+  - [x] 1.1 `ai-limits`、`png-guard`、`bot-ports` を作る
     - 触るファイル(新規): `packages/core/src/ai-limits.ts`、`packages/core/src/png-guard.ts`、`packages/core/src/bot-ports.ts`、それぞれの `*.test.ts`。`packages/core/src/index.ts`(export の追加)、`packages/core/src/index.test.ts`(既存。export の一覧の確認がある場合は直す)
     - `ai-limits.ts`: `AI_CALL_WINDOW_MS`(20,000)、`AI_DAILY_CAP_DEFAULT`(2,000)、`AI_DAILY_CAP_MAX`(100,000)、`parseAiDailyCap(raw)`(`/^\d+$/` に一致し、0 以上 100,000 以下の整数ならその値、それ以外は既定値)、`utcDayKey(now)`(`new Date(now).toISOString().slice(0, 10)`)
     - `png-guard.ts`: `isAcceptableForAi(imageData)`(先頭 32 文字を `atob` で復号し、PNG の署名、`IHDR`、幅と高さが 1 以上 `MAX_IMAGE_SIDE_PX` 以下のときだけ真。復号に失敗、または短い場合は偽。例外を投げない)
