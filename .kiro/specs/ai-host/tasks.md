@@ -113,7 +113,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`
 
 - [ ] 3. 【今すぐ・core】`BotService` とファクトリ
-  - [ ] 3.1 `BotService` の参加と退出を作る(必須②)
+  - [x] 3.1 `BotService` の参加と退出を作る(必須②)
     - 前提: タスク 1.2、2.1
     - 触るファイル(新規): `packages/core/src/bot-service.ts`、`packages/core/src/bot-service.test.ts`。`packages/core/src/index.ts`(export の追加)
     - `BotService`(`roomService`、`store`、`ports`、`aiHost`、`preparedDrawings`(必須。既定値なし)、`aiLimits`、`random`、`clock`、`scheduleDelay`、`botDelayMs`、`log`)。`handleMessageWithBot(state, message)`、`handleDisconnectWithBot(state)`、`dispose()`。例外を投げない(内部の失敗は握りつぶして元の結果を返す)
