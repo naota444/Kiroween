@@ -193,7 +193,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd run synth -w infra`(Docker なし、認証情報なしで通る)、`npm.cmd run typecheck`、`npm.cmd run lint`
     - _Requirements: 3.1, 3.2, 3.11, 7.5, 7.6, 8.2〜8.5, 9.1, 9.3_
 
-  - [ ] 5.3 `DoodleNearbyWebStack` を作る
+  - [x] 5.3 `DoodleNearbyWebStack` を作る
     - 前提: タスク 1.3 で疎通が確認できていること(通らなかった場合は、所有者と決めた代替案に合わせて、この内容を直す)
     - 触るファイル: `infra/lib/web-stack.ts`(新規)
     - S3 バケット(名前は `` `${WEB_BUCKET_PREFIX}${Aws.ACCOUNT_ID}-${Aws.REGION}` ``、パブリックアクセスをすべて遮断、`enforceSSL`、S3 管理の暗号化、`DESTROY` + `autoDeleteObjects`)。`BucketDeployment` は使わない
