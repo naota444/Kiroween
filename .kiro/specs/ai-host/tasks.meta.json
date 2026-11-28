@@ -1,0 +1,36 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 `ai-limits`、`png-guard`、`bot-ports` を作る": [
+      {
+        "executionId": "9dd427dd-cf55-46ca-8b30-ac762bb7b411",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795879679984
+      },
+      {
+        "executionId": "9dd427dd-cf55-46ca-8b30-ac762bb7b411",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795879928559
+      }
+    ],
+    "1.2 `AiHost` の interface、`MockAiHost`、`pickBotDrawing` を作る": [
+      {
+        "executionId": "9dd427dd-cf55-46ca-8b30-ac762bb7b411",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795879941511
+      },
+      {
+        "executionId": "9dd427dd-cf55-46ca-8b30-ac762bb7b411",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795880091864
+      }
+    ],
+    "1. 【今すぐ・core】AI の制限と純関数、`AiHost`、ボット宛の遮断": [
+      {
+        "executionId": "9dd427dd-cf55-46ca-8b30-ac762bb7b411",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795880091968
+      }
+    ]
+  }
+}
