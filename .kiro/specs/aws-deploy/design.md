@@ -82,7 +82,7 @@ flowchart LR
 
 | パス | 内容 |
 |---|---|
-| `infra/lib/constants.ts` | 既存に追記: `WS_STAGE_NAME = 'ws'`、スタック名、`TTL_MARGIN_SECONDS = 3600`、`CONNECTION_TTL_SECONDS = 10800` |
+| `infra/lib/constants.ts` | 既存に追記: `WS_STAGE_NAME = 'ws'`、スタック名、`TTL_MARGIN_SECONDS = 3600`、`CONNECTION_TTL_SECONDS = 10800`、AI 司会者用に `AI_MODEL_ID = 'amazon.nova-lite-v1:0'`、`AI_MODE_DEFAULT = 'bedrock'`、`AI_DAILY_CAP_DEFAULT = 2000`(Spec「ai-host」。要件 12) |
 | `infra/lib/data-stack.ts` | `DoodleNearbyDataStack` |
 | `infra/lib/api-stack.ts` | `DoodleNearbyApiStack` |
 | `infra/lib/web-stack.ts` | `DoodleNearbyWebStack` |
@@ -120,10 +120,11 @@ flowchart LR
 
 | 項目 | `pk` | `sk` | 主な属性 | `gsi1pk` / `gsi1sk` |
 |---|---|---|---|---|
-| 部屋 | `ROOM#<roomId>` | `META` | `roomCode`、`geohash`(位置なしは省略)、`createdAt`、`expiresAt`(ミリ秒)、`participants`(Map: `connectionId` → `{color, icon, joinedAt}`)、`identities`(String Set: `color:icon`)、`nextSeq`(N)、`ttl` | `geohash` があるときだけ `GEO#<geohash>` / `ROOM#<roomId>` |
+| 部屋 | `ROOM#<roomId>` | `META` | `roomCode`、`geohash`(位置なしは省略)、`createdAt`、`expiresAt`(ミリ秒)、`participants`(Map: `connectionId` → `{color, icon, joinedAt}`)、`identities`(String Set: `color:icon`)、`nextSeq`(N)、`lastAiCallAt`(N、ミリ秒、省略可。Spec「ai-host」)、`ttl` | `geohash` があるときだけ `GEO#<geohash>` / `ROOM#<roomId>` |
 | 絵 | `ROOM#<roomId>` | `DRAWING#<seq を10桁ゼロ埋め>` | `drawingId`、`seq`、`sender`(`{color, icon}`)、`imageData` または `imageKey`、`createdAt`、`ttl` | なし |
 | 部屋番号の予約 | `CODE#<roomCode>` | `LOCK` | `roomId`、`expiresAt`、`ttl` | なし |
 | 接続状態 | `CONN#<connectionId>` | `STATE` | `geohash`(省略可)、`roomId`(省略可)、`ttl` | `geohash` があり、かつ `roomId` がないときだけ `GEO#<geohash>` / `CONN#<connectionId>` |
+| AI 呼び出しの日次カウンター(Spec「ai-host」) | `AICAP#<YYYY-MM-DD>`(UTC の日付) | `COUNT` | `count`(N)、`ttl`(その日の終わり + 48時間、epoch 秒) | なし |
 
 - 部屋と接続は同じ GSI に入るが、`gsi1sk` の接頭辞(`ROOM#`、`CONN#`)で `begins_with` で分けて引く。
 - 接続の GSI キーは、部屋に入ると外れる(スパース)。「部屋に入っていない購読者」だけが GSI に残る。
@@ -144,6 +145,7 @@ flowchart LR
 | `appendDrawing` | `UpdateItem`: `ADD nextSeq :one`、条件 `attribute_exists(pk)`、`ReturnValues: ALL_NEW` で `seq` と `ttl` を得る。続けて絵を `Put`(`ttl` は部屋と同じ)。`seq > maxDrawings` なら `seq - maxDrawings` の絵を `DeleteItem` | `seq` の割り当ては原子的。割り当てのあと `Put` の前に落ちると、欠番ができる(許容。並びは `seq` で決まる) |
 | `listDrawings` | `Query`(`pk`、`sk begins_with DRAWING#`、昇順、`ConsistentRead`)。**`LastEvaluatedKey` が返らなくなるまで `ExclusiveStartKey` で繰り返し、全ページを連結して全件を返す**。1回の `Query` が返すのは最大 1MB で、50枚 × 約 30KB = 約 1.5MB の部屋は1回では収まらないため。途中で止めたり、`Limit` で切ったりしない。`listRoomsByGeohashes` と `listActiveRoomCodes`(`Scan`)も同じ | — |
 | `deleteExpired(now)` | **TTL に任せる。** 何も消さず `[]` を返す実装にする。読み取れる期限切れの部屋を消すかどうかは任意で、この Spec では入れない(期限切れの部屋は、`RoomService` が読み取り時に隠す)。契約テストは `deletesImmediately: false` で通す(決定事項 4) | — |
+| `claimAiSlot(roomId, now, limits)`(Spec「ai-host」が `RoomStore` に足す。実装もその Spec のタスク) | `TransactWriteItems` の1回で、①部屋の `META` に `SET lastAiCallAt = :now`(条件: 項目あり、かつ `lastAiCallAt` が未設定か `:threshold` 以下)、②`AICAP#<UTC の日付>` / `COUNT` に `SET count = if_not_exists(count, 0) + 1, ttl = :ttl`(条件: `count` が未設定か `:cap` 未満)。両方の `ReturnValuesOnConditionCheckFailure: ALL_OLD`。どちらかの条件が失敗すると、どちらも反映されない。キャンセル理由から `room_not_found` / `room_window` / `daily_cap` を決める。`TransactionConflict` は短い待ちで最大2回再試行し、それでも確保できなければ拒否(`contention`) | 全部屋の確保が1つのカウンター項目に集まるが、書き込みは1日 2,000 回(既定)程度で、項目あたりの上限(1,000 WCU/秒)に届かない |
 
 `ExpressionAttributeNames` / `Values` は、純関数で組み立てる(`dynamo-keys.ts`)。属性名はすべてプレースホルダー(`#participants`、`#c` など)で渡し、式に直接埋め込まない(`ttl` などの予約語を避け、接続 ID を式に入れないため)。式で使った名前だけを `ExpressionAttributeNames` に入れる。
 
@@ -247,7 +249,7 @@ export interface ConnectionStore {
 - モジュールのスコープで、DynamoDB クライアント(`DynamoDBDocumentClient`)と `DynamoDbRoomStore`、`ConnectionStore` を1回だけ作る(ウォーム再利用)。
 - `RoomService` は、イベントごとに `createPorts` が変わる(宛先の `endpoint` と `pending` が違う)ので、**イベントごとに作る**。`RoomService` は状態を持たない(状態は `RoomStore` と `ConnectionState`)ので、作るコストは小さい。
 - `orderRooms` には core の `orderRoomSummaries` を渡す。`clock`、`random`、`newId` は既定(`systemClock`、`Math.random`、`crypto.randomUUID`)。
-- 環境変数は `TABLE_NAME` だけ。`AI_MODE` はこの Spec では使わない。
+- 環境変数は `TABLE_NAME` に加えて、Spec「ai-host」のための `AI_MODE`、`AI_MODEL_ID`、`AI_DAILY_CAP` を CDK が渡す(要件 12.2。値は `constants.ts`)。この Spec のハンドラーは `AI_*` を読まない。読むのは Spec「ai-host」のハンドラーの変更である。
 - AWS SDK v3(`@aws-sdk/client-dynamodb`、`lib-dynamodb`、`client-apigatewaymanagementapi`)は、Node.js 22 の Lambda ランタイムに入っているものを使い、バンドルしない。`backend/lambdas/package.json` の `dependencies` には、型とローカルのテストのために書く(バージョンは固定)。
 
 ### 4. CDK
@@ -266,7 +268,12 @@ const handler = new NodejsFunction(this, 'WsHandler', {
   architecture: Architecture.ARM_64,
   memorySize: 256,
   timeout: Duration.seconds(15),
-  environment: { TABLE_NAME: table.tableName },
+  environment: {
+    TABLE_NAME: table.tableName,
+    AI_MODE: AI_MODE_DEFAULT, // Spec「ai-host」。要件 12.2
+    AI_MODEL_ID,
+    AI_DAILY_CAP: String(AI_DAILY_CAP_DEFAULT),
+  },
   logGroup: new LogGroup(this, 'WsHandlerLogs', { retention: RetentionDays.TWO_WEEKS, removalPolicy: RemovalPolicy.DESTROY }),
   projectRoot: repoRoot,
   depsLockFilePath: path.join(repoRoot, 'package-lock.json'),
@@ -275,10 +282,20 @@ const handler = new NodejsFunction(this, 'WsHandler', {
     target: 'node22',
     externalModules: ['@aws-sdk/*'],
     forceDockerBundling: false,
-    esbuildArgs: { '--alias:@doodle-nearby/core': path.join(repoRoot, 'packages/core/src/index.ts') },
+    esbuildArgs: {
+      '--alias:@doodle-nearby/core': path.join(repoRoot, 'packages/core/src/index.ts'),
+      // Spec「ai-host」: 画面のバンドルに入れない事前の絵のデータのサブパス(要件 12.4)
+      '--alias:@doodle-nearby/core/bot-drawings': path.join(repoRoot, 'packages/core/src/bot-drawings/index.ts'),
+    },
   },
 });
-table.grantReadWriteData(handler);
+table.grantReadWriteData(handler); // UpdateItem と ConditionCheckItem を含むので、TransactWriteItems(要件 12.3)に足りる
+// Spec「ai-host」: Bedrock は、このモデルの foundation-model の ARN だけに InvokeModel を許可する(要件 12.1)。
+// ワイルドカード、推論プロファイル、ほかの Bedrock のアクションは許可しない
+handler.addToRolePolicy(new PolicyStatement({
+  actions: ['bedrock:InvokeModel'],
+  resources: [`arn:aws:bedrock:${Aws.REGION}::foundation-model/${AI_MODEL_ID}`],
+}));
 ```
 
 - 出力形式は CJS(既定)にする。core の依存 `ngeohash` は CommonJS なので、ESM 出力にすると `require` の問題が出うる。
@@ -345,6 +362,7 @@ CD ロールが AWS に対して持つ権限は、既存のまま(ブートス�
 | ステージ名 | `ws` | `infra/lib/constants.ts` |
 | Lambda のメモリ / タイムアウト | 256MB / 15秒 | `api-stack.ts` |
 | ステージのスロットリング | 20 req/秒、バースト 40(リスク 9 の決定) | `api-stack.ts` |
+| `AI_MODE` / `AI_MODEL_ID` / `AI_DAILY_CAP` | `bedrock` / `amazon.nova-lite-v1:0` / `2000`(Spec「ai-host」) | `constants.ts`、`api-stack.ts` |
 | ログ保持 | 14日 | `api-stack.ts` |
 | `TTL_MARGIN_SECONDS` | 3,600 | `infra/lib/constants.ts`、`backend/lambdas/src/ttl-constants.ts`(同じ値。`backend/lambdas` の `rootDir` は `src` で `infra` を import できないため複製し、`tests/repo/ttl-constants.test.ts` で一致を確かめる) |
 | `CONNECTION_TTL_SECONDS` | 10,800 | `infra/lib/constants.ts`、`backend/lambdas/src/ttl-constants.ts`(同上) |
@@ -434,6 +452,7 @@ CD ロールが AWS に対して持つ権限は、既存のまま(ブートス�
 - スロットリングは API 全体に対して1つで、接続ごとではない。1人の攻撃者が上限を使い切ると、ほかの利用者のメッセージもスロットリングで拒否される(可用性の低下)。通常の利用(1人が数秒に1枚)では、20 req/秒に達しない。
 - 現実にこうなるには、8接続を自分で作った攻撃者が、1か月ずっと続ける必要がある。最終的な歯止めは AWS Settings の**支出上限(spend limit)**(要件 8.6)。上限を超えるとプロジェクトが止まるので、止まった場合の確認手順を `docs/deploy.md` に書く。
 - DynamoDB の書き込みが費用の約3分の2を占める。さらに下げたくなった場合は、接続ごとの絵の送信間隔を `RoomService` で制限する案がある(local-prototype の変更になるので、この Spec では入れない)。
+- **Spec「ai-host」を足した場合**: ボットのいる部屋では、人の絵1枚ごとにボットの絵が1枚増え、Lambda がボットの待ち(平均 3 秒)の間実行されるため、悪用時の上限は約 3,390 USD(ボットなしの約 2.2 倍)になる。Bedrock の分は、システム全体の1日の上限(既定 2,000 回)により、月約 6.64 USD 以下に固定される。内訳と前提は Spec「ai-host」の design.md「費用の見積もり」を参照。
 - API Gateway には CloudFront を経由せず直接つなげるので、CloudFront の側で制限しても上限は変わらない。
 **Budgets は作らない**: 通知の設定にプロジェクトの SCP による制限がある(`notifications:*` の一部が拒否されている)。
 
@@ -446,7 +465,7 @@ CD ロールが AWS に対して持つ権限は、既存のまま(ブートス�
 | `dynamo-keys.ts` | 例示テストと Property 1、2(fast-check) | `backend/lambdas/src/dynamo-keys.test.ts` |
 | `DynamoDbRoomStore` | S 側の契約テスト `runRoomStoreContract` を、`deletesImmediately: false` で、一時テーブル(実際の DynamoDB)で実行。`RUN_AWS_INTEGRATION=1` のときだけ | `backend/lambdas/src/dynamodb-room-store.integration.test.ts` |
 | `handler.ts`、`ports.ts` | 偽の `ConnectionStore` と偽の送信、`MemoryRoomStore` + 実物の `RoomService` で、Property 3〜6 と要件 3、5 | `backend/lambdas/src/handler.test.ts` |
-| CDK | Template の細かいアサーション(要件 10.2)、Region が固定されていないこと。**`/ws` の behavior が `Host` ヘッダーを転送しない**ことの確認(下記)。ManageConnections の権限が、`grantManageConnections` の場合は この API の ARN に、`*` に戻した場合は `@connections/*` に絞られていること | `infra/lib/*.test.ts` |
+| CDK | Template の細かいアサーション(要件 10.2、12.6。Ws_Handler のポリシーに `bedrock:InvokeModel` が上記の ARN 1つだけで `*` がないこと、`AI_*` の環境変数 3つ)、Region が固定されていないこと。**`/ws` の behavior が `Host` ヘッダーを転送しない**ことの確認(下記)。ManageConnections の権限が、`grantManageConnections` の場合は この API の ARN に、`*` に戻した場合は `@connections/*` に絞られていること | `infra/lib/*.test.ts` |
 | 全体 | `npm run smoke -- <PublicUrl>`(手動。デプロイのあと) | `tests/smoke/run.ts` |
 
 - **DynamoDB の実物でテストする理由**: 条件式(`size(...)`、`contains`、`attribute_not_exists`、トランザクションのキャンセル理由)の間違いが、このストアの主なリスクで、モックでは検出できない。DynamoDB Local は Java と配布物のダウンロードが要り、CI が壊れやすい。一時テーブルの作成と削除は数秒で、費用は数セント未満。初回のデプロイの前に1回実行する(タスクのチェックポイントに入れる)。
@@ -488,6 +507,7 @@ CD ロールが AWS に対して持つ権限は、既存のまま(ブートス�
 | 8 | CSP ヘッダーは入れない(Safari の `connect-src 'self'` と `wss:` の扱いの違いが不確かなため) |
 | 9 | `ManageConnections` は `webSocketApi.grantManageConnections(handler)` で、この API だけに許可する。`cdk synth` で循環参照が出たら、`*/ws/POST/@connections/*` の案に戻し、理由をここに書く |
 | 10 | tasks.md を作るときは、最初のタスクを「CloudFront 経由の WebSocket の疎通(空のハンドラー)」にし、**ほかのタスクに依存させない**。内容: 空のハンドラー(接続を受けて `echo` を返すだけ)の Lambda、WebSocket API(ステージ `ws`)、`/ws` の behavior を持つ最小の CloudFront を一時的に作り、`wss://<host>/ws` で往復を確かめる。通らなければ決定事項 1 の代替案を所有者に相談する。確認できたら、その構成を本実装に置き換える(使い捨てのスタックは削除する) |
+| 11 | Spec「ai-host」が必要とするインフラ(Bedrock の IAM、`AI_*` の環境変数、日次カウンターの項目、esbuild のサブパスの alias、CDK のテスト、文書)は、この Spec の要件 12 が定義し、この Spec の `api-stack.ts` と `infra/lib/*.test.ts` が実装する。`bedrock:InvokeModel` は foundation-model の ARN 1つ(Region はスタックの Region)だけに許可する。コード(`BedrockAiHost`、`DynamoDbRoomStore.claimAiSlot`、ハンドラーの変更)は Spec「ai-host」のタスクが実装する。この Spec の tasks.md にはまだ反映していない(要件 12 に対応するタスクは、tasks.md を更新するときに足す) |
 
 ## 要件との対応表
 
@@ -499,8 +519,9 @@ CD ロールが AWS に対して持つ権限は、既存のまま(ブートス�
 | 4 | 1.2、1.3、1.4、Testing Strategy |
 | 5 | 1.2、2.1、2.2 |
 | 6 | 1.4、Property 2、6 |
-| 7 | 4.2(esbuild)、4.4、5 |
+| 7 | 4.2(esbuild、Bedrock の権限)、4.4、5 |
 | 8 | 4.2、費用の見積もり、決定事項 5〜7 |
 | 9 | スタックと参照、4.1〜4.4、5 |
 | 10 | Testing Strategy |
 | 11 | フォルダとファイル(`docs/`) |
+| 12 | 1.2、1.3、3(組み立て)、4.2、Testing Strategy(CDK)、決定事項 11 |
