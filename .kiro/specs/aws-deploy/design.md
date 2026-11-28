@@ -329,7 +329,7 @@ const bucket = new Bucket(this, 'WebBucket', {
 - `Distribution`:
   - 既定 behavior: `S3BucketOrigin.withOriginAccessControl(bucket)`、`ViewerProtocolPolicy.REDIRECT_TO_HTTPS`、`CachePolicy.CACHING_OPTIMIZED`、圧縮あり、レスポンスヘッダーポリシー(下記)。`defaultRootObject: 'index.html'`。
   - `/ws`: `HttpOrigin('<apiId>.execute-api.<region>.amazonaws.com', { protocolPolicy: HTTPS_ONLY })`、`HTTPS_ONLY`、`CachePolicy.CACHING_DISABLED`、`OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER`、`AllowedMethods.ALLOW_GET_HEAD`。パスの書き換えはしない(ステージ名 `ws` と一致している)。
-  - `httpVersion: HTTP2_AND_3`、`priceClass: PRICE_CLASS_ALL`(審査員は世界中から来うる。転送量が少ないので差は小さい)、`minimumProtocolVersion: TLS_V1_2_2021`。
+  - `httpVersion: HTTP2_AND_3`、`priceClass: PRICE_CLASS_ALL`(審査員は世界中から来うる。転送量が少ないので差は小さい)。`minimumProtocolVersion` は指定しない(独自の証明書がないと効かず、CDK が警告するため。既定の CloudFront 証明書のポリシーのまま)。`/ws` は `compress: false`。
 - レスポンスヘッダーポリシー: HSTS(1年)、`X-Content-Type-Options`、`Referrer-Policy: no-referrer`、`X-Frame-Options: DENY`、`Permissions-Policy: geolocation=(self), camera=(), microphone=()`(カスタムヘッダー)。CSP は、Safari が `connect-src 'self'` で `wss:` を許可しない場合があるため、この Spec では入れない。
 - 出力: `WebBucketName`、`WebDistributionId`、`PublicUrl`(`https://<distributionDomainName>`)。
 
