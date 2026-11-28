@@ -39,6 +39,8 @@ export class MemoryRoomStore implements RoomStore {
   private readonly idByCode = new Map<string, string>();
   /** UTC 日付キー(YYYY-MM-DD) → その日に確保した AI の枠の数(システム全体) */
   private readonly aiDayCounts = new Map<string, number>();
+  /** claimAiSlot がこれまでに見た最も新しい UTC 日付キー */
+  private latestAiDay: string | null = null;
 
   createRoom(room: Room, now: number): Promise<CreateRoomResult> {
     const existingId = this.idByCode.get(room.roomCode);
@@ -158,8 +160,10 @@ export class MemoryRoomStore implements RoomStore {
   claimAiSlot(roomId: string, now: number, limits: AiSlotLimits): Promise<AiSlotResult> {
     // await を挟まず、判定と更新を同期的に行う(原子性)
     const today = utcDayKey(now);
-    // 昨日より前(2 日以上前)の日のカウンターを捨てる
-    const oldestKept = utcDayKey(now - 86_400_000);
+    // これまでに見た最も新しい日を基準に、その前日より古いカウンターを捨てる
+    // (今回の now ではなく latestAiDay 基準。now が過去に戻っても数え直しにならない)
+    if (this.latestAiDay === null || today > this.latestAiDay) this.latestAiDay = today;
+    const oldestKept = utcDayKey(Date.parse(`${this.latestAiDay}T00:00:00Z`) - 86_400_000);
     for (const day of [...this.aiDayCounts.keys()]) {
       if (day < oldestKept) this.aiDayCounts.delete(day);
     }
@@ -168,6 +172,9 @@ export class MemoryRoomStore implements RoomStore {
     if (entry.lastAiCallAt !== null && now - entry.lastAiCallAt < limits.windowMs) {
       return Promise.resolve({ ok: false, reason: 'room_window' });
     }
+    // 破棄済みかもしれない古い日は数えられないため、上限に達したものとして拒否する
+    // (何も更新しない。これで 1 日の上限を厳密に守る)
+    if (today < oldestKept) return Promise.resolve({ ok: false, reason: 'daily_cap' });
     const count = this.aiDayCounts.get(today) ?? 0;
     if (count >= limits.dailyCap) return Promise.resolve({ ok: false, reason: 'daily_cap' });
     entry.lastAiCallAt = now;

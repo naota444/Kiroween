@@ -43,6 +43,18 @@
         "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
         "timestamp": 1795881088157
       }
+    ],
+    "2.3 `claimAiSlot` のプロパティテストを書く(必須⑨)": [
+      {
+        "executionId": "be3b52f1-91a8-4041-9163-30f5bbc3ae9a",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795881103377
+      },
+      {
+        "executionId": "be3b52f1-91a8-4041-9163-30f5bbc3ae9a",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795881416566
+      }
     ]
   }
 }

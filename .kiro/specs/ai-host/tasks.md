@@ -103,7 +103,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: 統合テストが通り、一時テーブルが残っていない。通常の `npm.cmd test`(スキップされる)、`npm.cmd run lint`、`npm.cmd run typecheck`
     - _Requirements: 4.2, 4.4, 7.2, 8.1_
 
-  - [ ] 2.3 `claimAiSlot` のプロパティテストを書く(必須⑨)
+  - [x] 2.3 `claimAiSlot` のプロパティテストを書く(必須⑨)
     - 触るファイル: `packages/core/src/memory-room-store.test.ts`(追記)
     - **Property 5: 部屋ごとの AI 呼び出しの間隔(排他)**(同時の呼び出しを含め、`windowMs` の時間窓の中で `ok: true` は高々1回)
     - **Property 8: 1日の確保の回数は上限を超えない**(同じ UTC 日の `ok: true` の総数は上限以下。すべて別々の部屋への初回なら `min(呼び出し数, 上限)`。UTC 日が異なれば独立)
