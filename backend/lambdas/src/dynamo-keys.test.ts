@@ -7,6 +7,7 @@ import {
   type Room,
   type StoredDrawing,
 } from '@doodle-nearby/core';
+import { marshall } from '@aws-sdk/util-dynamodb';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
@@ -254,6 +255,8 @@ describe('接続状態の GSI キー', () => {
       // null の属性は項目に含めない
       expect(item.geohash === undefined).toBe(c.geohash === null);
       expect(item.roomId === undefined).toBe(c.roomId === null);
+      // undefined の属性が残っていれば、既定の marshall が投げる(index.ts は removeUndefinedValues を使わない)
+      expect(() => marshall(item)).not.toThrow();
     });
   }
 });

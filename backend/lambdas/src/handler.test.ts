@@ -6,12 +6,13 @@ import {
   createManualClock,
   neighborCells,
   orderRoomSummaries,
+  RoomService,
   type ConnectionState,
   type RoomList,
   type ServerMessage,
 } from '@doodle-nearby/core';
 import fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ConnectionStore } from './connection-store.js';
 import { createWsHandler, type WsEvent } from './handler.js';
 import { BROADCAST_CONCURRENCY, createPorts, type ConnectionSender } from './ports.js';
@@ -197,6 +198,27 @@ describe('createWsHandler', () => {
     await t.handler(t.ev('$disconnect', 'conn-bbbb'));
     expect(t.fake.to('conn-aaaa').some((m) => m.type === 'participant_left')).toBe(true);
     expect(t.connections.states.has('conn-bbbb')).toBe(false);
+  });
+
+  it('$disconnect deletes the state and sends nothing even when handleDisconnect throws', async () => {
+    const t = setup();
+    await t.connect('conn-aaaa');
+    await t.connect('conn-bbbb');
+    await t.send('conn-aaaa', { type: 'create_room', geohash: null });
+    const code = await roomCodeOf(t, 'conn-aaaa');
+    await t.send('conn-bbbb', { type: 'join_by_code', roomCode: code });
+    t.fake.sent.length = 0;
+    const spy = vi
+      .spyOn(RoomService.prototype, 'handleDisconnect')
+      .mockRejectedValueOnce(new Error('boom'));
+    try {
+      const res = await t.handler(t.ev('$disconnect', 'conn-bbbb'));
+      expect(res.statusCode).toBe(200);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(t.connections.states.has('conn-bbbb')).toBe(false);
+    expect(t.fake.sent).toEqual([]);
   });
 
   it.each(['name', 'status'] as const)(

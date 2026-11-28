@@ -17,9 +17,7 @@ if (tableName === undefined || tableName === '') {
   throw new Error('TABLE_NAME environment variable is required');
 }
 
-const client = DynamoDBDocumentClient.from(new DynamoDBClient({}), {
-  marshallOptions: { removeUndefinedValues: true },
-});
+const client = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 const store = new DynamoDbRoomStore({ client, tableName });
 const connections = new DynamoDbConnectionStore({ client, tableName });
 

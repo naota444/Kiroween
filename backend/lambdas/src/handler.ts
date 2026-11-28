@@ -103,8 +103,12 @@ export function createWsHandler(
         log(`disconnect conn=${id}`);
         const state = await connections.get(connectionId);
         if (state !== null) {
-          await roomService.handleDisconnect(state);
-          await connections.delete(connectionId);
+          try {
+            await roomService.handleDisconnect(state);
+          } finally {
+            // handleDisconnect が投げても、接続状態は必ず消す
+            await connections.delete(connectionId);
+          }
         }
       } else if (routeKey === '$default') {
         const body = event.body ?? '';
@@ -143,10 +147,13 @@ export function createWsHandler(
       }
     } catch (err) {
       log(`error code=${errorName(err)} conn=${id}`);
-      try {
-        await sendError('internal_error');
-      } catch {
-        // 本人へ送れなければ無視する
+      // $disconnect の接続はすでに切れているので、本人へは送らない
+      if (routeKey !== '$disconnect') {
+        try {
+          await sendError('internal_error');
+        } catch {
+          // 本人へ送れなければ無視する
+        }
       }
     } finally {
       // 4. 保存のあとに一覧を再送する(失敗しても続ける)
