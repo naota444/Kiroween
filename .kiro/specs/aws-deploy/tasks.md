@@ -125,6 +125,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - `runRoomStoreContract`(`@doodle-nearby/core/testing`、S 側のもの)を `DynamoDbRoomStore` で、**`deletesImmediately: false`** を付けて実行する
     - **追加のケース**: 1つの部屋に、`imageData` が 30,000 文字の絵を 50 枚 `appendDrawing` し、`listDrawings` が 50 枚すべてを `seq` の昇順(1〜50)で返し、各 `imageData` が送った内容と一致すること(合計約 1.5MB で、1回の `Query` の上限を超える)。51枚目を追加すると `seq` 1 の絵が消えて 50 枚のままであること
     - 競合のケース: 最後の1席に `addParticipant` を同時に2回(`full`)、同じ識別で同時に2回(`identity_taken`)、同じ `roomCode` で `createRoom` を同時に2回(`code_taken`)。それぞれ成功がちょうど1回であること
+    - **`DynamoDbConnectionStore` のケース(最小限。3.4 で決めた追記)**: 同じ一時テーブルで、別の `describe` として実行する。① `put` → `get` で同じ状態が返り、`delete` のあと `get` が `null` になる ② `listSubscribers` のスパースな GSI の確認: `geohash` あり・`roomId` なしの接続は一覧に出る。`put` で `roomId` を入れると一覧から消え、`roomId` を外して `put` し直すと戻る。`geohash` なしの接続は、どのマスにも出ない。GSI は結果整合なので、一覧の確認は、期待する状態になるまで短い間隔で再試行する(上限 10 秒程度)
     - `npm.cmd test`(`RUN_AWS_INTEGRATION` なし)では、このテストがスキップされること
     - **Validates: Requirements 4.2〜4.8, 10.3**
     - 完了の確認: `npm.cmd test`(スキップされる)、`npm.cmd run lint`、`npm.cmd run typecheck`
