@@ -132,13 +132,35 @@
 
 /* ---- Canvas ---- */
 
-.canvas-pad {
+/* 台紙: 描けない部分。コンテナにして、中の額縁の大きさを cqw / cqh で決める */
+.canvas-stage {
   flex: 1;
   min-height: 0;
-  position: relative;
+  container-type: size;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: #3b3f47;
+}
+
+/* 額縁: 台紙の幅と高さの小さい方を一辺とする正方形 */
+.canvas-frame {
+  width: min(100cqw, 100cqh);
+  aspect-ratio: 1;
+  border: 6px solid #8a6a3b;
+  border-radius: 2px;
+  box-shadow:
+    0 0 0 2px #1f2227,
+    inset 0 0 0 2px #5e4726;
+  background: #fff;
+}
+
+/* 額縁の内側が、描ける範囲のすべて */
+.canvas-pad {
+  display: block;
+  width: 100%;
+  height: 100%;
   background: #fff;
   touch-action: none;
   cursor: crosshair;
-  display: block;
-  width: 100%;
 }

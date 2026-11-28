@@ -191,14 +191,19 @@ export function CanvasPad({ roomId, sendStatus, onAction, onSendMessage }: Props
 
   return (
     <div className="room-screen__canvas-area">
-      <canvas
-        ref={canvasRef}
-        className="canvas-pad"
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-      />
+      {/* 台紙(暗い背景)の中に、描ける範囲だけを額縁で囲んで置く */}
+      <div className="canvas-stage">
+        <div className="canvas-frame">
+          <canvas
+            ref={canvasRef}
+            className="canvas-pad"
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+          />
+        </div>
+      </div>
       <Toolbar
         tool={settings.tool}
         colorIndex={settings.colorIndex}

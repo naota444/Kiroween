@@ -438,7 +438,7 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
 - [ ] 6. 【グループ W: 追加】額縁とレトロ調 GUI
   - 要件 1〜5 に加える追加作業。`apps/web` だけを触り、`packages/core` とサーバーには触れない。文字入力は作らない(`product.md` の方針どおり)。
 
-  - [ ] 6.1 描ける範囲を額縁で示す
+  - [x] 6.1 描ける範囲を額縁で示す
     - 触るファイル: `apps/web/src/components/canvas-pad.tsx`、`apps/web/src/styles/room.css`、`apps/web/src/components/canvas-pad.test.tsx`(新規)
     - 下画面の空き領域の中に、幅と高さの小さい方を一辺とする正方形(1:1)の額縁を作り、その内側に `canvas` を置く。額縁の外側は暗い台紙にして、描けない部分が分かるようにする。正方形はコンテナクエリ単位(`cqw` / `cqh`)で作る
     - `PadEngine`、`exportDrawing`、内部解像度を最初の1回だけ決める仕組み、`touch-action: none` は変えない。枠の外へ出たときの線の終わり方(要件 2.10)も変えない
