@@ -143,7 +143,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd run typecheck`、`npm.cmd run lint`
     - _Requirements: 3.7, 3.9, 5.3, 5.4, 5.5_
 
-  - [ ] 4.2 `handler.ts` を作る
+  - [x] 4.2 `handler.ts` を作る
     - 触るファイル: `backend/lambdas/src/handler.ts`(新規)
     - `createWsHandler(deps)`: `$connect`(空の接続状態を保存)、`$disconnect`(状態があれば `handleDisconnect`、状態を削除)、`$default`(バイナリ → `invalid_json`、`Buffer.byteLength` が `MAX_MESSAGE_BYTES` 超 → `message_too_large`、`parseClientMessage` の失敗 → そのコード、成功 → 状態を読む(なければ空)→ `handleMessage` → 新しい状態を保存)。サイズはパースの前に測る。ちょうど `MAX_MESSAGE_BYTES` は受け付ける
     - 全体を `try/catch` で囲み、本人へ `internal_error` を送る(送れなければ無視)。常に `statusCode: 200`。**順序: 接続状態の読み取り → `handleMessage` → 新しい状態の保存 → `flusher.flush()` → `pending` を `allSettled` で待つ → `return`。** `$disconnect` は、`handleDisconnect` → 状態の削除 → `flush()` → `pending` を待つ。`handleMessage` が例外を投げても、保存できる状態を保存してから `flush()` する

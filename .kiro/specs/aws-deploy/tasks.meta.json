@@ -100,6 +100,18 @@
         "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
         "timestamp": 1795878481237
       }
+    ],
+    "4.2 `handler.ts` を作る": [
+      {
+        "executionId": "c9e64860-64b3-4390-9e58-f8a3d882f12a",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795878491850
+      },
+      {
+        "executionId": "c9e64860-64b3-4390-9e58-f8a3d882f12a",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795878608686
+      }
     ]
   }
 }
