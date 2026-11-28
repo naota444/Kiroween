@@ -131,7 +131,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`(スキップされる)、`npm.cmd run lint`、`npm.cmd run typecheck`
 
   - [ ] 3.6 統合テストを実際の DynamoDB で実行する(所有者の認証情報。実行前に確認する)
-    - `RUN_AWS_INTEGRATION=1` と `AWS_REGION=ap-southeast-2` で `npm.cmd test -w backend/lambdas` を実行する。一時テーブルが作成・削除されることを確かめ、`aws dynamodb list-tables` に `doodle-nearby-it-` のテーブルが残っていないことを確認する
+    - `RUN_AWS_INTEGRATION=1` と `AWS_REGION=ap-southeast-2` で、ルートから `npx vitest run --project lambdas backend/lambdas/src/dynamodb-room-store.integration.test.ts` を実行する(`backend/lambdas` には `test` スクリプトがないので、`npm test -w backend/lambdas` は使えない)。実行の前後に `aws dynamodb list-tables` で `doodle-nearby-it-` の残りを確認する。一時テーブルが作成・削除されることを確かめ、`aws dynamodb list-tables` に `doodle-nearby-it-` のテーブルが残っていないことを確認する
     - 失敗したケースは、条件式(`dynamo-keys.ts`、`dynamodb-room-store.ts`)を直して再実行する。**このタスクが通るまで、7.1(初回デプロイ)に進まない**
     - _Requirements: 4.2〜4.8, 10.3_
 
