@@ -435,7 +435,7 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     - **完了の条件**: PC とスマホ(または2台のスマホ)で、同じ部屋に入り、片方が描いて送った絵が、もう片方の上の画面(共有ボード)に、送り主の名札つきで出ること。位置情報を許可しない端末でも、部屋番号で参加できること
     - Lambda 実装時にサーバーから32KB近いメッセージを `@connections` で送れること(後続の Spec で確認する。この Spec の対象外)
 
-- [ ] 6. 【グループ W: 追加】額縁とレトロ調 GUI
+- [x] 6. 【グループ W: 追加】額縁とレトロ調 GUI
   - 要件 1〜5 に加える追加作業。`apps/web` だけを触り、`packages/core` とサーバーには触れない。文字入力は作らない(`product.md` の方針どおり)。
 
   - [x] 6.1 描ける範囲を額縁で示す
@@ -446,7 +446,7 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 2.1, 2.9, 2.10_
 
-  - [ ] 6.2 レトロ調の見た目にする
+  - [x] 6.2 レトロ調の見た目にする
     - 触るファイル: `apps/web/src/styles/theme.css`(新規)、`apps/web/src/styles.css`、`apps/web/src/styles/room.css`、`apps/web/src/styles/board.css`、`apps/web/src/styles/entry.css`、`apps/web/src/components/room-screen.tsx`、`apps/web/src/components/toolbar.tsx`、`apps/web/src/components/name-tag.tsx`、各コンポーネントのテスト
     - 2画面の携帯機の見た目にする: 筐体、上下の画面のベゼル、間のヒンジ。上画面(共有ボード)はLCD調の配色、下画面は白い紙。配色や値は `theme.css` のデザイントークン(CSS 変数)に集める。外部フォントは読み込まず、OS 標準の等幅フォントを使う。任天堂の名称、ロゴ、特定機種の形は使わない
     - ヘッダー(部屋番号、人数、Leave)を上画面の内側に移し、上下を `grid-template-rows: 1fr 1fr` にする(要件 1.1)

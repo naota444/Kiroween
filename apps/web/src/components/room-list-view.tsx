@@ -1,6 +1,5 @@
 import type { RoomSummary } from '@doodle-nearby/core';
 import { MAX_PARTICIPANTS } from '@doodle-nearby/core';
-import '../styles/entry.css';
 import { LABELS } from '../labels.js';
 
 type Props = {

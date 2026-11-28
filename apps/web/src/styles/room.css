@@ -1,136 +1,148 @@
+/* 2画面の携帯機: 上画面 / ヒンジ / 下画面。上下は同じ高さ(要件 1.1) */
 .room-screen {
   display: grid;
-  grid-template-rows: auto 1fr 1fr;
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
   height: 100%;
   width: 100%;
   overflow: hidden;
-  box-sizing: border-box;
 }
+
+.screen {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 6px solid var(--bezel);
+}
+
+.screen--top {
+  background: var(--lcd);
+  border-radius: 10px 10px 4px 4px;
+}
+
+.screen--bottom {
+  background: var(--shell);
+  border-radius: 4px 4px 10px 10px;
+}
+
+/* 2画面の間の折りたたみ部分 */
+.hinge {
+  height: 14px;
+  margin: 0 16px;
+  border-block: 2px solid var(--ink);
+  background: repeating-linear-gradient(90deg, var(--shell-lo) 0 4px, var(--shell) 4px 8px);
+}
+
+/* ---- 上画面のヘッダー ---- */
 
 .room-screen__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 16px;
-  border-bottom: 1px solid #e5e7eb;
-  background: #fff;
+  gap: 12px;
   flex-shrink: 0;
+  padding: 4px 8px;
+  color: var(--lcd-ink);
+  background: var(--lcd-hi);
+  border-bottom: 3px solid var(--lcd-ink);
 }
 
 .room-screen__code {
-  font-size: 20px;
-  font-weight: bold;
-  letter-spacing: 2px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
 }
 
 .room-screen__participants {
   font-size: 14px;
-  color: #666;
+  font-weight: 700;
 }
 
 .room-screen__board {
+  flex: 1;
   min-height: 0;
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 .room-screen__canvas-area {
+  flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 
-/* ---- Toolbar ---- */
+/* ---- ツールバー ---- */
 
 .toolbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  border-top: 1px solid #e5e7eb;
-  background: #fff;
   flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  background: var(--shell);
+  border-top: 3px solid var(--ink);
+}
+
+.toolbar__tools {
+  display: flex;
   flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+
+.toolbar__tool {
+  min-width: 40px;
+  padding: 0 6px;
+  font-size: 11px;
+}
+
+/* 文字のボタンは詰めて、幅360pxの端末でも7個が1行に収まるようにする */
+.toolbar__eraser,
+.toolbar__clear {
+  min-width: 44px;
+  padding: 0 4px;
+  font-size: 10px;
+  letter-spacing: 0;
+}
+
+/* 選択中のツールには青い輪を付ける */
+.toolbar__tool--active {
+  outline: 3px solid var(--blue);
+  outline-offset: 1px;
 }
 
 .toolbar__color {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 2px solid transparent;
-  cursor: pointer;
-  flex-shrink: 0;
+  background: var(--face);
 }
 
-.toolbar__color--active {
-  border-color: #111;
+/* 太さの見本。実際の線の太さに合わせた四角 */
+.toolbar__width-sample {
+  display: block;
+  background: var(--ink);
 }
 
-.toolbar__width {
+.toolbar__action {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  background: #f9fafb;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.toolbar__width--active {
-  background: #dbeafe;
-  border-color: #3b82f6;
-}
-
-.toolbar__eraser {
-  padding: 4px 10px;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  background: #f9fafb;
-  cursor: pointer;
-  font-size: 13px;
-}
-
-.toolbar__eraser--active {
-  background: #dbeafe;
-  border-color: #3b82f6;
-}
-
-.toolbar__clear {
-  padding: 4px 10px;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  background: #f9fafb;
-  cursor: pointer;
-  font-size: 13px;
-}
-
-.toolbar__send {
-  margin-left: auto;
-  padding: 6px 16px;
-  border-radius: 8px;
-  border: none;
-  background: #3b82f6;
-  color: #fff;
-  font-size: 14px;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.toolbar__send:disabled {
-  background: #93c5fd;
-  cursor: not-allowed;
+  gap: 8px;
 }
 
 .toolbar__error {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   font-size: 12px;
-  color: #ef4444;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--danger);
 }
 
-/* ---- Canvas ---- */
+.toolbar__send {
+  min-width: 96px;
+}
+
+/* ---- キャンバス ---- */
 
 /* 台紙: 描けない部分。コンテナにして、中の額縁の大きさを cqw / cqh で決める */
 .canvas-stage {
@@ -139,20 +151,20 @@
   container-type: size;
   display: grid;
   place-items: center;
-  padding: 12px;
-  background: #3b3f47;
+  padding: 8px;
+  background: var(--mat);
 }
 
 /* 額縁: 台紙の幅と高さの小さい方を一辺とする正方形 */
 .canvas-frame {
   width: min(100cqw, 100cqh);
   aspect-ratio: 1;
-  border: 6px solid #8a6a3b;
+  border: 6px solid var(--wood);
   border-radius: 2px;
   box-shadow:
-    0 0 0 2px #1f2227,
-    inset 0 0 0 2px #5e4726;
-  background: #fff;
+    0 0 0 2px var(--ink),
+    inset 0 0 0 2px var(--wood-dark);
+  background: var(--paper);
 }
 
 /* 額縁の内側が、描ける範囲のすべて */
@@ -160,7 +172,7 @@
   display: block;
   width: 100%;
   height: 100%;
-  background: #fff;
+  background: var(--paper);
   touch-action: none;
   cursor: crosshair;
 }

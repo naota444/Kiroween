@@ -39,6 +39,29 @@ describe('RoomScreen', () => {
     expect(html).toContain('Leave');
   });
 
+  it('ヘッダーと共有ボードは上画面の中、キャンバスは下画面の中にある', () => {
+    const html = renderToString(<RoomScreen {...baseProps} />);
+    const top = html.indexOf('screen screen--top');
+    const header = html.indexOf('room-screen__header');
+    const board = html.indexOf('shared-board');
+    const hinge = html.indexOf('class="hinge"');
+    const bottom = html.indexOf('screen screen--bottom');
+    const frame = html.indexOf('canvas-frame');
+    // 上画面 → ヘッダー → 共有ボード → ヒンジ → 下画面 → 額縁、の順に並ぶ
+    expect(top).toBeGreaterThanOrEqual(0);
+    expect(top).toBeLessThan(header);
+    expect(header).toBeLessThan(board);
+    expect(board).toBeLessThan(hinge);
+    expect(hinge).toBeLessThan(bottom);
+    expect(bottom).toBeLessThan(frame);
+  });
+
+  it('音・動画の要素を含まない', () => {
+    const html = renderToString(<RoomScreen {...baseProps} />);
+    expect(html).not.toContain('<audio');
+    expect(html).not.toContain('<video');
+  });
+
   it('参加者数が表示される', () => {
     const html = renderToString(<RoomScreen {...baseProps} />);
     // SSR では数値と文字列の間に <!-- --> が入るので別々に確認する

@@ -6,7 +6,6 @@ import { PALETTE } from '../canvas/palette.js';
 import { exportDrawing } from '../canvas/png/export-drawing.js';
 import { LABELS } from '../labels.js';
 import type { AppAction } from '../state/app-state.js';
-import '../styles/room.css';
 import { Toolbar } from './toolbar.js';
 
 type Props = {

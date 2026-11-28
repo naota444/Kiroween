@@ -1,4 +1,3 @@
-import '../styles/entry.css';
 import { LABELS } from '../labels.js';
 
 type Props = {

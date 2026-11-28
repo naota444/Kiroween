@@ -18,6 +18,8 @@ export const LABELS = {
 
   // Canvas / drawing
   send: 'Send',
+  erase: 'Erase',
+  clear: 'Clear',
   drawSomethingFirst: 'Draw something first.',
   drawingNotSent: "Your drawing wasn't sent. Please try again.",
   cantShowDrawing: "Can't show this drawing",

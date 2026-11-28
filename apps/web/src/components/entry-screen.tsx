@@ -1,5 +1,4 @@
 import type { ClientMessage, RoomSummary } from '@doodle-nearby/core';
-import '../styles/entry.css';
 import { LABELS } from '../labels.js';
 import type { AppAction, AppState } from '../state/app-state.js';
 import { Keypad } from './keypad.js';
