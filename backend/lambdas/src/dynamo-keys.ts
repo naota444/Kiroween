@@ -404,6 +404,15 @@ export function buildGeoRoomsQuery(geohash: string): QueryParts {
   };
 }
 
+/** GSI で、geohash のマスにいる接続状態だけを Query する(部屋は gsi1sk の接頭辞で除く) */
+export function buildGeoSubscribersQuery(geohash: string): QueryParts {
+  return {
+    IndexName: GSI1_NAME,
+    KeyConditionExpression: '#gpk = :g AND begins_with(#gsk, :conn)',
+    ExpressionAttributeNames: { '#gpk': 'gsi1pk', '#gsk': 'gsi1sk' },
+    ExpressionAttributeValues: { ':g': geoPartition(geohash), ':conn': GSI_CONN_SK_PREFIX },
+  };
+}
 export type ScanParts = {
   FilterExpression: string;
   ProjectionExpression: string;

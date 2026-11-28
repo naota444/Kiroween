@@ -112,7 +112,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`(実際の動作はタスク 3.5、3.6 で確認する)
     - _Requirements: 4.1〜4.10, 6.1, 6.2, 6.4_
 
-  - [ ] 3.4 `ConnectionStore` を作る
+  - [x] 3.4 `ConnectionStore` を作る
     - 触るファイル: `backend/lambdas/src/connection-store.ts`(新規)
     - `get`(`ConsistentRead`)、`put`(`ttl` を更新。GSI キーは 3.1 の規則)、`delete`、`listSubscribers(geohash)`(`gsi1pk = GEO#<geohash>`、`gsi1sk begins_with CONN#`、全ページをたどる)を実装する
     - interface `ConnectionStore` と DynamoDB 実装を同じファイルに置く。テスト用のメモリ実装は、テストのファイルの中に作る

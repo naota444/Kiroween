@@ -16,6 +16,7 @@ import {
   buildCodeLockPutCondition,
   buildDrawingsQuery,
   buildGeoRoomsQuery,
+  buildGeoSubscribersQuery,
   buildRemoveParticipantUpdate,
   buildRoomPutCondition,
   classifyAddParticipantFailure,
@@ -583,6 +584,17 @@ describe('createRoom / Query / Scan の式', () => {
     );
   });
 
+  it('GSI の Query(購読者): GEO# の geohash と CONN# の接頭辞(部屋は含めない)', () => {
+    const q = buildGeoSubscribersQuery('xn774c');
+    expect(q.IndexName).toBe(GSI1_NAME);
+    expect(q.ExpressionAttributeValues).toEqual({ ':g': 'GEO#xn774c', ':conn': 'CONN#' });
+    expect(Object.keys(q.ExpressionAttributeNames).sort()).toEqual(
+      namesIn(q.KeyConditionExpression),
+    );
+    expect(Object.keys(q.ExpressionAttributeValues).sort()).toEqual(
+      valuesIn(q.KeyConditionExpression),
+    );
+  });
   it('予約の Scan: CODE# で、期限切れでないものを pk だけ射影する', () => {
     const s = buildActiveCodesScan(5000);
     const text = `${s.FilterExpression} ${s.ProjectionExpression}`;
