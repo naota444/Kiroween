@@ -153,7 +153,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd run typecheck`、`npm.cmd run lint`
     - _Requirements: 3.3〜3.10, 6.4_
 
-  - [ ] 4.3 `index.ts` で実物を組み立てる
+  - [x] 4.3 `index.ts` で実物を組み立てる
     - 前提: local-prototype の `RoomService`、`orderRoomSummaries`(タスク 4.5、4.21)が `main` にあること
     - 触るファイル: `backend/lambdas/src/index.ts`(既存の `import '@doodle-nearby/core'` を、`export const handler` に置き換える)
     - モジュールのスコープで `DynamoDBDocumentClient`、`DynamoDbRoomStore`、`ConnectionStore` を1回だけ作る。環境変数は `TABLE_NAME` だけ(未設定なら起動時に分かるエラーにする)。`orderRooms` は core の `orderRoomSummaries`。`clock`、`random`、`newId` は既定
