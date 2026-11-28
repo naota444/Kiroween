@@ -203,7 +203,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd run typecheck`、`npm.cmd run lint`
     - _Requirements: 1.1〜1.8, 2.1, 2.3, 9.5, 9.6_
 
-  - [ ] 5.4 `infra.ts` に3スタックを足し、CDK のテストを書く(必須④)
+  - [x] 5.4 `infra.ts` に3スタックを足し、CDK のテストを書く(必須④)
     - 触るファイル: `infra/bin/infra.ts`(3スタックを追加。`GithubOidcStack` の行と `env` の扱いは変えない。Region をコードに書かない)、`infra/lib/data-stack.test.ts`、`infra/lib/api-stack.test.ts`、`infra/lib/web-stack.test.ts`(新規)
     - 確認する点(テンプレートの細かいアサーション): バケットがパブリックアクセスを遮断し、名前が `doodle-nearby-web-` で始まる。配信が OAC を使い、`/ws` の behavior(`PathPattern` が `/ws`)がある。**`/ws` の `OriginRequestPolicyId` が `AllViewerExceptHostHeader`(`b689b0a8-53d0-40ab-baf2-68738e2966ac`)で、`Host` を転送しない。`CachePolicyId` がキャッシュ無効(`4135ea2d-6df8-44a3-9df3-4b5a84be39ad`)。** テーブルがオンデマンドで TTL が有効、GSI がある、`RETAIN`。WebSocket のステージ名が `ws` で、スロットリングが 20 / 40。Lambda が Node.js 22、arm64。`ManageConnections` の権限が、この API の ARN(`grantManageConnections` の場合)または `@connections/*`(`*` に戻した場合)に絞られている。必要な出力がそろう(`WebBucketName`、`WebDistributionId`、`PublicUrl`、`WebSocketUrl`、`TableName`)。Lambda@Edge がない。リソースの Region がコードに固定されていない。`Action: "*"` と `Resource: "*"` の組み合わせがない
     - `cd.yml` が読む出力名(`WebBucketName`、`WebDistributionId`)が `DoodleNearbyWebStack` にあること、スタック名が `DoodleNearby*` に一致すること
