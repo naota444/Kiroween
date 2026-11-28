@@ -687,25 +687,25 @@ aws-deploy のステージのスロットリング(20 req/秒、バースト 40)
 
 ## aws-deploy への影響
 
-この Spec は、aws-deploy が作るインフラに次の変更を要する。aws-deploy の design.md に Bedrock の記述はなかった。**決定(決定事項 17): インフラの定義(IAM、環境変数、テーブルの項目、CDK のテスト、文書)は aws-deploy の Spec が持ち、aws-deploy の要件 12 と design を、この Spec に合わせて編集した(別コミット)。コード(core、`BedrockAiHost`、`DynamoDbRoomStore.claimAiSlot`、ハンドラーの変更)は、この Spec のタスクが実装する。**
+この Spec は、aws-deploy が作るインフラに次の変更を要する。aws-deploy の design.md に Bedrock の記述はなかった。**決定(決定事項 17): インフラの定義(IAM、環境変数、テーブルの項目、CDK のテスト、文書)は aws-deploy の Spec が持ち、aws-deploy の要件 12 と design を、この Spec に合わせて編集した(別コミット)。コード(core、`BedrockAiHost`、`DynamoDbRoomStore.claimAiSlot`、ハンドラーの変更)は、この Spec のタスクが実装する。実装するタスクは、この Spec の tasks.md のグループ 2〜3、7、8 である(インフラの変更はグループ 8)。**
 
-| # | 変更 | 内容 | 定義する Spec | 実装するタスクの Spec |
+| # | 変更 | 内容 | 受け入れ条件を定義する Spec | 実装するタスク |
 |---|---|---|---|---|
-| 1 | Lambda の IAM | 実行ロールに `bedrock:InvokeModel` を、リソース `arn:aws:bedrock:ap-southeast-2::foundation-model/amazon.nova-lite-v1:0` だけに許可する。Region はスタックの Region(`Aws.REGION`)から、モデル ID は `infra/lib/constants.ts` の `AI_MODEL_ID` から作る(コードに Region を書かない)。ワイルドカードのアクション・リソース、推論プロファイルの ARN、`InvokeModelWithResponseStream` は許可しない | aws-deploy(要件 12.1) | aws-deploy(`api-stack.ts`) |
-| 2 | 環境変数 | Lambda に `AI_MODE=bedrock`、`AI_MODEL_ID=amazon.nova-lite-v1:0`、`AI_DAILY_CAP=2000` を CDK が明示して渡す(値は `constants.ts`) | aws-deploy(要件 12.2) | aws-deploy(`api-stack.ts`)。読むのはこの Spec のハンドラー |
-| 3 | DynamoDB | 日次カウンター項目 `AICAP#<YYYY-MM-DD>` / `COUNT`(`count`、`ttl`)と、部屋の項目の `lastAiCallAt`。`TransactWriteItems` を使うが、`grantReadWriteData` が `UpdateItem`/`ConditionCheckItem` などをすでに許可しているので **IAM の追加は不要**。テーブルの TTL 属性 `ttl` と GSI は変えない | aws-deploy(要件 12.3、design 1.2、1.3) | この Spec(`DynamoDbRoomStore.claimAiSlot`)。aws-deploy が先に完了するので、`RoomStore` に `claimAiSlot` が加わる時点で、この Spec のタスクが両ストアと契約テストを同時に更新する |
+| 1 | Lambda の IAM | 実行ロールに `bedrock:InvokeModel` を、リソース `arn:aws:bedrock:ap-southeast-2::foundation-model/amazon.nova-lite-v1:0` だけに許可する。Region はスタックの Region(`Aws.REGION`)から、モデル ID は `infra/lib/constants.ts` の `AI_MODEL_ID` から作る(コードに Region を書かない)。ワイルドカードのアクション・リソース、推論プロファイルの ARN、`InvokeModelWithResponseStream` は許可しない | aws-deploy(要件 12.1) | この Spec のタスク 8.1(`api-stack.ts`) |
+| 2 | 環境変数 | Lambda に `AI_MODE=bedrock`、`AI_MODEL_ID=amazon.nova-lite-v1:0`、`AI_DAILY_CAP=2000` を CDK が明示して渡す(値は `constants.ts`) | aws-deploy(要件 12.2) | この Spec のタスク 8.1(`api-stack.ts`)。読むのはタスク 7.3 のハンドラー |
+| 3 | DynamoDB | 日次カウンター項目 `AICAP#<YYYY-MM-DD>` / `COUNT`(`count`、`ttl`)と、部屋の項目の `lastAiCallAt`。`TransactWriteItems` を使うが、`grantReadWriteData` が `UpdateItem`/`ConditionCheckItem` などをすでに許可しているので **IAM の追加は不要**。テーブルの TTL 属性 `ttl` と GSI は変えない | aws-deploy(要件 12.3、design 1.2、1.3) | この Spec(`DynamoDbRoomStore.claimAiSlot`)。aws-deploy が先に完了するので、`RoomStore` に `claimAiSlot` が加わる時点で、この Spec のタスク 2.1 が両ストアと契約テストを同時に更新する。権限(`UpdateItem` を含むこと)の確認はタスク 8.2 |
 | 4 | 使えるサービス | 要件 7.3 に Amazon Bedrock(`InvokeModel` のみ)を加える。aws-deploy の「範囲外」の「AI 司会者(Bedrock)」は、「実装はこの Spec の範囲外。インフラの受け入れだけ要件 12 で扱う」に書き換える | aws-deploy(要件 7.3、範囲外) | aws-deploy |
 | 5 | Lambda の設定 | タイムアウト 15 秒、メモリ 256MB は変えない。ボットの待ち(最大 5 秒)+ Bedrock(最大 4 秒)の大きいほう + 処理で、最悪でも約 6〜9 秒 | aws-deploy(要件 12.5、変更なし) | — |
-| 6 | バンドル | `@aws-sdk/client-bedrock-runtime` は `externalModules: ['@aws-sdk/*']` のまま(Lambda ランタイムに含まれる想定。未確認の点を参照)。esbuild の `--alias` に `@doodle-nearby/core/bot-drawings` → `packages/core/src/bot-drawings/index.ts` を足す | aws-deploy(要件 12.4、design 4.2) | aws-deploy(`api-stack.ts`) |
-| 7 | CDK のテスト | IAM ポリシーに、`bedrock:InvokeModel` のリソースが上記の ARN 1つだけで、`*` を含まないこと。環境変数 3つ。Region が固定されていないこと | aws-deploy(要件 12.6、要件 10.2 に追加) | aws-deploy(`infra/lib/*.test.ts`) |
-| 8 | 文書 | `docs/deploy.md` に、AI を止める手順(下記)、日次上限の変え方、支出上限に当たったときの確認を足す | aws-deploy(要件 12.7) | aws-deploy |
+| 6 | バンドル | `@aws-sdk/client-bedrock-runtime` は `externalModules: ['@aws-sdk/*']` のまま(Lambda ランタイムに含まれる想定。未確認の点を参照)。esbuild の `--alias` に `@doodle-nearby/core/bot-drawings` → `packages/core/src/bot-drawings/index.ts` を足す | aws-deploy(要件 12.4、design 4.2) | この Spec のタスク 8.1(`api-stack.ts`) |
+| 7 | CDK のテスト | IAM ポリシーに、`bedrock:InvokeModel` のリソースが上記の ARN 1つだけで、`*` を含まないこと。環境変数 3つ。Region が固定されていないこと | aws-deploy(要件 12.6、要件 10.2 に追加) | この Spec のタスク 8.2(新規 `infra/lib/api-stack.ai-host.test.ts`。aws-deploy の 5.4 では作らない) |
+| 8 | 文書 | `docs/deploy.md` に、AI を止める手順(下記)、日次上限の変え方、支出上限に当たったときの確認を足す | aws-deploy(要件 12.7) | この Spec のタスク 8.3(aws-deploy の 6.2 が作った `docs/deploy.md` に追記) |
 | 9 | 費用 | aws-deploy の design.md「費用の見積もり」に、ボットと Bedrock を加えた場合の悪用時の上限(約 $3,390、うち Bedrock は日次上限で約 $6.64)への参照を足す | aws-deploy(design) | — |
 
 **キルスイッチの運用**(要件 6.4): 即時に止めるには、Lambda の環境変数 `AI_MODE` を `mock` に更新する(コンソール、または `aws lambda update-function-configuration`。環境変数は全体を置き換えるので、`TABLE_NAME` などほかの値も含めて渡す)。次の `cdk deploy` で CDK の値(`bedrock`)に戻る。恒久的に止めるには `constants.ts` の `AI_MODE` の値を `mock` に変えてデプロイする。この間もボットと固定の仮コメントは動く。
 
 **モデルの切り替えと IAM の関係**(要件 5.5、5.9): `AI_MODEL_ID` は環境変数で上書きできるが、IAM は CDK の `AI_MODEL_ID` の定数が指す1つのモデルだけを許可する。そのため、別のモデルへ切り替えるには、`constants.ts` の `AI_MODEL_ID` を変えてデプロイする(環境変数と IAM が同じ定数から作られ、食い違わない)。環境変数だけを書き換えて別のモデルを指しても、`AccessDeniedException` になり、`{ ok: false }` で安全に失敗する。
 
-**aws-deploy の tasks.md は、この作業では変更していない**。要件 12 に対応するタスク(Api_Stack の IAM と環境変数、CDK のテスト、`docs/deploy.md`)の追加は、aws-deploy のタスクを更新するときに行う。
+**aws-deploy の tasks.md には、要件 12 に対応するタスク(Api_Stack の IAM と環境変数、CDK のテスト、`docs/deploy.md`)を足さない**。これらは、この Spec の tasks.md のグループ 8(8.1 が IAM・環境変数・バンドル、8.2 が CDK のテスト、8.3 が `docs/deploy.md`)で実装する。aws-deploy の 5.4 は、要件 12.6 の確認を作らない。
 
 ## Testing Strategy
 
@@ -770,7 +770,7 @@ aws-deploy のステージのスロットリング(20 req/秒、バースト 40)
 | 14 | 日の境界は UTC。日付は `claimAiSlot` の `now` から決める(`YYYY-MM-DD`)。時計のずれで、境界の前後に各日の上限まで確保される場合があることを許容する(月の最大は上限の31倍で見積もる) |
 | 15 | 事前の絵のデータは `@doodle-nearby/core/bot-drawings` のサブパスだけで公開し、`packages/core/src/index.ts` は export も import もしない。`BotService` は `preparedDrawings` を必須の引数にして、データを既定値として持たない。画面のバンドルに入らないことは `tests/repo` で検査する |
 | 16 | ボット宛(`bot:` で始まる `connectionId`)への `ports.send` は、core の `guardBotPorts` が捨てる。`local-server` と Lambda は `createBotRoomServices` を使い、`RoomService` と `BotService` を直接作らない(`tests/repo` で検査) |
-| 17 | aws-deploy への影響の持ち主: インフラの定義(IAM、環境変数、DynamoDB の項目、CDK のテスト、文書)は aws-deploy の Spec が持ち、要件 12 と design を編集した。コード(core、`BedrockAiHost`、`DynamoDbRoomStore.claimAiSlot`、ハンドラー)はこの Spec のタスクが実装する |
+| 17 | aws-deploy への影響の持ち主: インフラの定義(IAM、環境変数、DynamoDB の項目、CDK のテスト、文書)は、受け入れ条件を aws-deploy の要件 12 が持つ。実装はこの Spec のタスクが行う(インフラはグループ 8、コード(core、`BedrockAiHost`、`DynamoDbRoomStore.claimAiSlot`、ハンドラー)はグループ 2〜3、7)。aws-deploy の tasks.md にはタスクを足さない |
 | 18 | AI に送る画像は、PNG で縦横 512px 以下のものだけにする(`isAcceptableForAi`)。満たさない絵は `claimAiSlot` も `AiHost` も呼ばず、配布だけ行う。1回あたりの入力トークンを約 1,300 に抑え、費用の見積もりを保つため |
 | 19 | 人の絵が受理されたかの判定に、`listDrawings` を使わない(50枚で最大約 1.5MB の読み取りになるため)。メッセージの `imageData` と `getRoomById`(送信者が参加者か)で判定する。厳密でなくても、`claimAiSlot` が回数を守る |
 | 20 | 悪意のある飽和した攻撃では、日次上限があっても月 20 USD を守れない(Bedrock 以外の費用が支配的)。Bedrock の分は約 $6.64 以下に固定される。残りは aws-deploy のスロットリングと支出上限が最終的な歯止めで、接続元ごとの制限は範囲外とする(所有者に確認する) |
