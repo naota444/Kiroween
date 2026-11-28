@@ -219,7 +219,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd run synth -w infra`、`npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
     - _Requirements: 7.5, 7.6, 9.4_
 
-- [ ] 6. 【確認と文書】
+- [x] 6. 【確認と文書】
   - [x] 6.1 スモークテストのスクリプトを作る
     - 触るファイル: `tests/smoke/run.ts`(新規)、`package.json`(ルートの `scripts` に `"smoke": "tsx tests/smoke/run.ts"`)
     - `npm run smoke -- <PublicUrl>`: 2つの `ws` クライアントで `wss://<host>/ws` につなぎ、`create_room`(`geohash: null`)→ `room_created` → 2つ目が `join_by_code` → `room_joined`(1つ目に `participant_joined`)→ 1つ目が 1×1 の PNG の `drawing_submit` → 両方が `drawing_added` を受信 → 両方が `leave` → `room_left`。各ステップは10秒でタイムアウトし、失敗したら失敗したステップ名を出して終了コード 1。最後に接続を閉じる
@@ -242,7 +242,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - _Requirements: 11.2, 11.3, 11.4_
 
 - [ ] 7. 【デプロイ】
-  - [ ] 7.1 初回のデプロイを手動で行う(所有者の認証情報。実行前に確認する)
+  - [x] 7.1 初回のデプロイを手動で行う(所有者の認証情報。実行前に確認する)
     - 前提: タスク 3.6、4.3、5.5、6.1 が終わっていること
     - `cd infra && npx cdk diff 'DoodleNearby*'` で差分(作られるリソース、IAM の変更)を所有者と確認してから、`npx cdk deploy 'DoodleNearby*' --require-approval never` を実行する。デプロイの失敗は、最初の `_FAILED` イベントを見る
     - `cd.yml` と同じ手順で Web を配る: `npx tsc -b packages/core && npm.cmd run build -w apps/web`、`aws s3 sync apps/web/dist s3://<WebBucketName> --delete`、`aws cloudfront create-invalidation --distribution-id <WebDistributionId> --paths '/*'`

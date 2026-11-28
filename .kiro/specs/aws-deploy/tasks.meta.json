@@ -153,6 +153,20 @@
         "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
         "timestamp": 1795878859477
       }
+    ],
+    "7.1 初回のデプロイを手動で行う(所有者の認証情報。実行前に確認する)": [
+      {
+        "executionId": "4de580bc-94ff-452a-b010-fe5e00f0b131",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795882298427
+      }
+    ],
+    "6. 【確認と文書】": [
+      {
+        "executionId": "4de580bc-94ff-452a-b010-fe5e00f0b131",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795882298573
+      }
     ]
   }
 }
