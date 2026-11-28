@@ -184,7 +184,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd run typecheck`、`npm.cmd run lint`
     - _Requirements: 6.1, 6.5, 8.1, 9.1〜9.3_
 
-  - [ ] 5.2 `DoodleNearbyApiStack` を作る
+  - [x] 5.2 `DoodleNearbyApiStack` を作る
     - 触るファイル: `infra/lib/api-stack.ts`(新規)
     - `NodejsFunction`(design の 4.2 のとおり: Node.js 22、arm64、256MB、15秒、`TABLE_NAME`、ログ保持2週間、`minify`、`externalModules: ['@aws-sdk/*']`、`forceDockerBundling: false`、`esbuildArgs` で `--alias:@doodle-nearby/core` を `packages/core/src/index.ts` に向ける)。`table.grantReadWriteData(handler)`
     - `WebSocketApi`(3ルートに同じ `WebSocketLambdaIntegration`)、`WebSocketStage`(`stageName: WS_STAGE_NAME`、`autoDeploy: true`、`throttle: { rateLimit: 20, burstLimit: 40 }`)。出力 `WebSocketUrl`
