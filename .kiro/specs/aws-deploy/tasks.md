@@ -136,7 +136,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - _Requirements: 4.2〜4.8, 10.3_
 
 - [ ] 4. 【ハンドラー】Lambda の薄い層
-  - [ ] 4.1 `ports.ts` を作る
+  - [x] 4.1 `ports.ts` を作る
     - 触るファイル: `backend/lambdas/src/ports.ts`(新規)
     - `createPorts({ endpoint, sender, connections, buildRoomList, pending })` は `{ ports, flusher }` を返す。`send`(`JSON.stringify` して `postToConnection`。410 とその他の失敗はその接続だけ無視。410 のときは接続状態を削除。`MAX_MESSAGE_BYTES` 超は送らずログだけ)。`roomsChanged(geohash)` は geohash を `flusher.changed` に記録するだけ(I/O をしない)。`flusher.flush()` が、記録した geohash の近傍の購読者を `listSubscribers` で引き(`connectionId` で重複なし)、購読者の `geohash` ごとに `buildRoomList` を1回だけ呼び、最大10接続ずつ並行で送る。送ったら `changed` を空にする
     - `send` が返した `Promise` を `pending` にも積む(`RoomService` が `await` しない場合でも、ハンドラーが完了を待てるように)
