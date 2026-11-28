@@ -227,7 +227,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`(スモークが実行されない)。引数なしで実行すると使い方を出して終了コード 1
     - _Requirements: 10.4, 10.5_
 
-  - [ ] 6.2 `docs/deploy.md`(英語)を書く
+  - [x] 6.2 `docs/deploy.md`(英語)を書く
     - 触るファイル: `docs/deploy.md`(新規)
     - 内容: 構成図(mermaid 1つ)、初回の手順(ブートストラップの確認、`GithubOidcStack` がデプロイ済みであること、`AWS_ROLE_ARN`、`AWS_REGION`、`DEPLOY_ENABLED` の設定、初回は手動で `cdk deploy 'DoodleNearby*'`)、スモークテストの実行、利用者に影響する制限(アイドル 10 分、接続 2 時間)、止まったときの確認(spend limit、Lambda の同時実行の上限、`aws freetier get-account-plan-state`)、コンテストの終了後に削除する手順(`DoodleNearbyDataStack` の終了保護と `RETAIN` の外し方)と、削除の前に所有者に確認すること
     - 秘密情報とアカウント ID を書かない。`--hotswap` と `--express` を勧めない
