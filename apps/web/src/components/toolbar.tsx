@@ -1,5 +1,4 @@
-import type { CSSProperties } from 'react';
-import { PALETTE, PEN_COLORS, WIDTHS } from '../canvas/palette.js';
+import { WIDTHS } from '../canvas/palette.js';
 import type { Tool } from '../canvas/pad-engine.js';
 import { LABELS } from '../labels.js';
 
@@ -11,7 +10,6 @@ type ToolSettings = {
 
 type Props = {
   tool: Tool;
-  colorIndex: number;
   widthIndex: number;
   hasContent: boolean;
   sendStatus: 'idle' | 'sending' | 'failed';
@@ -23,9 +21,9 @@ type Props = {
 
 const activeClass = (active: boolean) => (active ? ' toolbar__tool--active' : '');
 
+/** 太さ、消しゴム、全消し、送信を1行に並べる。色は ColorPalette が額縁の脇に出す */
 export function Toolbar({
   tool,
-  colorIndex,
   widthIndex,
   hasContent,
   sendStatus,
@@ -38,23 +36,12 @@ export function Toolbar({
 
   return (
     <div className="toolbar">
-      <div className="toolbar__tools">
-        {/* ペン3色 */}
-        {PEN_COLORS.map((name, i) => {
-          const [r, g, b] = PALETTE[i + 1]!;
-          const active = tool === 'pen' && colorIndex === i;
-          return (
-            <button
-              key={name}
-              className={`toolbar__tool toolbar__color${activeClass(active)}`}
-              style={{ '--face': `rgb(${r},${g},${b})` } as CSSProperties}
-              onClick={() => onSet({ tool: 'pen', colorIndex: i })}
-              aria-label={name}
-              aria-pressed={active}
-            />
-          );
-        })}
+      {/* エラー文言。ツールバーの上に重ねて出すので、出ても額縁の大きさは変わらない */}
+      <span className="toolbar__error" role="status">
+        {sendError}
+      </span>
 
+      <div className="toolbar__tools">
         {/* 太さ2種類。見本は実際の線の太さに合わせた四角 */}
         {WIDTHS.map((w, i) => {
           const active = tool === 'pen' && widthIndex === i;
@@ -86,15 +73,9 @@ export function Toolbar({
         </button>
       </div>
 
-      <div className="toolbar__action">
-        {/* エラー文言。常に場所を確保して、出たときに額縁の大きさが変わらないようにする */}
-        <span className="toolbar__error" role="status">
-          {sendError}
-        </span>
-        <button className="btn btn--primary toolbar__send" disabled={sendDisabled} onClick={onSend}>
-          {LABELS.send}
-        </button>
-      </div>
+      <button className="btn btn--primary toolbar__send" disabled={sendDisabled} onClick={onSend}>
+        {LABELS.send}
+      </button>
     </div>
   );
 }

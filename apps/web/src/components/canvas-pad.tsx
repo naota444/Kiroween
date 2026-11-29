@@ -6,6 +6,7 @@ import { PALETTE } from '../canvas/palette.js';
 import { exportDrawing } from '../canvas/png/export-drawing.js';
 import { LABELS } from '../labels.js';
 import type { AppAction } from '../state/app-state.js';
+import { ColorPalette } from './color-palette.js';
 import { Toolbar } from './toolbar.js';
 
 type Props = {
@@ -89,6 +90,7 @@ export function CanvasPad({ roomId, sendStatus, onAction, onSendMessage }: Props
     e.preventDefault();
     canvasRef.current?.setPointerCapture(e.pointerId);
     const { x, y } = toCanvasCoords(e);
+    setSendError(null); // 描き始めたら、前のエラー文言は消す
     engineRef.current?.pointerDown(x, y);
     setHasContent(engineRef.current?.hasContent ?? false);
   }
@@ -202,10 +204,15 @@ export function CanvasPad({ roomId, sendStatus, onAction, onSendMessage }: Props
             onPointerCancel={handlePointerUp}
           />
         </div>
+        {/* ペンの色。額縁の右脇に縦に並べる */}
+        <ColorPalette
+          tool={settings.tool}
+          colorIndex={settings.colorIndex}
+          onSelect={(colorIndex) => handleSet({ tool: 'pen', colorIndex })}
+        />
       </div>
       <Toolbar
         tool={settings.tool}
-        colorIndex={settings.colorIndex}
         widthIndex={settings.widthIndex}
         hasContent={hasContent}
         sendStatus={sendStatus}

@@ -25,9 +25,9 @@
   border-radius: 4px 4px 10px 10px;
 }
 
-/* 2画面の間の折りたたみ部分 */
+/* 2画面の間の折りたたみ部分。キャンバスを広げるため細くしている */
 .hinge {
-  height: 14px;
+  height: 10px;
   margin: 0 16px;
   border-block: 2px solid var(--ink);
   background: repeating-linear-gradient(90deg, var(--shell-lo) 0 4px, var(--shell) 4px 8px);
@@ -73,12 +73,14 @@
   overflow: hidden;
 }
 
-/* ---- ツールバー ---- */
+/* ---- ツールバー(1行): 太さ、消しゴム、全消し、送信 ---- */
 
 .toolbar {
+  position: relative;
   flex-shrink: 0;
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
   gap: 6px;
   padding: 6px;
   background: var(--shell);
@@ -87,8 +89,6 @@
 
 .toolbar__tools {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
   gap: 4px;
 }
 
@@ -98,7 +98,7 @@
   font-size: 11px;
 }
 
-/* 文字のボタンは詰めて、幅360pxの端末でも7個が1行に収まるようにする */
+/* 文字のボタンは詰めて、幅360pxの端末でも1行に収める */
 .toolbar__eraser,
 .toolbar__clear {
   min-width: 44px;
@@ -113,51 +113,68 @@
   outline-offset: 1px;
 }
 
-.toolbar__color {
-  background: var(--face);
-}
-
 /* 太さの見本。実際の線の太さに合わせた四角 */
 .toolbar__width-sample {
   display: block;
   background: var(--ink);
 }
 
-.toolbar__action {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.toolbar__send {
+  flex: 1;
+  min-width: 96px;
+  max-width: 140px;
 }
 
+/*
+ * エラー文言。ツールバーの上に重ねて出すので、出ても額縁の大きさは変わらない。
+ * ポインターを通すので、文言の下でも描ける
+ */
 .toolbar__error {
-  flex: 1;
-  min-width: 0;
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: calc(100% + 6px);
+  z-index: 1;
+  padding: 4px 8px;
   font-size: 12px;
   font-weight: 700;
   line-height: 1.3;
   color: var(--danger);
+  background: var(--lcd-hi);
+  border: 3px solid var(--danger);
+  border-radius: 2px;
+  pointer-events: none;
 }
 
-.toolbar__send {
-  min-width: 96px;
+.toolbar__error:empty {
+  display: none;
 }
 
 /* ---- キャンバス ---- */
 
-/* 台紙: 描けない部分。コンテナにして、中の額縁の大きさを cqw / cqh で決める */
+/*
+ * 台紙: 描けない部分。コンテナにして、中の額縁とパレットの大きさを cqw / cqh で決める。
+ * 額縁(左)とパレット(右)を横に並べる
+ */
 .canvas-stage {
   flex: 1;
   min-height: 0;
   container-type: size;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   padding: 8px;
   background: var(--mat);
 }
 
-/* 額縁: 台紙の幅と高さの小さい方を一辺とする正方形 */
+/* 額縁: 台紙の高さと、パレットを除いた幅の小さい方を一辺とする正方形 */
 .canvas-frame {
-  width: min(100cqw, 100cqh);
+  --palette-w: 36px;
+  --stage-gap: 8px;
+
+  flex: none;
+  width: min(calc(100cqw - var(--palette-w) - var(--stage-gap)), 100cqh);
   aspect-ratio: 1;
   border: 6px solid var(--wood);
   border-radius: 2px;
@@ -175,4 +192,49 @@
   background: var(--paper);
   touch-action: none;
   cursor: crosshair;
+}
+
+/* ---- ペンの色のパレット(額縁の右脇に縦1列) ---- */
+
+.color-palette {
+  flex: none;
+  width: 36px;
+  height: 100cqh;
+  display: grid;
+  grid-template-columns: 1fr;
+  grid-auto-rows: 1fr;
+  gap: 4px;
+}
+
+.color-palette__swatch {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 3px solid var(--ink);
+  border-radius: 3px;
+  box-shadow:
+    inset 2px 2px 0 rgb(255 255 255 / 40%),
+    inset -2px -2px 0 rgb(0 0 0 / 25%);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 暗い台紙の上なので、選んでいる色には白い輪を付ける */
+.color-palette__swatch--active,
+.color-palette__swatch:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 0;
+}
+
+/* 台紙が低くて、1列だと色が 24px 未満になるときは2列にする(1つが 50px 前後になる) */
+@container (max-height: 220px) {
+  .canvas-frame {
+    --palette-w: 76px;
+  }
+
+  .color-palette {
+    width: 76px;
+    grid-template-columns: 1fr 1fr;
+  }
 }
