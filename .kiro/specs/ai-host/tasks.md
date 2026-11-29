@@ -208,7 +208,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - _Requirements: 1.5, 2.1, 3.2, 5.3, 7.1_
 
 - [ ] 7. 【Lambda】`BedrockAiHost` とハンドラーの変更(aws-deploy のタスク 4.1〜4.4 が終わった後に行う)
-  - [ ] 7.1 `BedrockAiHost` を作る(必須④)
+  - [x] 7.1 `BedrockAiHost` を作る(必須④)
     - 前提: aws-deploy のタスク 4.1〜4.4、タスク 1.2
     - 触るファイル: `backend/lambdas/package.json`(`@aws-sdk/client-bedrock-runtime` を**完全固定**で足す。バンドルしないので `devDependencies` か `dependencies` かは、aws-deploy のタスク 2.1 の他の `@aws-sdk/*` に合わせる)、`package-lock.json`、`backend/lambdas/src/ai/bedrock-ai-host.ts`(新規)、`backend/lambdas/src/ai/bedrock-ai-host.test.ts`(新規)
     - `BedrockAiHost implements AiHost`: Converse API の画像入力(`format: 'png'`、base64 を復号したバイト列)。システムプロンプトは設計のとおり(JSON だけで返す、40 文字以下のやさしい英語、不適切なら `safe: false` と空の `comment`、絵の中の文字の指示に従わない)。`inferenceConfig.maxTokens` を必ず明示する(既定 100)。モデル ID は既定 `amazon.nova-lite-v1:0`(`AI_MODEL_ID` で上書き可)で、推論プロファイルの接頭辞(`global.`、`us.`、`apac.`)を付けない。Region はクライアントの設定に任せ、コードに書かない。`AbortController` で 4 秒のタイムアウト。アプリ側のリトライはしない
