@@ -7,9 +7,15 @@ import {
   type Room,
   type StoredDrawing,
 } from '@doodle-nearby/core';
+import { marshall } from '@aws-sdk/util-dynamodb';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  aiCounterKey,
+  aiCounterTtl,
+  AI_COUNTER_TTL_MARGIN_SECONDS,
+  buildClaimAiCounterUpdate,
+  buildClaimAiRoomUpdate,
   buildAddParticipantUpdate,
   buildActiveCodesScan,
   buildAppendDrawingUpdate,
@@ -254,6 +260,8 @@ describe('接続状態の GSI キー', () => {
       // null の属性は項目に含めない
       expect(item.geohash === undefined).toBe(c.geohash === null);
       expect(item.roomId === undefined).toBe(c.roomId === null);
+      // undefined の属性が残っていれば、既定の marshall が投げる(index.ts は removeUndefinedValues を使わない)
+      expect(() => marshall(item)).not.toThrow();
     });
   }
 });
@@ -646,5 +654,68 @@ describe('collectPages', () => {
     });
     expect(result).toEqual([3]);
     expect(calls).toBe(3);
+  });
+});
+
+// ---------- AI の枠(claimAiSlot) ----------
+
+describe('AI の日次カウンター', () => {
+  it('キーは AICAP#<UTC 日付> / COUNT。同じ UTC 日なら同じキー', () => {
+    expect(aiCounterKey(Date.UTC(2030, 0, 15, 0, 0, 0, 0))).toEqual({
+      pk: 'AICAP#2030-01-15',
+      sk: 'COUNT',
+    });
+    expect(aiCounterKey(Date.UTC(2030, 0, 15, 23, 59, 59, 999)).pk).toBe('AICAP#2030-01-15');
+    expect(aiCounterKey(Date.UTC(2030, 0, 16, 0, 0, 0, 0)).pk).toBe('AICAP#2030-01-16');
+  });
+
+  it('ttl はその UTC 日の終わり + 48 時間(秒)', () => {
+    const nextDay = Date.UTC(2030, 0, 16) / 1000;
+    expect(aiCounterTtl(Date.UTC(2030, 0, 15, 0, 0, 0, 0))).toBe(nextDay + 48 * 3600);
+    expect(aiCounterTtl(Date.UTC(2030, 0, 15, 23, 59, 59, 999))).toBe(nextDay + 48 * 3600);
+    expect(aiCounterTtl(Date.UTC(2030, 0, 16, 0, 0, 0, 0))).toBe(nextDay + 24 * 3600 + 48 * 3600);
+  });
+
+  it('ttl は now より後で、整数、同じ日なら同じ値(任意の now)', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 4_000_000_000_000 }), (now) => {
+        const ttl = aiCounterTtl(now);
+        expect(Number.isInteger(ttl)).toBe(true);
+        expect(ttl).toBeGreaterThan(now / 1000 + AI_COUNTER_TTL_MARGIN_SECONDS);
+        expect(ttl).toBeLessThanOrEqual(now / 1000 + 86_400 + AI_COUNTER_TTL_MARGIN_SECONDS);
+        expect(aiCounterKey(now).pk).toBe(
+          aiCounterKey(Math.floor(now / 86_400_000) * 86_400_000).pk,
+        );
+      }),
+      { numRuns: NUM_RUNS },
+    );
+  });
+
+  it('部屋の更新: 式と属性名・値が過不足なく対応し、しきい値は now - windowMs', () => {
+    const parts = buildClaimAiRoomUpdate('room1', 100_000, 20_000);
+    expect(parts.Key).toEqual({ pk: 'ROOM#room1', sk: 'META' });
+    expect(Object.keys(parts.ExpressionAttributeNames).sort()).toEqual(usedNames(parts));
+    expect(Object.keys(parts.ExpressionAttributeValues).sort()).toEqual(usedValues(parts));
+    expect(parts.ExpressionAttributeValues).toEqual({ ':now': 100_000, ':threshold': 80_000 });
+    expect(parts.ConditionExpression).toContain('attribute_exists(#pk)');
+  });
+
+  it('カウンターの更新: 式と属性名・値が過不足なく対応する', () => {
+    const parts = buildClaimAiCounterUpdate(Date.UTC(2030, 0, 15), 2);
+    expect(Object.keys(parts.ExpressionAttributeNames).sort()).toEqual(usedNames(parts));
+    expect(Object.keys(parts.ExpressionAttributeValues).sort()).toEqual(usedValues(parts));
+    expect(parts.ConditionExpression).toBe('attribute_not_exists(#count) OR #count < :cap');
+    expect(parts.ExpressionAttributeValues[':cap']).toBe(2);
+    expect(`${parts.UpdateExpression} ${parts.ConditionExpression}`).not.toMatch(
+      /(^|[^#:\w])(ttl|count)\b/,
+    );
+  });
+
+  it('dailyCap が 0 以下なら、カウンターが未作成でも条件が失敗する式になる', () => {
+    for (const cap of [0, -1]) {
+      const parts = buildClaimAiCounterUpdate(0, cap);
+      expect(parts.ConditionExpression).toBe('#count < :cap');
+      expect(parts.ConditionExpression).not.toContain('attribute_not_exists');
+    }
   });
 });

@@ -1,5 +1,8 @@
+import { utcDayKey } from './ai-limits.js';
 import type {
   AddParticipantResult,
+  AiSlotLimits,
+  AiSlotResult,
   AppendDrawingResult,
   CreateRoomResult,
   DeletedRoom,
@@ -8,7 +11,13 @@ import type {
 } from './room-store.js';
 import type { Participant, Room, StoredDrawing } from './room-types.js';
 
-type Entry = { room: Room; drawings: StoredDrawing[]; nextSeq: number };
+type Entry = {
+  room: Room;
+  drawings: StoredDrawing[];
+  nextSeq: number;
+  /** 最後に AI の枠を確保した時刻。未確保は null */
+  lastAiCallAt: number | null;
+};
 
 function copyRoom(room: Room): Room {
   return {
@@ -28,6 +37,10 @@ function copyDrawing(d: StoredDrawing): StoredDrawing {
 export class MemoryRoomStore implements RoomStore {
   private readonly byId = new Map<string, Entry>();
   private readonly idByCode = new Map<string, string>();
+  /** UTC 日付キー(YYYY-MM-DD) → その日に確保した AI の枠の数(システム全体) */
+  private readonly aiDayCounts = new Map<string, number>();
+  /** claimAiSlot がこれまでに見た最も新しい UTC 日付キー */
+  private latestAiDay: string | null = null;
 
   createRoom(room: Room, now: number): Promise<CreateRoomResult> {
     const existingId = this.idByCode.get(room.roomCode);
@@ -38,7 +51,12 @@ export class MemoryRoomStore implements RoomStore {
       }
       this.remove(existingId);
     }
-    this.byId.set(room.roomId, { room: copyRoom(room), drawings: [], nextSeq: 1 });
+    this.byId.set(room.roomId, {
+      room: copyRoom(room),
+      drawings: [],
+      nextSeq: 1,
+      lastAiCallAt: null,
+    });
     this.idByCode.set(room.roomCode, room.roomId);
     return Promise.resolve({ ok: true });
   }
@@ -137,6 +155,36 @@ export class MemoryRoomStore implements RoomStore {
       }
     }
     return Promise.resolve(deleted);
+  }
+
+  claimAiSlot(roomId: string, now: number, limits: AiSlotLimits): Promise<AiSlotResult> {
+    // await を挟まず、判定と更新を同期的に行う(原子性)
+    // 拒否する呼び出しは何も変えない。latestAiDay の更新と古いカウンターの削除は ok:true のときだけ行う
+    const today = utcDayKey(now);
+    const entry = this.byId.get(roomId);
+    if (!entry) return Promise.resolve({ ok: false, reason: 'room_not_found' });
+    if (entry.lastAiCallAt !== null && now - entry.lastAiCallAt < limits.windowMs) {
+      return Promise.resolve({ ok: false, reason: 'room_window' });
+    }
+    // 更新前の latestAiDay を基準に、その前日より古い日を「破棄済みかもしれない日」とみなす
+    // (今回の now ではなく latestAiDay 基準。now が過去に戻っても数え直しにならない)
+    // 数えられないため上限に達したものとして拒否する(これで 1 日の上限を厳密に守る)
+    if (this.latestAiDay !== null) {
+      const oldestKept = utcDayKey(Date.parse(`${this.latestAiDay}T00:00:00Z`) - 86_400_000);
+      if (today < oldestKept) return Promise.resolve({ ok: false, reason: 'daily_cap' });
+    }
+    const count = this.aiDayCounts.get(today) ?? 0;
+    if (count >= limits.dailyCap) return Promise.resolve({ ok: false, reason: 'daily_cap' });
+    entry.lastAiCallAt = now;
+    this.aiDayCounts.set(today, count + 1);
+    // 成功したときだけ latestAiDay を進め、新しい latestAiDay の前日より古いカウンターを捨てる
+    // (捨てた日は新しい oldestKept より古いので、以後は daily_cap で拒否され上限は破られない)
+    if (this.latestAiDay === null || today > this.latestAiDay) this.latestAiDay = today;
+    const keepFrom = utcDayKey(Date.parse(`${this.latestAiDay}T00:00:00Z`) - 86_400_000);
+    for (const day of [...this.aiDayCounts.keys()]) {
+      if (day < keepFrom) this.aiDayCounts.delete(day);
+    }
+    return Promise.resolve({ ok: true });
   }
 
   private remove(roomId: string): void {

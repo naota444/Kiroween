@@ -85,7 +85,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 触るファイル: 必要な場合だけ `backend/lambdas/vitest.config.ts`、`backend/lambdas/tsconfig.json`
     - 完了の確認: `npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run lint`
     - _Requirements: 4.1, 4.2, 10.6_
-- [ ] 3. 【保存】`DynamoDbRoomStore` と `ConnectionStore`
+- [x] 3. 【保存】`DynamoDbRoomStore` と `ConnectionStore`
   - [x] 3.1 キーと変換の純関数を作る
     - 触るファイル: `backend/lambdas/src/dynamo-keys.ts`(新規)
     - 作るもの: キーの組み立て(`ROOM#`、`DRAWING#<10桁>`、`CODE#`、`CONN#`、`GEO#`)、項目 ↔ `Room` / `StoredDrawing` / `ConnectionState` の変換、`ttl` の計算(部屋・絵・予約は `ceil(expiresAt/1000) + TTL_MARGIN_SECONDS`、接続は `floor(now/1000) + CONNECTION_TTL_SECONDS`)、`UpdateItem` の式と `ExpressionAttributeNames` / `Values` の組み立て(`addParticipant`、`removeParticipant`、`appendDrawing`。接続 ID は `#c` で渡し、式に直接埋め込まない)
@@ -119,7 +119,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd run typecheck`、`npm.cmd run lint`
     - _Requirements: 5.1, 5.2, 5.4_
 
-  - [ ] 3.5 `DynamoDbRoomStore` の統合テストを書く(必須②。opt-in)
+  - [x] 3.5 `DynamoDbRoomStore` の統合テストを書く(必須②。opt-in)
     - 触るファイル: `backend/lambdas/src/dynamodb-room-store.integration.test.ts`(新規)、`backend/lambdas/vitest.config.ts`(統合テストは `RUN_AWS_INTEGRATION=1` のときだけ実行。それ以外は `describe.skip` にする)
     - `beforeAll` で一時テーブル `doodle-nearby-it-<ランダム>` を、本番と同じスキーマ(`pk`/`sk`、`gsi1`、TTL 属性、オンデマンド)で作成し、`ACTIVE` まで待つ。`afterAll` で必ず削除する(テストが失敗しても)。テーブル名の接頭辞を出力する
     - `runRoomStoreContract`(`@doodle-nearby/core/testing`、S 側のもの)を `DynamoDbRoomStore` で、**`deletesImmediately: false`** を付けて実行する
@@ -130,20 +130,20 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - **Validates: Requirements 4.2〜4.8, 10.3**
     - 完了の確認: `npm.cmd test`(スキップされる)、`npm.cmd run lint`、`npm.cmd run typecheck`
 
-  - [ ] 3.6 統合テストを実際の DynamoDB で実行する(所有者の認証情報。実行前に確認する)
-    - `RUN_AWS_INTEGRATION=1` と `AWS_REGION=ap-southeast-2` で `npm.cmd test -w backend/lambdas` を実行する。一時テーブルが作成・削除されることを確かめ、`aws dynamodb list-tables` に `doodle-nearby-it-` のテーブルが残っていないことを確認する
+  - [x] 3.6 統合テストを実際の DynamoDB で実行する(所有者の認証情報。実行前に確認する)
+    - `RUN_AWS_INTEGRATION=1` と `AWS_REGION=ap-southeast-2` で、ルートから `npx vitest run --project lambdas backend/lambdas/src/dynamodb-room-store.integration.test.ts` を実行する(`backend/lambdas` には `test` スクリプトがないので、`npm test -w backend/lambdas` は使えない)。実行の前後に `aws dynamodb list-tables` で `doodle-nearby-it-` の残りを確認する。一時テーブルが作成・削除されることを確かめ、`aws dynamodb list-tables` に `doodle-nearby-it-` のテーブルが残っていないことを確認する
     - 失敗したケースは、条件式(`dynamo-keys.ts`、`dynamodb-room-store.ts`)を直して再実行する。**このタスクが通るまで、7.1(初回デプロイ)に進まない**
     - _Requirements: 4.2〜4.8, 10.3_
 
-- [ ] 4. 【ハンドラー】Lambda の薄い層
-  - [ ] 4.1 `ports.ts` を作る
+- [x] 4. 【ハンドラー】Lambda の薄い層
+  - [x] 4.1 `ports.ts` を作る
     - 触るファイル: `backend/lambdas/src/ports.ts`(新規)
     - `createPorts({ endpoint, sender, connections, buildRoomList, pending })` は `{ ports, flusher }` を返す。`send`(`JSON.stringify` して `postToConnection`。410 とその他の失敗はその接続だけ無視。410 のときは接続状態を削除。`MAX_MESSAGE_BYTES` 超は送らずログだけ)。`roomsChanged(geohash)` は geohash を `flusher.changed` に記録するだけ(I/O をしない)。`flusher.flush()` が、記録した geohash の近傍の購読者を `listSubscribers` で引き(`connectionId` で重複なし)、購読者の `geohash` ごとに `buildRoomList` を1回だけ呼び、最大10接続ずつ並行で送る。送ったら `changed` を空にする
     - `send` が返した `Promise` を `pending` にも積む(`RoomService` が `await` しない場合でも、ハンドラーが完了を待てるように)
     - 完了の確認: `npm.cmd run typecheck`、`npm.cmd run lint`
     - _Requirements: 3.7, 3.9, 5.3, 5.4, 5.5_
 
-  - [ ] 4.2 `handler.ts` を作る
+  - [x] 4.2 `handler.ts` を作る
     - 触るファイル: `backend/lambdas/src/handler.ts`(新規)
     - `createWsHandler(deps)`: `$connect`(空の接続状態を保存)、`$disconnect`(状態があれば `handleDisconnect`、状態を削除)、`$default`(バイナリ → `invalid_json`、`Buffer.byteLength` が `MAX_MESSAGE_BYTES` 超 → `message_too_large`、`parseClientMessage` の失敗 → そのコード、成功 → 状態を読む(なければ空)→ `handleMessage` → 新しい状態を保存)。サイズはパースの前に測る。ちょうど `MAX_MESSAGE_BYTES` は受け付ける
     - 全体を `try/catch` で囲み、本人へ `internal_error` を送る(送れなければ無視)。常に `statusCode: 200`。**順序: 接続状態の読み取り → `handleMessage` → 新しい状態の保存 → `flusher.flush()` → `pending` を `allSettled` で待つ → `return`。** `$disconnect` は、`handleDisconnect` → 状態の削除 → `flush()` → `pending` を待つ。`handleMessage` が例外を投げても、保存できる状態を保存してから `flush()` する
@@ -153,7 +153,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd run typecheck`、`npm.cmd run lint`
     - _Requirements: 3.3〜3.10, 6.4_
 
-  - [ ] 4.3 `index.ts` で実物を組み立てる
+  - [x] 4.3 `index.ts` で実物を組み立てる
     - 前提: local-prototype の `RoomService`、`orderRoomSummaries`(タスク 4.5、4.21)が `main` にあること
     - 触るファイル: `backend/lambdas/src/index.ts`(既存の `import '@doodle-nearby/core'` を、`export const handler` に置き換える)
     - モジュールのスコープで `DynamoDBDocumentClient`、`DynamoDbRoomStore`、`ConnectionStore` を1回だけ作る。環境変数は `TABLE_NAME` だけ(未設定なら起動時に分かるエラーにする)。`orderRooms` は core の `orderRoomSummaries`。`clock`、`random`、`newId` は既定
@@ -161,7 +161,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 3.1〜3.3, 3.11_
 
-  - [ ] 4.4 ハンドラーのテストを書く(必須③)
+  - [x] 4.4 ハンドラーのテストを書く(必須③)
     - 触るファイル: `backend/lambdas/src/handler.test.ts`(新規)
     - 偽の `ConnectionStore`(メモリ)、偽の送信(送ったメッセージを記録)、`MemoryRoomStore` + 実物の `RoomService` を使う
     - 確認する点: 位置なしの部屋の作成 → 部屋番号での参加 → 絵の送信で、両方に `drawing_added` が届く。`MAX_MESSAGE_BYTES` ちょうどは受け付け、1バイト超は `message_too_large` で `RoomService` を呼ばない。バイナリは `invalid_json`。不正な JSON は parser のコード。`$disconnect` で `participant_left` が他の参加者に届き、状態が消える。410 の接続は状態が消え、ほかの接続への送信は続く。一斉送信が10接続ずつ
@@ -178,13 +178,13 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`
 
 - [ ] 5. 【CDK】3つのスタック
-  - [ ] 5.1 `DoodleNearbyDataStack` を作る
+  - [x] 5.1 `DoodleNearbyDataStack` を作る
     - 触るファイル: `infra/lib/data-stack.ts`(新規)
     - `Table`: オンデマンド、`pk`/`sk`(S)、TTL 属性 `ttl`、GSI `gsi1`(`gsi1pk`/`gsi1sk`、射影 `ALL`)、AWS 所有キーの暗号化、PITR なし、`deletionProtection: true`、`removalPolicy: RETAIN`。物理名は付けない。スタックに `terminationProtection: true`。出力 `TableName`
     - 完了の確認: `npm.cmd run typecheck`、`npm.cmd run lint`
     - _Requirements: 6.1, 6.5, 8.1, 9.1〜9.3_
 
-  - [ ] 5.2 `DoodleNearbyApiStack` を作る
+  - [x] 5.2 `DoodleNearbyApiStack` を作る
     - 触るファイル: `infra/lib/api-stack.ts`(新規)
     - `NodejsFunction`(design の 4.2 のとおり: Node.js 22、arm64、256MB、15秒、`TABLE_NAME`、ログ保持2週間、`minify`、`externalModules: ['@aws-sdk/*']`、`forceDockerBundling: false`、`esbuildArgs` で `--alias:@doodle-nearby/core` を `packages/core/src/index.ts` に向ける)。`table.grantReadWriteData(handler)`
     - `WebSocketApi`(3ルートに同じ `WebSocketLambdaIntegration`)、`WebSocketStage`(`stageName: WS_STAGE_NAME`、`autoDeploy: true`、`throttle: { rateLimit: 20, burstLimit: 40 }`)。出力 `WebSocketUrl`
@@ -193,7 +193,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd run synth -w infra`(Docker なし、認証情報なしで通る)、`npm.cmd run typecheck`、`npm.cmd run lint`
     - _Requirements: 3.1, 3.2, 3.11, 7.5, 7.6, 8.2〜8.5, 9.1, 9.3_
 
-  - [ ] 5.3 `DoodleNearbyWebStack` を作る
+  - [x] 5.3 `DoodleNearbyWebStack` を作る
     - 前提: タスク 1.3 で疎通が確認できていること(通らなかった場合は、所有者と決めた代替案に合わせて、この内容を直す)
     - 触るファイル: `infra/lib/web-stack.ts`(新規)
     - S3 バケット(名前は `` `${WEB_BUCKET_PREFIX}${Aws.ACCOUNT_ID}-${Aws.REGION}` ``、パブリックアクセスをすべて遮断、`enforceSSL`、S3 管理の暗号化、`DESTROY` + `autoDeleteObjects`)。`BucketDeployment` は使わない
@@ -203,14 +203,15 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd run typecheck`、`npm.cmd run lint`
     - _Requirements: 1.1〜1.8, 2.1, 2.3, 9.5, 9.6_
 
-  - [ ] 5.4 `infra.ts` に3スタックを足し、CDK のテストを書く(必須④)
+  - [x] 5.4 `infra.ts` に3スタックを足し、CDK のテストを書く(必須④)
     - 触るファイル: `infra/bin/infra.ts`(3スタックを追加。`GithubOidcStack` の行と `env` の扱いは変えない。Region をコードに書かない)、`infra/lib/data-stack.test.ts`、`infra/lib/api-stack.test.ts`、`infra/lib/web-stack.test.ts`(新規)
     - 確認する点(テンプレートの細かいアサーション): バケットがパブリックアクセスを遮断し、名前が `doodle-nearby-web-` で始まる。配信が OAC を使い、`/ws` の behavior(`PathPattern` が `/ws`)がある。**`/ws` の `OriginRequestPolicyId` が `AllViewerExceptHostHeader`(`b689b0a8-53d0-40ab-baf2-68738e2966ac`)で、`Host` を転送しない。`CachePolicyId` がキャッシュ無効(`4135ea2d-6df8-44a3-9df3-4b5a84be39ad`)。** テーブルがオンデマンドで TTL が有効、GSI がある、`RETAIN`。WebSocket のステージ名が `ws` で、スロットリングが 20 / 40。Lambda が Node.js 22、arm64。`ManageConnections` の権限が、この API の ARN(`grantManageConnections` の場合)または `@connections/*`(`*` に戻した場合)に絞られている。必要な出力がそろう(`WebBucketName`、`WebDistributionId`、`PublicUrl`、`WebSocketUrl`、`TableName`)。Lambda@Edge がない。リソースの Region がコードに固定されていない。`Action: "*"` と `Resource: "*"` の組み合わせがない
     - `cd.yml` が読む出力名(`WebBucketName`、`WebDistributionId`)が `DoodleNearbyWebStack` にあること、スタック名が `DoodleNearby*` に一致すること
+    - 要件 12.6 の確認(Bedrock の IAM・環境変数)はここでは作らず、ai-host のタスク 8.2 で行う
     - **Validates: Requirements 1.x, 2.1, 7.1〜7.4, 8.x, 9.x, 10.2**
     - 完了の確認: `npm.cmd test`、`npm.cmd run synth -w infra`、`npm.cmd run lint`、`npm.cmd run typecheck`
 
-  - [ ] 5.5 CI と同じ条件で `synth` が通ることを確認する(必須⑤)
+  - [x] 5.5 CI と同じ条件で `synth` が通ることを確認する(必須⑤)
     - 前提: タスク 4.3(実物のハンドラー)が入っていること
     - Docker を使わず、AWS の認証情報を渡さず(`AWS_EC2_METADATA_DISABLED=true`、`CDK_DISABLE_VERSION_CHECK=1`)、`apps/web/dist` と `packages/core/dist` を消した状態で、`npm.cmd run synth -w infra` が通ることを確かめる。バンドルが `packages/core/src` から読めていること(`cdk.out` の Lambda アセットにハンドラーが入っている)を確認する
     - 通らなければ、`esbuild` の解決、`--alias`、`projectRoot`、`depsLockFilePath` を直す(タスク 2.1、5.2)
@@ -218,22 +219,22 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd run synth -w infra`、`npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
     - _Requirements: 7.5, 7.6, 9.4_
 
-- [ ] 6. 【確認と文書】
-  - [ ] 6.1 スモークテストのスクリプトを作る
+- [x] 6. 【確認と文書】
+  - [x] 6.1 スモークテストのスクリプトを作る
     - 触るファイル: `tests/smoke/run.ts`(新規)、`package.json`(ルートの `scripts` に `"smoke": "tsx tests/smoke/run.ts"`)
     - `npm run smoke -- <PublicUrl>`: 2つの `ws` クライアントで `wss://<host>/ws` につなぎ、`create_room`(`geohash: null`)→ `room_created` → 2つ目が `join_by_code` → `room_joined`(1つ目に `participant_joined`)→ 1つ目が 1×1 の PNG の `drawing_submit` → 両方が `drawing_added` を受信 → 両方が `leave` → `room_left`。各ステップは10秒でタイムアウトし、失敗したら失敗したステップ名を出して終了コード 1。最後に接続を閉じる
     - Vitest の対象に含めない(`tests/vitest.config.ts` の `include` が `tests/repo` だけであることを確認する)。CI では動かさない。引数が `https://` 以外ならエラーにする
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`(スモークが実行されない)。引数なしで実行すると使い方を出して終了コード 1
     - _Requirements: 10.4, 10.5_
 
-  - [ ] 6.2 `docs/deploy.md`(英語)を書く
+  - [x] 6.2 `docs/deploy.md`(英語)を書く
     - 触るファイル: `docs/deploy.md`(新規)
-    - 内容: 構成図(mermaid 1つ)、初回の手順(ブートストラップの確認、`GithubOidcStack` がデプロイ済みであること、`AWS_ROLE_ARN`、`AWS_REGION`、`DEPLOY_ENABLED` の設定、初回は手動で `cdk deploy 'DoodleNearby*'`)、スモークテストの実行、利用者に影響する制限(アイドル 10 分、接続 2 時間)、止まったときの確認(spend limit、Lambda の同時実行の上限、`aws freetier get-account-plan-state`)、コンテストの終了後に削除する手順(`DoodleNearbyDataStack` の終了保護と `RETAIN` の外し方)と、削除の前に所有者に確認すること
+    - 内容: 構成図(mermaid 1つ)、初回の手順(ブートストラップの確認、`GithubOidcStack` がデプロイ済みであること、`AWS_ROLE_ARN`、`AWS_REGION`、`DEPLOY_ENABLED` の設定、初回は手動で `cdk deploy 'DoodleNearby*'`)、スモークテストの実行、利用者に影響する制限(アイドル 10 分、接続 2 時間)、止まったときの確認(spend limit、Lambda の同時実行の上限、`aws freetier get-account-plan-state`)、コンテストの終了後に削除する手順(`DoodleNearbyDataStack` の終了保護、テーブルの削除保護(`deletionProtection`)、`RETAIN` の外し方)と、削除の前に所有者に確認すること
     - 秘密情報とアカウント ID を書かない。`--hotswap` と `--express` を勧めない
     - 完了の確認: `npm.cmd run lint`(Prettier が `docs/` を検査する)
     - _Requirements: 8.6, 8.7, 11.1, 11.3_
 
-  - [ ] 6.3 `docs/judges.md`(英語)を書く
+  - [x] 6.3 `docs/judges.md`(英語)を書く
     - 触るファイル: `docs/judges.md`(新規)
     - 内容: 公開 URL の置き場所(初回デプロイのあとに埋める)、1台で試す手順(URL を開く、位置情報を許可 / 拒否、部屋を作る、描く、送る)、2台または2つのタブで試す手順(部屋番号で参加)、接続が切れたときの動作(アイドル 10 分、2 時間)。アカウント ID と秘密情報を書かない
     - ルートの `README.md` と `apps/*/README.md` は変えない(リンクを足す場合は所有者に確認する)
@@ -241,7 +242,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - _Requirements: 11.2, 11.3, 11.4_
 
 - [ ] 7. 【デプロイ】
-  - [ ] 7.1 初回のデプロイを手動で行う(所有者の認証情報。実行前に確認する)
+  - [x] 7.1 初回のデプロイを手動で行う(所有者の認証情報。実行前に確認する)
     - 前提: タスク 3.6、4.3、5.5、6.1 が終わっていること
     - `cd infra && npx cdk diff 'DoodleNearby*'` で差分(作られるリソース、IAM の変更)を所有者と確認してから、`npx cdk deploy 'DoodleNearby*' --require-approval never` を実行する。デプロイの失敗は、最初の `_FAILED` イベントを見る
     - `cd.yml` と同じ手順で Web を配る: `npx tsc -b packages/core && npm.cmd run build -w apps/web`、`aws s3 sync apps/web/dist s3://<WebBucketName> --delete`、`aws cloudfront create-invalidation --distribution-id <WebDistributionId> --paths '/*'`

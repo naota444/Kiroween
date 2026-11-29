@@ -9,6 +9,12 @@ export type AppendDrawingResult =
   { ok: true; drawing: StoredDrawing } | { ok: false; reason: 'not_found' };
 export type DeletedRoom = { roomId: string; geohash: string | null };
 
+/** AI 呼び出しの枠の上限。windowMs: 部屋ごとの最短間隔(ミリ秒)、dailyCap: 1 つの UTC 日のシステム全体の回数 */
+export type AiSlotLimits = { windowMs: number; dailyCap: number };
+export type AiSlotResult =
+  | { ok: true }
+  | { ok: false; reason: 'room_window' | 'daily_cap' | 'room_not_found' | 'contention' };
+
 export interface RoomStore {
   /** 期限切れでない部屋が同じ roomCode を持つなら code_taken。期限切れの同じ roomCode の部屋は、置き換える(その部屋と絵を消す) */
   createRoom(room: Room, now: number): Promise<CreateRoomResult>;
@@ -37,4 +43,14 @@ export interface RoomStore {
   listDrawings(roomId: string): Promise<StoredDrawing[]>;
   /** now 以前に期限切れの部屋と、その絵・参加者を消す。消した部屋を返す。roomCode は再利用できる */
   deleteExpired(now: number): Promise<DeletedRoom[]>;
+  /**
+   * 原子的。次の2つを同時に満たすときだけ、部屋の lastAiCallAt を now に、now の UTC 日のカウンターを +1 にして ok: true。
+   *  (a) 部屋が存在し、lastAiCallAt が未設定、または now - lastAiCallAt >= limits.windowMs
+   *  (b) now の UTC 日のカウンターが limits.dailyCap 未満
+   * どちらかを満たさないときは、何も更新せずに ok: false。
+   * 両方を満たさないときの reason の優先順: room_not_found > room_window > daily_cap。
+   * 部屋の expiresAt は見ない(期限切れの判定は呼び出し側)。
+   * contention は DynamoDB のトランザクションが競合し、再試行しても確保できなかった場合(何も更新していない)。
+   */
+  claimAiSlot(roomId: string, now: number, limits: AiSlotLimits): Promise<AiSlotResult>;
 }

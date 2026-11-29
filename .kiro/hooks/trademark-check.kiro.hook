@@ -1,0 +1,20 @@
+{
+    "enabled":  true,
+    "name":  "商標チェック",
+    "description":  "画面文言・README・docs に任天堂の製品名などが含まれていないか確認し、言い換えを提案する",
+    "version":  "1",
+    "when":  {
+                 "type":  "fileEdited",
+                 "patterns":  [
+                                  "apps/web/index.html",
+                                  "apps/web/src/labels.ts",
+                                  "apps/web/src/error-messages.ts",
+                                  "README.md",
+                                  "docs/**/*"
+                              ]
+             },
+    "then":  {
+                 "type":  "askAgent",
+                 "prompt":  "保存されたファイルを、.kiro/steering/trademark-terms.md の NG 語リストと照らして確認してください。\n対象は画面上の文言と説明文だけです。コードのコメント、変数名、import 文、ファイルパスは対象外です。\n大文字小文字・全角半角は、リストの照合ルールに従ってください。\n該当があれば、ファイル名・行・該当語・一般的な言葉への言い換え案を日本語で提示してください。ファイルは修正せず、ユーザーの判断を待ってください。該当がなければ一行で報告してください。"
+             }
+}

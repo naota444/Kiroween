@@ -1,0 +1,13 @@
+{
+    "enabled":  true,
+    "name":  "依存関係を入れ直す(手動実行)",
+    "description":  "リポジトリのルートで npm ci を実行する。手動で起動する",
+    "version":  "1",
+    "when":  {
+                 "type":  "userTriggered"
+             },
+    "then":  {
+                 "type":  "askAgent",
+                 "prompt":  "リポジトリのルートで npm ci を実行してください。npm ci は node_modules を全削除するため、実行前に開発サーバー(vite や local-server)が動いていないか確認し、動いていればユーザーに止めてもらうよう伝えてください。\n失敗した場合は、原因と直し方を日本語で説明するだけにして、修正はユーザーの指示を待ってください。"
+             }
+}
