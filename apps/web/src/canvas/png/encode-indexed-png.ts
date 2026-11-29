@@ -67,8 +67,16 @@ const PNG_SIGNATURE = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
 // encodeIndexedPng
 // ---------------------------------------------------------------------------
 
+/** Bit depth of the PNG for a palette: 2 bits up to 4 colours, 4 bits up to 16 colours */
+export function bitDepthFor(colorCount: number): 2 | 4 {
+  if (colorCount <= 4) return 2;
+  if (colorCount <= 16) return 4;
+  throw new RangeError(`palette has ${colorCount} colours; at most 16 are supported`);
+}
+
 /**
- * Encodes a 2-bit indexed-colour PNG.
+ * Encodes an indexed-colour PNG. The bit depth follows the palette size
+ * (see `bitDepthFor`).
  *
  * `indices` must have exactly `width * height` entries, each in [0, palette.length).
  * IDAT is compressed with fflate's zlibSync.
@@ -79,13 +87,16 @@ export function encodeIndexedPng(
   height: number,
   palette: readonly Rgb[],
 ): Uint8Array {
+  const depth = bitDepthFor(palette.length);
+  const indexMask = (1 << depth) - 1;
+
   // ---- IHDR ----
-  // Bit depth 2, colour type 3 (indexed)
+  // Colour type 3 (indexed)
   const ihdrData = concat(
     u32be(width),
     u32be(height),
     new Uint8Array([
-      2, // bit depth
+      depth, // bit depth
       3, // colour type: indexed
       0, // compression method
       0, // filter method
@@ -101,9 +112,9 @@ export function encodeIndexedPng(
     plteData[i * 3 + 2] = palette[i]![2];
   }
 
-  // ---- Raw image data (filter byte 0x00 per row + packed 2-bit pixels) ----
-  // Each row: 1 filter byte + ceil(width * 2 / 8) pixel bytes
-  const bytesPerRow = Math.ceil((width * 2) / 8);
+  // ---- Raw image data (filter byte 0x00 per row + packed pixels) ----
+  // Each row: 1 filter byte + ceil(width * depth / 8) pixel bytes
+  const bytesPerRow = Math.ceil((width * depth) / 8);
   const raw = new Uint8Array(height * (1 + bytesPerRow));
 
   for (let y = 0; y < height; y++) {
@@ -111,10 +122,10 @@ export function encodeIndexedPng(
     raw[rowStart] = 0; // filter type None
 
     for (let x = 0; x < width; x++) {
-      const idx = indices[y * width + x]! & 0x03; // 2-bit value
-      const bitPos = x * 2; // bit offset within the row (MSB first)
+      const idx = indices[y * width + x]! & indexMask;
+      const bitPos = x * depth; // bit offset within the row (MSB first)
       const bytePos = rowStart + 1 + Math.floor(bitPos / 8);
-      const shift = 6 - (bitPos % 8); // MSB-first packing
+      const shift = 8 - depth - (bitPos % 8); // MSB-first packing
       raw[bytePos]! |= idx << shift;
     }
   }

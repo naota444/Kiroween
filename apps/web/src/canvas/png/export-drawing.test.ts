@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { MAX_IMAGE_DATA_CHARS } from '@doodle-nearby/core';
-import * as zlib from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { PALETTE, PEN_COLOR_CSS } from '../palette.js';
+import { PALETTE, PEN_COLORS } from '../palette.js';
 import { exportDrawing } from './export-drawing.js';
+import { base64ToBytes, decodeIndexedPng } from './png-test-helpers.js';
 import type { PixelBuffer } from './types.js';
 
 function solidBuffer(width: number, height: number, r: number, g: number, b: number): PixelBuffer {
@@ -56,41 +56,6 @@ describe('exportDrawing', () => {
 // PNG の署名・IHDR の幅・高さが 512 以下、元の縦横比が 1px 以内で保たれること
 // ---------------------------------------------------------------------------
 
-/** Decode the base64 PNG and read IHDR width/height */
-function parsePngDimensions(base64: string): { width: number; height: number } {
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-
-  // PNG signature: 8 bytes
-  // IHDR chunk: 4 (length) + 4 (type) + 4 (width) + 4 (height) + ...
-  const view = new DataView(bytes.buffer);
-  const width = view.getUint32(16, false); // big-endian
-  const height = view.getUint32(20, false);
-  return { width, height };
-}
-
-/** Decompress IDAT and return the raw filtered bytes */
-function decompressIdat(base64: string): Uint8Array {
-  const binary = atob(base64);
-  const bytes = Buffer.from(binary, 'binary');
-
-  // Walk chunks after the 8-byte signature
-  let offset = 8;
-  const idatChunks: Buffer[] = [];
-  while (offset < bytes.length) {
-    const length = bytes.readUInt32BE(offset);
-    const type = bytes.toString('ascii', offset + 4, offset + 8);
-    if (type === 'IDAT') {
-      idatChunks.push(bytes.subarray(offset + 8, offset + 8 + length));
-    }
-    if (type === 'IEND') break;
-    offset += 12 + length; // length + type(4) + data + crc(4)
-  }
-  const combined = Buffer.concat(idatChunks);
-  return zlib.inflateSync(combined);
-}
-
 describe('Property 19: 縮小後の大きさ', () => {
   const cases: Array<{ label: string; w: number; h: number }> = [
     { label: '幅だけ512超 (1000×100)', w: 1000, h: 100 },
@@ -117,7 +82,7 @@ describe('Property 19: 縮小後の大きさ', () => {
       expect(result.ok).toBe(true);
       if (!result.ok) return;
 
-      const { width: outW, height: outH } = parsePngDimensions(result.imageData);
+      const { width: outW, height: outH } = decodeIndexedPng(base64ToBytes(result.imageData));
 
       // 幅・高さが 512 以下
       expect(outW).toBeLessThanOrEqual(512);
@@ -142,50 +107,68 @@ describe('Property 19: 縮小後の大きさ', () => {
 
 // ---------------------------------------------------------------------------
 // Property 20: 絵の書き出し
-// ペンの3色と白だけの画素で imageData が MAX_IMAGE_DATA_CHARS 以下になること
+// ペンの8色と白だけの画素で imageData が MAX_IMAGE_DATA_CHARS 以下になること
 // ---------------------------------------------------------------------------
 
 describe('Property 20: 絵の書き出し', () => {
-  it('solid pen colours produce imageData within MAX_IMAGE_DATA_CHARS', () => {
-    // ペンの3色それぞれで 512×512 の最大サイズ入力をテスト
-    const penRgbs: Array<[number, number, number]> = [
-      [0, 0, 0], // black
-      [239, 68, 68], // red
-      [59, 130, 246], // blue
-    ];
-    for (const [r, g, b] of penRgbs) {
-      const src = solidBuffer(512, 512, r, g, b);
-      const result = exportDrawing(src, PALETTE);
-      expect(result.ok, `pen colour rgb(${r},${g},${b}) should export ok`).toBe(true);
-      if (result.ok) {
-        expect(result.imageData.length).toBeLessThanOrEqual(MAX_IMAGE_DATA_CHARS);
-      }
-    }
+  PEN_COLORS.forEach((name, k) => {
+    const index = k + 1;
+
+    it(`${name}: a solid 512×512 drawing fits and every pixel keeps its palette index`, () => {
+      const [r, g, b] = PALETTE[index]!;
+      const result = exportDrawing(solidBuffer(512, 512, r, g, b), PALETTE);
+      expect(result.ok, `${name} should export ok`).toBe(true);
+      if (!result.ok) return;
+
+      expect(result.imageData.length).toBeLessThanOrEqual(MAX_IMAGE_DATA_CHARS);
+      const decoded = decodeIndexedPng(base64ToBytes(result.imageData));
+      expect(decoded.indices.every((v) => v === index)).toBe(true);
+    });
   });
 
-  it('decompressed IDAT pixel indices are only 0–3 (palette range)', () => {
-    const src = solidBuffer(10, 10, 0, 0, 0); // 10×10 black
+  it('writes a 4-bit PNG whose indices are all inside the palette', () => {
+    // 黒と白の縞(2 色以上を含む絵)
+    const src = solidBuffer(64, 64, 255, 255, 255);
+    for (let y = 0; y < 64; y++) {
+      for (let x = 0; x < 64; x++) {
+        if (x % 8 < 4) {
+          const o = (y * 64 + x) * 4;
+          src.data[o] = 0;
+          src.data[o + 1] = 0;
+          src.data[o + 2] = 0;
+        }
+      }
+    }
     const result = exportDrawing(src, PALETTE);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
 
-    const raw = decompressIdat(result.imageData);
-    const { width, height } = parsePngDimensions(result.imageData);
-    const bytesPerRow = Math.ceil((width * 2) / 8);
-
-    for (let y = 0; y < height; y++) {
-      const rowBase = y * (1 + bytesPerRow) + 1; // skip filter byte
-      for (let x = 0; x < width; x++) {
-        const bitPos = x * 2;
-        const byteOff = Math.floor(bitPos / 8);
-        const shift = 6 - (bitPos % 8);
-        const idx = (raw[rowBase + byteOff]! >> shift) & 0x03;
-        expect(idx).toBeGreaterThanOrEqual(0);
-        expect(idx).toBeLessThanOrEqual(3);
-      }
+    const decoded = decodeIndexedPng(base64ToBytes(result.imageData));
+    expect(decoded.depth).toBe(4);
+    expect(decoded.palette).toHaveLength(PALETTE.length);
+    for (const v of decoded.indices) {
+      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeLessThan(PALETTE.length);
     }
   });
-});
 
-// suppress unused-import warning for PEN_COLOR_CSS (used for documentation)
-void PEN_COLOR_CSS;
+  it('even a noisy worst-case drawing in all 8 colours fits by shrinking', () => {
+    // どの画素も 9 色のどれかをでたらめに取る絵。圧縮がほとんど効かない最悪の場合
+    const size = 512;
+    const src = solidBuffer(size, size, 255, 255, 255);
+    let s = 7;
+    for (let i = 0; i < size * size; i++) {
+      s = (s * 1103515245 + 12345) & 0x7fffffff;
+      const [r, g, b] = PALETTE[s % PALETTE.length]!;
+      src.data[i * 4] = r;
+      src.data[i * 4 + 1] = g;
+      src.data[i * 4 + 2] = b;
+    }
+    const result = exportDrawing(src, PALETTE);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    expect(result.imageData.length).toBeLessThanOrEqual(MAX_IMAGE_DATA_CHARS);
+    expect(result.width).toBeLessThanOrEqual(512);
+  });
+});

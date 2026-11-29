@@ -1,7 +1,16 @@
 import type { Rgb } from './png/types.js';
 
-/** Pen stroke colours (3 colours, excluding white) */
-export const PEN_COLORS = ['black', 'red', 'blue'] as const;
+/** Pen stroke colours (8 colours, excluding white). The order is the order shown in the UI */
+export const PEN_COLORS = [
+  'black',
+  'gray',
+  'red',
+  'orange',
+  'yellow',
+  'green',
+  'blue',
+  'purple',
+] as const;
 export type PenColor = (typeof PEN_COLORS)[number];
 
 /** Stroke widths in pixels: [thin, thick] */
@@ -11,20 +20,40 @@ export type PenWidth = (typeof WIDTHS)[number];
 /** White background colour */
 export const WHITE: Rgb = [255, 255, 255];
 
+/**
+ * RGB value of each pen colour.
+ * "gray" is slightly bluish on purpose: a neutral gray would sit exactly on the
+ * line between black and white, and the soft edge of a black stroke would be
+ * mistaken for gray when the drawing is reduced to the palette.
+ */
+export const PEN_COLOR_RGB: Record<PenColor, Rgb> = {
+  black: [0, 0, 0],
+  gray: [100, 116, 139],
+  red: [239, 68, 68],
+  orange: [249, 115, 22],
+  yellow: [250, 204, 21],
+  green: [34, 197, 94],
+  blue: [59, 130, 246],
+  purple: [168, 85, 247],
+};
+
+const toCss = ([r, g, b]: Rgb): string => `rgb(${r},${g},${b})`;
+
 /** CSS colour values for each pen colour */
 export const PEN_COLOR_CSS: Record<PenColor, string> = {
-  black: '#000000',
-  red: '#ef4444',
-  blue: '#3b82f6',
+  black: toCss(PEN_COLOR_RGB.black),
+  gray: toCss(PEN_COLOR_RGB.gray),
+  red: toCss(PEN_COLOR_RGB.red),
+  orange: toCss(PEN_COLOR_RGB.orange),
+  yellow: toCss(PEN_COLOR_RGB.yellow),
+  green: toCss(PEN_COLOR_RGB.green),
+  blue: toCss(PEN_COLOR_RGB.blue),
+  purple: toCss(PEN_COLOR_RGB.purple),
 };
 
 /**
- * 4-colour palette used for PNG encoding.
- * Index 0 = white (background / eraser), 1-3 = pen colours.
+ * Palette used for PNG encoding.
+ * Index 0 = white (background / eraser), 1..8 = pen colours in PEN_COLORS order.
+ * 9 colours, so the PNG uses a 4-bit depth.
  */
-export const PALETTE: readonly Rgb[] = [
-  WHITE,
-  [0, 0, 0], // black
-  [239, 68, 68], // red  (#ef4444)
-  [59, 130, 246], // blue (#3b82f6)
-];
+export const PALETTE: readonly Rgb[] = [WHITE, ...PEN_COLORS.map((name) => PEN_COLOR_RGB[name])];

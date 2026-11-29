@@ -22,9 +22,9 @@ function render(overrides: Partial<Parameters<typeof Toolbar>[0]> = {}): string 
 }
 
 describe('Toolbar', () => {
-  it('ペン3色、太さ2種類、消しゴム、全消しのボタンがある', () => {
+  it('ペン8色、太さ2種類、消しゴム、全消しのボタンがある', () => {
     const html = render();
-    expect(html.match(/toolbar__color/g)).toHaveLength(3);
+    expect(html.match(/toolbar__color/g)).toHaveLength(8);
     expect(html.match(/toolbar__width-sample/g)).toHaveLength(2);
     expect(html).toContain('Erase');
     expect(html).toContain('Clear');
