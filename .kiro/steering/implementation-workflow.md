@@ -1,5 +1,6 @@
 ---
-inclusion: always
+inclusion: fileMatch
+fileMatchPattern: "apps/web/**"
 ---
 
 # 実装ワークフロールール
