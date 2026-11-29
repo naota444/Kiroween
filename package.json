@@ -14,7 +14,7 @@
   },
   "scripts": {
     "build": "tsc -b && npm run build --workspaces --if-present",
-    "typecheck": "tsc -b",
+    "typecheck": "tsc -b && tsc -p packages/core/tsconfig.scripts.json",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",

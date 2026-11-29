@@ -157,6 +157,8 @@ sequenceDiagram
 
 `packages/core/assets/bot-drawings/` にソースの PNG と `manifest.json`(ファイル名とタグの対応)を置く。`packages/core/scripts/generate-bot-drawings.ts`(`npm run gen:bot-drawings -w packages/core`)がこれを読み、`src/bot-drawings/generated.ts` を書き出す。生成は手動で、生成物をコミットする(判断 6)。`bot-drawings.test.ts` が「PNG から再生成した結果が、コミット済みの `generated.ts` と一致する」ことを検査するので、PNG だけ直して生成を忘れるとテストが落ちる。
 
+絵を作る補助として、`packages/core/scripts/capture-bot-drawings.ts`(`npm run capture:bot-drawings -w packages/core`)を置く。local-server の部屋に部屋コードで参加し、アプリで描かれた絵(`drawing_added` の `imageData`)を `assets/bot-drawings/<連番>.png` に保存する。実行時のコードではなく、`manifest.json` は書き換えない(主題は人が書く)。ボットは配信上、人と区別できない(要件 1.8)ので、このスクリプトは送った人の識別ではなく、「`assets/` にある PNG と同じ中身か」でボットの絵を除く(ボットが送るのは事前の絵のコピーだけ)。識別が分かるときのために `--skip <color>:<icon>` も持つ。`scripts/` のテストが `npm test` で動くよう、`packages/core/vitest.config.ts` の `include` に `scripts/**/*.test.ts` を足す。
+
 `backend/lambdas/src` に追加・変更するファイル:
 
 | ファイル | 内容 |
