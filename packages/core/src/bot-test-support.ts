@@ -47,8 +47,11 @@ function chunk(type: string, data: Uint8Array): Buffer {
   return out;
 }
 
-/** 幅×高さの白黒(1 ビット)の PNG を base64 で返す。中身は空白で、とても小さい */
-export function makePngBase64(width = 8, height = 8): string {
+/**
+ * 幅×高さの白黒(1 ビット)の PNG のバイト列。
+ * 既定は空白で、とても小さい。noise を指定すると、圧縮できない中身にして大きくする
+ */
+export function makePngBytes(width = 8, height = 8, options: { noise?: boolean } = {}): Buffer {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(width, 0);
   ihdr.writeUInt32BE(height, 4);
@@ -56,15 +59,25 @@ export function makePngBase64(width = 8, height = 8): string {
   ihdr[9] = 0; // グレースケール
   const rowBytes = 1 + Math.ceil(width / 8); // フィルター 1 バイト + 画素
   const raw = Buffer.alloc(rowBytes * height);
-  const png = Buffer.concat([
+  if (options.noise) {
+    let seed = 12345;
+    for (let i = 0; i < raw.length; i += 1) {
+      seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+      if (i % rowBytes !== 0) raw[i] = seed >>> 24; // 行の先頭(フィルター)は 0 のまま
+    }
+  }
+  return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk('IHDR', ihdr),
     chunk('IDAT', deflateSync(raw)),
     chunk('IEND', Buffer.alloc(0)),
   ]);
-  return png.toString('base64');
 }
 
+/** makePngBytes を base64 にしたもの */
+export function makePngBase64(width = 8, height = 8): string {
+  return makePngBytes(width, height).toString('base64');
+}
 /** 主題ごとに少し違う仮の絵(幅を変えて区別する) */
 export function makeAssets(subjects: readonly AiHostSubject[]): BotDrawingAsset[] {
   return subjects.map((subject, i) => ({ imageData: makePngBase64(8 + i, 8), subject }));

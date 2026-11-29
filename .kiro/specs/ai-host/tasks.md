@@ -156,7 +156,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`
 
 - [ ] 4. 【今すぐ・core】事前の絵を取り込む仕組み
-  - [ ] 4.1 生成スクリプトと、絵の置き場の説明を作る
+  - [x] 4.1 生成スクリプトと、絵の置き場の説明を作る
     - 触るファイル(新規): `packages/core/scripts/generate-bot-drawings.ts`、`packages/core/scripts/generate-bot-drawings.test.ts`、`packages/core/assets/bot-drawings/README.md`。`packages/core/vitest.config.ts`(`include` に `scripts/**/*.test.ts` を足す。既定は `src/**/*.test.ts` だけで、`scripts/` のテストが `npm test` で動かないため)。`packages/core/package.json`(`scripts` に `"gen:bot-drawings": "tsx scripts/generate-bot-drawings.ts"` を足す。**`exports` は 5.2 で足す**)
     - スクリプト: `packages/core/assets/bot-drawings/manifest.json`(ファイル名と主題の対応。主題は `AiHostSubject` のうち `other` を除く)と PNG を読み、縦横が 512px 以下、base64 が `MAX_IMAGE_DATA_CHARS` 以下、PNG の署名と `IHDR` が正しい、ファイルと `manifest.json` が1対1、を検査して、`packages/core/src/bot-drawings/generated.ts` と `packages/core/src/bot-drawings/index.ts`(`export { BOT_DRAWINGS } from './generated.js'` だけ)を書き出す。収まらなければ失敗して非 0 で終わる。出力は決定的(ファイル名の順)
     - テスト(テスト用の一時ディレクトリに小さい PNG を作る。**リポジトリに絵を足さない**): 正しい入力で出力が決定的、513px、30,000 文字超、manifest にないファイル、manifest にあってファイルがない、PNG でないファイル、`other` や一覧にない主題、を拒否する。出力が Prettier の書式に合っていること(5.2 のあとの `npm run lint` が通るため)
