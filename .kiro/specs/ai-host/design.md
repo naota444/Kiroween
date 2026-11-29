@@ -36,7 +36,7 @@ Bedrock を呼ぶ `BedrockAiHost` は AWS SDK を使うため、`aws-deploy` の
   [Amazon Nova のドキュメント](https://docs.aws.amazon.com/nova/latest/userguide/modalities-image.html)によると、画像は最も近いアスペクト比にあわせて拡縮され、900×900 で約 1,300 トークン、1.3K×1.3K で約 2,600 トークンになる。つまり寸法が大きいほどトークンが増える。このため、512px を超える PNG は AI に送らない(判断 12)。512px 以下では、約 1,300 入力トークンを上限として扱う。
 - **オンデマンド料金(ap-southeast-2、2026-11-25 時点の AWS Price List API から取得)**: Nova Lite 入力 **0.0000630 USD/1,000トークン**(= $0.063/100万トークン)、出力 **0.0002520 USD/1,000トークン**(= $0.252/100万トークン)。[AWS Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)。
 - **クオータ**(`aws service-quotas list-service-quotas --service-code bedrock --region ap-southeast-2`、2026-11-27 実測): Amazon Nova Lite の **オンデマンド呼び出し: 20 リクエスト/分**、**トークン: 200,000/分**。このクオータは Service Quotas からは引き上げられないため、そのまま受け入れる(決定事項 11)。20 リクエスト/分を超えた呼び出しは `ThrottlingException` になり、`{ ok: false }` で静かに失敗する(要件 6.1)。日次上限(判断 10)は、この失敗した呼び出しも1回として数える(要件 8.5)。
-- **Bedrock skill の指針**(`amazon-bedrock` skill を読み込んで確認): Converse API を使う、`maxTokens` を必ず明示する(既定値は呼ばず、未設定だと過大なクオータ予約とスロットリングの原因になる)、リトライ対象は `ThrottlingException`/`ModelTimeoutException`/`ServiceUnavailableException`/`InternalServerException` のみで `AccessDeniedException`/`ValidationException` はリトライしない、`BedrockRuntimeClient`(データプレーン)を使う。この設計はこれらに従う。Converse API の呼び出しに必要な IAM アクションは `bedrock:InvokeModel`(`Converse` 専用のアクションはない)。
+- **Bedrock skill の指針**(`amazon-bedrock` skill を読み込んで確認): Converse API を使う、`maxTokens` を必ず明示する(既定値は呼ばず、未設定だと過大なクオータ予約とスロットリングの原因になる)、リトライするなら、対象は `ThrottlingException`/`ModelTimeoutException`/`ServiceUnavailableException`/`InternalServerException` のみで `AccessDeniedException`/`ValidationException` はリトライしない(この分類は、リトライする場合のもの。このアプリはリトライせず(要件 6.2)、ログの warn と error の区別にだけ使う)、`BedrockRuntimeClient`(データプレーン)を使う。この設計はこれらに従う。Converse API の呼び出しに必要な IAM アクションは `bedrock:InvokeModel`(`Converse` 専用のアクションはない)。
 - **aws-deploy の既存の記述**: aws-deploy の要件の「範囲外」に「AI 司会者(Bedrock)」があり、設計の「組み立て」に「環境変数は `TABLE_NAME` だけ。`AI_MODE` はこの Spec では使わない」とある。Bedrock の IAM 権限、`AI_MODE`/`AI_MODEL_ID`/`AI_DAILY_CAP` の環境変数、要件 7.3(使うサービスの一覧)への Bedrock の追加は、どれも未記載だった。「aws-deploy への影響」で扱う。
 
 ### 未確認の点(実装時に確認する)
@@ -224,7 +224,7 @@ const DEFAULT_MOCK_COMMENTS = [
 
 ```ts
 export type BedrockAiHostOptions = {
-  client: BedrockRuntimeClient; // 呼び出し元が1回だけ作って渡す(ウォーム再利用)
+  client: BedrockRuntimeClient; // 呼び出し元が1回だけ作って渡す(ウォーム再利用)。maxAttempts: 1 で作る
   modelId?: string; // 既定 AI_MODEL_ID ?? 'amazon.nova-lite-v1:0'
   timeoutMs?: number; // 既定 4000
   maxTokens?: number; // 既定 100
@@ -257,7 +257,7 @@ export class BedrockAiHost implements AiHost {
 - **プロンプトインジェクション対策**: 絵の中に書かれた文字が指示に見えても従わないよう、システムプロンプトに明記する。モデルの応答は固定スキーマの JSON として扱い、`comment` 以外のフィールドを信用しない。`comment` はそのまま配信されるので、**長さを `MAX_AI_TEXT_LENGTH`(40)で切り詰める**。`subject` は列挙値以外なら `other` にする。
 - **Guardrails は使わない**(決定事項 9)。不適切な絵の判定は、プロンプトの `safe` で行う。
 - **タイムアウト**(要件 6.3): `AbortController` を使い、`options.timeoutMs`(既定4秒)で `ConverseCommand` を中断する。Lambda のハンドラー全体のタイムアウト(aws-deploy で15秒)より十分短く取る。
-- **リトライしない**(要件 6.2): SDK のクライアント設定の既定リトライは使うが、アプリ側の追加のリトライはしない。1回失敗したら `{ ok: false }` を返し、絵の配布は影響を受けない。
+- **リトライしない**(要件 6.2): アプリ側のリトライも、SDK の既定のリトライも使わない。`BedrockRuntimeClient` は `maxAttempts: 1` で作る(SDK の既定は最大 3 回で、混み合ったときに自動で再試行する。リトライは 20 リクエスト/分のクオータを余計に使い、`claimAiSlot` で数える日次の上限の回数にも数えられないため)。1回失敗したら `{ ok: false }` を返し、絵の配布は影響を受けない。クライアントは `backend/lambdas/src/ai/create-bedrock-client.ts` の `createBedrockClient()` だけで作る(`region` は指定せず、Lambda の実行環境の `AWS_REGION` に従う)。
 - **応答の解析**: `response.output.message.content[0].text` を JSON として解析する。解析に失敗、必須フィールドがない、`comment` が文字列でない場合は `{ ok: false }`。
 - **ログ**(要件 6.5): `log` には `roomId`、エラー名(`error.name`)、レイテンシだけを渡す。画像データ、`geohash`、`roomCode`、識別は渡さない。
 
@@ -459,7 +459,7 @@ const { roomService, botService } = createBotRoomServices({
 
 ### 8. Lambda ハンドラーの変更(`backend/lambdas/src/handler.ts`、`index.ts`)
 
-- `index.ts`(モジュールスコープ、ウォーム再利用): `AI_MODE`、`AI_MODEL_ID`、`AI_DAILY_CAP` を `process.env` から読む。`AI_MODE === 'bedrock'` のときだけ `BedrockRuntimeClient`(`region` は `process.env.AWS_REGION`。コードに書かない)と `BedrockAiHost` を1回作る。それ以外(未設定、`mock`、不正な値)は `MockAiHost`。`aiLimits` は `{ windowMs: AI_CALL_WINDOW_MS, dailyCap: parseAiDailyCap(process.env.AI_DAILY_CAP) }`。`BOT_DRAWINGS` は `@doodle-nearby/core/bot-drawings` から import する(モジュールロードで1回だけ評価される定数)。
+- `index.ts`(モジュールスコープ、ウォーム再利用): `AI_MODE`、`AI_MODEL_ID`、`AI_DAILY_CAP` を `process.env` から読む。`AI_MODE === 'bedrock'` のときだけ `BedrockRuntimeClient`(`createBedrockClient()` で `maxAttempts: 1` にして作る。`region` は指定せず、実行環境の `AWS_REGION` に従う。コードに書かない)と `BedrockAiHost` を1回作る。それ以外(未設定、`mock`、不正な値)は `MockAiHost`。`aiLimits` は `{ windowMs: AI_CALL_WINDOW_MS, dailyCap: parseAiDailyCap(process.env.AI_DAILY_CAP) }`。`BOT_DRAWINGS` は `@doodle-nearby/core/bot-drawings` から import する(モジュールロードで1回だけ評価される定数)。
 - `handler.ts`: イベントごとに `createPorts` が変わる既存の仕組みはそのまま。`createBotRoomServices` をイベントごとに呼び(`ports`、`store` は共有、`aiHost` と `preparedDrawings` は共有インスタンス)、`$default` で `botService.handleMessageWithBot`、`$disconnect` で `botService.handleDisconnectWithBot` を呼ぶ。`log` には既存のハンドラーのログ関数(許可された項目だけ)を渡す。
 - **タイムアウトとの関係**: ボットの絵の送信は、`scheduleDelay`(1〜5秒後)で実行されるが、Lambda は応答を返すと実行が止まる。そのため **Lambda では `scheduleDelay` を、ハンドラーの応答を返す前に待つ実装に差し替える**(`ai/inline-schedule.ts`: `scheduleDelay = (fn, ms) => { pending.push(sleep(ms).then(fn)) }` を用意し、ハンドラーの最後で、既存の `pending`(送信の完了待ち)と同様に `await Promise.allSettled(pending)` する)。順序は、①人の接続状態を保存、②一覧の再送(`flusher.flush()`)、③`pending` を待つ(ボットの絵の送信と配布を含む)。ボットの絵による一覧の変化(参加者数)は、`RoomService` が `roomsChanged` を記録するので、③の後にもう一度 `flush()` する。Lambda の実行時間は、ボットのいる部屋の絵の送信1回につき、最大で約5秒(1〜5秒の乱数と、Bedrock の呼び出し時間の大きいほう)になる。タイムアウト(15秒)に収まる。画面側は自分の絵の `drawing_added` を受け取った時点で送信完了とするので、体感の遅延にはならない。
 
