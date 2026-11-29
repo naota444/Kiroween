@@ -2,6 +2,7 @@ import { parseServerMessage } from '@doodle-nearby/core';
 import type { ClientMessage, ServerMessage } from '@doodle-nearby/core';
 
 export type ConnectionHandlers = {
+  onOpen?: () => void;
   onMessage: (msg: ServerMessage) => void;
   onClose: () => void;
 };
@@ -27,6 +28,10 @@ export function openConnection(url: string, handlers: ConnectionHandlers): Conne
       handlers.onClose();
     }
   }
+
+  ws.addEventListener('open', () => {
+    handlers.onOpen?.();
+  });
 
   ws.addEventListener('message', (event: MessageEvent<unknown>) => {
     if (typeof event.data !== 'string') return;

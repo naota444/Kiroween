@@ -128,27 +128,27 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 3. 【グループ W: 画面】`apps/web`
-  - [ ] 3.1 開発サーバー(HTTPS、プロキシ)と画面の土台を設定する
+  - [x] 3.1 開発サーバー(HTTPS、プロキシ)と画面の土台を設定する
     - 触るファイル: `apps/web/vite.config.ts`、`apps/web/tsconfig.json`(`references: [{ "path": "../../packages/core" }]` を足す。ほかは変えない)、`apps/web/index.html`(`lang="en"`、viewport メタ)、`apps/web/src/vite-env.d.ts`(新規)
     - `vite.config.ts`: `basicSsl()`、`resolve.alias: coreAlias`(`../../vitest.shared`)、`optimizeDeps.include: ['@doodle-nearby/core > ngeohash']`、`server.host: '0.0.0.0'`、`port: 5173`、`strictPort: true`、`proxy: { '/ws': { target: 'ws://127.0.0.1:<LOCAL_SERVER_PORT>', ws: true } }`(`LOCAL_SERVER_PORT` の既定は 8787)
     - 既存の `apps/web/vitest.config.ts` は変えない(`basicSsl()` をテストに入れない)
     - 完了の確認: `npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd test`(既存の `App.test.tsx`)、`npm.cmd run build`(`vite build` が通る)
     - _Requirements: 12.1, 12.3, 12.9, 1.4_
 
-  - [ ] 3.2 英語の文言とアイコンの表を作る
+  - [x] 3.2 英語の文言とアイコンの表を作る
     - 触るファイル: `apps/web/src/labels.ts`、`apps/web/src/error-messages.ts`(`Record<ErrorCode, string>`。コードが増えるとコンパイルエラーになる)、`apps/web/src/identity-view.ts`(色名 → CSS 色、アイコン名 → 絵文字)
     - 文言は英語のみ(`Join with room code`、`Create a new room`、`Finding rooms near you…`、`No rooms nearby yet.`、`The connection was lost.`、`Back to start`、`Please turn your phone upright.`、`Your drawing wasn't sent. Please try again.`、`Draw something first.`、`Can't show this drawing` など)。エラーの文言は design.md の表に従う
     - 完了の確認: `npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd test`
     - _Requirements: 1.4, 4.6, 5.3, 5.5, 5.8, 5.10_
 
-  - [ ] 3.3 PNG 変換の部品(縮小・4色化)を作る
+  - [x] 3.3 PNG 変換の部品(縮小・4色化)を作る
     - 触るファイル: `apps/web/src/canvas/palette.ts`(`PEN_COLORS` の3色、`WIDTHS = [4, 10]`、4色パレット)、`apps/web/src/canvas/png/fit-within.ts`、`downscale.ts`、`quantize.ts`
     - `fitWithin(width, height, max = 512)`(縦横比を保つ。512以下は拡大しない)、`downscale`(面積平均)、`quantizeToPalette`(最近傍のパレット番号)を、ブラウザの `canvas` に触れない純関数として作る
     - スモークテスト(各ファイルの `*.test.ts` に数件): `fitWithin` が 1000×500 を 512×256 にすること、300×200 をそのまま返すこと
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`
     - _Requirements: 3.1, 3.2, 2.1_
 
-  - [ ] 3.4 PNG の符号化と書き出しを作る
+  - [x] 3.4 PNG の符号化と書き出しを作る
     - 触るファイル: `apps/web/src/canvas/png/encode-indexed-png.ts`、`apps/web/src/canvas/png/export-drawing.ts`
     - `encodeIndexedPng`(2ビットの索引カラー PNG。署名、IHDR、PLTE、IDAT、IEND、CRC32 を書き、IDAT は `fflate` の `zlibSync` で圧縮する)、`exportDrawing(src, palette, maxChars = MAX_IMAGE_DATA_CHARS)`(長辺 512 → 384 → 256 の順に試し、base64 が上限以内になった最初のものを返す。全画素が白なら `blank`、256px でも収まらなければ `too_large`)を作る
     - ファイルの先頭に `// @vitest-environment node` を付ける(`Uint8Array` の Realm の違いを避ける)
@@ -156,14 +156,14 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`
     - _Requirements: 3.1, 3.2, 3.7_
 
-  - [ ] 3.5 縮小後の PNG の大きさのテストを書く(必須⑥)
+  - [x] 3.5 縮小後の PNG の大きさのテストを書く(必須⑥)
     - 触るファイル: `apps/web/src/canvas/png/export-drawing.test.ts`(新規)
     - 次のケースで、出力の PNG の署名と IHDR の幅・高さが 512 以下で、元の縦横比(1ピクセル以内)が保たれ、`node:zlib` で展開した索引画素が期待どおりであることを確かめる: 512 を超える元(幅だけ、高さだけ、両方)、512 以下の元(拡大されない)、極端な縦長・横長
     - **Property 19: 縮小後の大きさ**、**Property 20: 絵の書き出し**(ペンの3色と白だけの画素で、`imageData` が `MAX_IMAGE_DATA_CHARS` 以下になること)
     - **Validates: Requirements 3.1, 3.2, 3.7, 13.8**
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`
 
-  - [ ] 3.6 WebSocket の URL と薄い接続ラッパーを作る
+  - [x] 3.6 WebSocket の URL と薄い接続ラッパーを作る
     - 触るファイル: `apps/web/src/net/ws-url.ts`(`buildWsUrl`)、`apps/web/src/net/connection.ts`(`openConnection`、`Connection`、`ConnectionHandlers`)
     - `https:` なら `wss://<host>/ws`、`http:` なら `ws://<host>/ws`。ホスト名や IP を書かない。`onMessage` には `parseServerMessage` に成功したものだけを渡す。`close` と `error` の両方で `onClose` を呼ぶ。自動再接続はしない
     - スモークテスト(`ws-url.test.ts`): `https:` と `http:` の各1件
@@ -176,7 +176,7 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     - 偽の `WebSocket` で、パースに失敗したメッセージが捨てられること、`onClose` が呼ばれることを確かめる
     - **Validates: Requirements 12.4, 5.10**
 
-  - [ ] 3.8 位置情報の取得を作る
+  - [x] 3.8 位置情報の取得を作る
     - 触るファイル: `apps/web/src/geo/request-geohash.ts`
     - `requestGeohash(geolocation, options)`: `getCurrentPosition` のコールバックの中で、すぐ `encodeGeohash` を呼ぶ(緯度経度は状態・メッセージ・ログに入れない)。拒否、取得失敗、`geolocation` なし、自前のタイマーによる10秒の時間切れは `{ ok: false }`
     - スモークテスト(`request-geohash.test.ts`): 偽の `geolocation` で成功が6文字の geohash になること、拒否が `{ ok: false }` になること
@@ -189,7 +189,7 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     - **Property 28: 画面が送るメッセージに細かい位置が含まれない**(直列化した文字列に緯度・経度の数値が含まれず、位置は6文字の geohash だけであること)
     - **Validates: Requirements 5.2, 5.5, 5.11**
 
-  - [ ] 3.10 テンキーの入力ロジックを作る
+  - [x] 3.10 テンキーの入力ロジックを作る
     - 触るファイル: `apps/web/src/state/keypad.ts`
     - 数字 `0`〜`9` とバックスペースの純関数。入力は4桁まで、数字だけ。参加が有効になるのは、ちょうど4桁のときだけ
     - スモークテスト(`keypad.test.ts`): 5桁目が無視されること、4桁で参加が有効になること
@@ -201,7 +201,7 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     - **Property 22: テンキー**(任意のキー操作の列で、数字列が4桁以下で数字だけ。参加の有効化は、長さがちょうど4であることと同値)
     - **Validates: Requirements 5.6**
 
-  - [ ] 3.12 画面の状態(リデューサー)を作る
+  - [x] 3.12 画面の状態(リデューサー)を作る
     - 触るファイル: `apps/web/src/state/app-state.ts`(`AppState`、`AppAction`、`reducer`、初期状態)、`apps/web/src/state/app-state.test.ts`(新規。スモークテスト)
     - design.md の 8.2 の型に従う。`server_message` の扱い(`room_list`、`room_created`、`room_joined`、`participant_joined`、`participant_left`、`drawing_added`、`error`)、送信状態(`idle` / `sending` / `failed`)、`location_*`、`keypad_*`、`left_room`、`reset_connection` を実装する
     - `drawing_added` は `drawingId` の重複を無視し、`seq` の昇順に並べる。`imageKey` の絵は `imageData: null`(プレースホルダー)にする。エラーは `error-messages.ts` の英語の文言を使い、入口では数字を消さない。緯度経度は状態に入れない
@@ -217,7 +217,7 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     - 送信の成功・失敗・時間切れ、接続の切断の例示テスト
     - **Validates: Requirements 4.3, 4.7, 5.8, 3.3, 3.4, 3.5**
 
-  - [ ] 3.14 描画エンジンを作る
+  - [x] 3.14 描画エンジンを作る
     - 触るファイル: `apps/web/src/canvas/pad-engine.ts`、`apps/web/src/canvas/pad-engine.test.ts`(新規。スモークテスト)
     - `PadEngine`(DOM に依存しない): 初期値はペン、0番の色、細い方。`pointerDown`(点)、`pointerMove`(線。境界の外に出たら、境界の点で線を終え、ポインターを離すまで無視する)、`pointerUp`、`set`、`clearAll`(ツール・色・太さは変えない)、`hasContent`。消しゴムは白で塗り、選んだ太さを使う
     - スモークテスト(偽の `Renderer`): タップで点が1つ、ドラッグで線、`clearAll` で `hasContent` が `false` になり設定が変わらないこと
@@ -229,7 +229,7 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     - **Property 21: 描画エンジンの不変条件**(色・太さ・ツールが常に有効、座標が範囲内、範囲外に出た後は線が増えない、`clearAll` で設定が変わらない)
     - **Validates: Requirements 2.1, 2.5, 2.8, 2.10**
 
-  - [ ] 3.16 名札と共有ボードの部品を作る
+  - [x] 3.16 名札と共有ボードの部品を作る
     - 触るファイル: `apps/web/src/components/name-tag.tsx`(`NameTag`)、`apps/web/src/components/shared-board.tsx`(`SharedBoard`)、`apps/web/src/styles/board.css`(新規)
     - `NameTag`: 色付きの丸に動物の絵文字。`role="img"`、`aria-label` は `"red cat"` のような英語。`SharedBoard`: `seq` の昇順の2列グリッド、`overflow-y: auto`、`touch-action: pan-y`、新しい絵が来たら末尾へスクロール。画像が表示できない(`onError`、`imageData: null`)ときは、プレースホルダーと名札を出す
     - ファイル名は kebab-case、コンポーネントは PascalCase(`.kiro/steering/structure.md`)
@@ -237,7 +237,7 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`
     - _Requirements: 4.1, 4.2, 4.3, 4.5, 4.6, 4.9_
 
-  - [ ] 3.17 入口の画面の部品を作る
+  - [x] 3.17 入口の画面の部品を作る
     - 触るファイル: `apps/web/src/components/keypad.tsx`、`apps/web/src/components/room-list-view.tsx`、`apps/web/src/components/entry-screen.tsx`、`apps/web/src/styles/entry.css`(新規)
     - `Keypad`(`button` だけ。4つの枠で表示。`Join` は4桁のときだけ有効)、`RoomListView`(部屋番号、`n/8`、`Same spot` / `Nearby`、満員は `Full`。受け取った順。0件は `No rooms nearby yet.` と `Create a new room`)、`EntryScreen`(位置の状態に応じた表示。`Join with room code` を開くボタン、エラーの文言)
     - 位置ありの部屋番号参加は `Join{ roomId: null, geohash, roomCode }`、位置なしは `JoinByCode`、作成は `CreateRoom`(位置なしは `geohash: null`)。文字入力欄(`input`、`textarea`、`contenteditable`)は使わない
@@ -245,7 +245,7 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`
     - _Requirements: 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 1.3_
 
-  - [ ] 3.18 キャンバスと部屋の画面の部品を作る
+  - [x] 3.18 キャンバスと部屋の画面の部品を作る
     - 触るファイル: `apps/web/src/components/toolbar.tsx`、`apps/web/src/components/canvas-pad.tsx`、`apps/web/src/components/room-screen.tsx`、`apps/web/src/styles/room.css`(新規)
     - `Toolbar`(ペン3色、太さ2種類、消しゴム、全消し、送信)、`CanvasPad`(Pointer Events、`setPointerCapture`、`touch-action: none`、`pointerdown` で `preventDefault()`、マウント時に1度だけ内部解像度を決める。送信は `getImageData` → `exportDrawing` → `DrawingSubmit{ imageData, imageKey: null }`。`blank` は `Draw something first.`、10秒のタイマー。受理されたら500ms以内に消す)、`RoomScreen`(上半分 `SharedBoard`、下半分 `CanvasPad`。`grid-template-rows: 1fr 1fr`、各 `min-height: 0`。ヘッダーに部屋番号、人数、Leave ボタン)
     - 描いた内容がないとき、送信ボタンは `disabled`
@@ -253,7 +253,7 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`
     - _Requirements: 1.1, 2.1, 2.2, 2.3, 2.9, 2.11, 2.12, 3.1, 3.3, 3.4, 3.5, 3.6, 5.9_
 
-  - [ ] 3.19 画面を組み立てる
+  - [x] 3.19 画面を組み立てる
     - 触るファイル: `apps/web/src/App.tsx`、`apps/web/src/main.tsx`、`apps/web/src/styles.css`(新規。`styles/*.css` を import し、全体の方針を書く)、`apps/web/src/App.test.tsx`(既存テストを新しい画面に合わせて更新)
     - `useReducer` と `useEffect`(接続、位置情報、タイマー)で、入口 / 部屋 / 接続切断(`The connection was lost.` と `Back to start`)を切り替える。位置が決まったら `Join{ roomId: null, roomCode: null, geohash }` で一覧を要求し、Leave 後も再送する。接続は `buildWsUrl(window.location)` で張る
     - スタイル: `html, body { margin: 0; width: 100%; overflow-x: hidden; overscroll-behavior: none }`、全要素 `box-sizing: border-box`、横向きは `Please turn your phone upright.`。`<audio>`、`<video>`、`getUserMedia` を使わない
