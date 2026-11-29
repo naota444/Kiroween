@@ -1,0 +1,18 @@
+{
+    "enabled":  true,
+    "name":  "メッセージ型変更時の型チェック",
+    "description":  "メッセージ型の定義が保存されたら npm run typecheck で利用側の型エラーを確認し、報告する",
+    "version":  "1",
+    "when":  {
+                 "type":  "fileEdited",
+                 "patterns":  [
+                                  "packages/core/src/messages.ts",
+                                  "packages/core/src/message-specs.ts",
+                                  "packages/core/src/parser.ts"
+                              ]
+             },
+    "then":  {
+                 "type":  "askAgent",
+                 "prompt":  "リポジトリのルートで npm run typecheck (tsc -b、CI と同じ)を実行してください。\n型エラーがあれば、apps/web・apps/local-server・backend/lambdas のどこで、どの型の変更が原因かを日本語で報告してください。ファイルは修正せず、修正はユーザーの指示を待ってください。エラーがなければ一行で報告してください。"
+             }
+}

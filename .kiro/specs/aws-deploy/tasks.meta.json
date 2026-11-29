@@ -74,6 +74,99 @@
         "chatSessionId": "sess_366d5b8b-6298-45fa-95f2-6ad423361a4e",
         "timestamp": 1795741394718
       }
+    ],
+    "3.6 統合テストを実際の DynamoDB で実行する(所有者の認証情報。実行前に確認する)": [
+      {
+        "executionId": "38941470-9d18-473a-8a7e-69d25cfa6d23",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795878042745
+      }
+    ],
+    "3. 【保存】`DynamoDbRoomStore` と `ConnectionStore`": [
+      {
+        "executionId": "38941470-9d18-473a-8a7e-69d25cfa6d23",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795878042823
+      }
+    ],
+    "4.1 `ports.ts` を作る": [
+      {
+        "executionId": "c9e64860-64b3-4390-9e58-f8a3d882f12a",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795878396095
+      },
+      {
+        "executionId": "c9e64860-64b3-4390-9e58-f8a3d882f12a",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795878481237
+      }
+    ],
+    "4.2 `handler.ts` を作る": [
+      {
+        "executionId": "c9e64860-64b3-4390-9e58-f8a3d882f12a",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795878491850
+      },
+      {
+        "executionId": "c9e64860-64b3-4390-9e58-f8a3d882f12a",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795878608686
+      },
+      {
+        "executionId": "ba0efd1f-8398-411d-b0ec-8242c7bf5de0",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795879073447
+      },
+      {
+        "executionId": "ba0efd1f-8398-411d-b0ec-8242c7bf5de0",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795879208332
+      }
+    ],
+    "4.3 `index.ts` で実物を組み立てる": [
+      {
+        "executionId": "c9e64860-64b3-4390-9e58-f8a3d882f12a",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795878619744
+      },
+      {
+        "executionId": "c9e64860-64b3-4390-9e58-f8a3d882f12a",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795878706462
+      }
+    ],
+    "4.4 ハンドラーのテストを書く(必須③)": [
+      {
+        "executionId": "c9e64860-64b3-4390-9e58-f8a3d882f12a",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795878718603
+      },
+      {
+        "executionId": "c9e64860-64b3-4390-9e58-f8a3d882f12a",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795878859366
+      }
+    ],
+    "4. 【ハンドラー】Lambda の薄い層": [
+      {
+        "executionId": "c9e64860-64b3-4390-9e58-f8a3d882f12a",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795878859477
+      }
+    ],
+    "7.1 初回のデプロイを手動で行う(所有者の認証情報。実行前に確認する)": [
+      {
+        "executionId": "4de580bc-94ff-452a-b010-fe5e00f0b131",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795882298427
+      }
+    ],
+    "6. 【確認と文書】": [
+      {
+        "executionId": "4de580bc-94ff-452a-b010-fe5e00f0b131",
+        "chatSessionId": "sess_d50d5641-9090-441e-b071-e1d7c9eddf45",
+        "timestamp": 1795882298573
+      }
     ]
   }
 }

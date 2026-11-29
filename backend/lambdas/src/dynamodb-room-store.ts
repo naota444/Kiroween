@@ -18,6 +18,8 @@ import {
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import type {
   AddParticipantResult,
+  AiSlotLimits,
+  AiSlotResult,
   AppendDrawingResult,
   CreateRoomResult,
   DeletedRoom,
@@ -32,6 +34,8 @@ import {
   buildActiveCodesScan,
   buildAddParticipantUpdate,
   buildAppendDrawingUpdate,
+  buildClaimAiCounterUpdate,
+  buildClaimAiRoomUpdate,
   buildCodeLockPutCondition,
   buildDrawingsQuery,
   buildGeoRoomsQuery,
@@ -60,6 +64,8 @@ export type DynamoDbRoomStoreOptions = {
   tableName: string;
   /** 再試行の待ち時間(テストで差し替える)。既定は setTimeout */
   sleep?: (ms: number) => Promise<void>;
+  /** 0 以上 1 未満の乱数(claimAiSlot の再試行の待ち時間。テストで差し替える)。既定は Math.random */
+  random?: () => number;
 };
 
 /** createRoom で、トランザクションの競合や予約の入れ替わりが起きたときに、全体をやり直す回数 */
@@ -69,6 +75,11 @@ const MAX_BATCH_RETRIES = 3;
 /** BatchWriteItem の 1 回の上限 */
 const BATCH_SIZE = 25;
 const BASE_BACKOFF_MS = 50;
+/** claimAiSlot で TransactionConflict のときの再試行の回数(最初の 1 回は含まない) */
+const MAX_CLAIM_RETRIES = 2;
+/** claimAiSlot の再試行の前の待ち時間(ミリ秒)。この範囲の乱数 */
+const CLAIM_WAIT_MIN_MS = 10;
+const CLAIM_WAIT_MAX_MS = 50;
 
 function defaultSleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -78,11 +89,13 @@ export class DynamoDbRoomStore implements RoomStore {
   private readonly client: DynamoDBDocumentClient;
   private readonly tableName: string;
   private readonly sleep: (ms: number) => Promise<void>;
+  private readonly random: () => number;
 
   constructor(options: DynamoDbRoomStoreOptions) {
     this.client = options.client;
     this.tableName = options.tableName;
     this.sleep = options.sleep ?? defaultSleep;
+    this.random = options.random ?? Math.random;
   }
 
   // ---------- 部屋の作成・取得 ----------
@@ -288,6 +301,65 @@ export class DynamoDbRoomStore implements RoomStore {
   /** TTL に任せる。何も消さない(期限切れの部屋は、RoomService が読み取り時に隠す) */
   deleteExpired(): Promise<DeletedRoom[]> {
     return Promise.resolve([]);
+  }
+
+  // ---------- AI の枠 ----------
+
+  async claimAiSlot(roomId: string, now: number, limits: AiSlotLimits): Promise<AiSlotResult> {
+    const { Key: roomItemKey, ...roomUpdate } = buildClaimAiRoomUpdate(
+      roomId,
+      now,
+      limits.windowMs,
+    );
+    const { Key: counterItemKey, ...counterUpdate } = buildClaimAiCounterUpdate(
+      now,
+      limits.dailyCap,
+    );
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        await this.client.send(
+          new TransactWriteCommand({
+            TransactItems: [
+              // [0] 部屋 META、[1] 日次カウンター。キャンセル理由は、この並びと同じ順で返る
+              {
+                Update: {
+                  TableName: this.tableName,
+                  Key: roomItemKey,
+                  ...roomUpdate,
+                  ReturnValuesOnConditionCheckFailure: 'ALL_OLD',
+                },
+              },
+              {
+                Update: {
+                  TableName: this.tableName,
+                  Key: counterItemKey,
+                  ...counterUpdate,
+                  ReturnValuesOnConditionCheckFailure: 'ALL_OLD',
+                },
+              },
+            ],
+          }),
+        );
+        return { ok: true };
+      } catch (error) {
+        if (!(error instanceof TransactionCanceledException)) throw error;
+        const reasons = error.CancellationReasons ?? [];
+        if (reasons.some((reason) => reason.Code === 'TransactionConflict')) {
+          if (attempt >= MAX_CLAIM_RETRIES) return { ok: false, reason: 'contention' };
+          const span = CLAIM_WAIT_MAX_MS - CLAIM_WAIT_MIN_MS + 1;
+          await this.sleep(CLAIM_WAIT_MIN_MS + Math.floor(this.random() * span));
+          continue;
+        }
+        const [room, counter] = reasons;
+        if (room?.Code === 'ConditionalCheckFailed') {
+          // ALL_OLD の Item があれば部屋はある(間隔が足りない)。なければ部屋がない
+          const exists = room.Item !== undefined && Object.keys(room.Item).length > 0;
+          return { ok: false, reason: exists ? 'room_window' : 'room_not_found' };
+        }
+        if (counter?.Code === 'ConditionalCheckFailed') return { ok: false, reason: 'daily_cap' };
+        throw error; // 想定外の理由(スロットリングなど)は呼び出し側に任せる
+      }
+    }
   }
 
   // ---------- 内部 ----------

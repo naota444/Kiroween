@@ -29,7 +29,7 @@ Spec「local-prototype」で作るローカル試作(`apps/web`、`apps/local-se
 
 ### 範囲外
 
-AI 司会者(Bedrock)、AI ボット、交換カード、協力お題、カスタムドメイン、WAF、Cognito などのログイン、画像の S3 アップロード(`imageKey`)、IP による部屋の優先、複数 Region 構成、ローカルサーバーの変更。
+AI 司会者(Bedrock)と AI ボットの実装(Spec「ai-host」が扱う。インフラの受け入れだけを要件 12 で定める)、交換カード、協力お題、カスタムドメイン、WAF、Cognito などのログイン、画像の S3 アップロード(`imageKey`)、IP による部屋の優先、複数 Region 構成、ローカルサーバーの変更。
 
 ## Glossary
 
@@ -156,7 +156,7 @@ AI 司会者(Bedrock)、AI ボット、交換カード、協力お題、カス�
 
 1. THE CDK app SHALL create every Regional resource in the Selected_Region (`ap-southeast-2`), taken from the deployment environment (`CDK_DEFAULT_REGION` or the `AWS_REGION` of the CD job), and SHALL NOT hard-code another Region.
 2. THE CDK app SHALL NOT create resources in `us-east-1`, SHALL NOT use CloudFormation StackSets, cross-Region replication, multi-Region KMS keys, Lambda@Edge, or Route 53 routing policies.
-3. THE Api_Stack and the Data_Stack SHALL use only services that the project's plan supports (API Gateway, Lambda, DynamoDB, CloudFormation, CloudWatch Logs), and the Web_Stack SHALL use only S3 and CloudFront.
+3. THE Api_Stack and the Data_Stack SHALL use only services that the project's plan supports (API Gateway, Lambda, DynamoDB, CloudFormation, CloudWatch Logs, and Amazon Bedrock on-demand `InvokeModel` as defined in requirement 12), and the Web_Stack SHALL use only S3 and CloudFront.
 4. THE CDK app SHALL create IAM roles only through CDK constructs for the Lambda execution role and service roles, and no role under the path `/managed/`.
 5. THE CDK app SHALL synthesize without AWS credentials and without Docker (the CI job runs `npm run synth -w infra`), and without the web build output.
 6. THE CDK app SHALL bundle the Ws_Handler with a locally installed esbuild, SHALL resolve `@doodle-nearby/core` from `packages/core/src` (not from `dist`), and SHALL NOT require `packages/core` to be built before `cdk deploy`.
@@ -203,7 +203,7 @@ AI 司会者(Bedrock)、AI ボット、交換カード、協力お題、カス�
 #### Acceptance Criteria
 
 1. THE repository SHALL contain unit tests (Vitest) for the Ws_Handler that use a fake `RoomStore`-backed `RoomService`, a fake connection-state store, and a fake management-API client, covering requirements 3.3 to 3.9 and 5.3 to 5.5.
-2. THE repository SHALL contain CDK assertion tests that check, on the synthesized templates: the bucket blocks public access; the distribution uses origin access control and has a `/ws` behavior with caching disabled that does not forward the `Host` header; the Ws_Handler may manage connections of the WebSocket API only (not of other APIs, when the API-scoped grant works); the Table is on-demand with TTL enabled; the WebSocket stage is named `ws` and has throttling; the Lambda runtime is Node.js 22 on arm64; the required outputs exist; no resource is outside the Selected_Region; no Lambda@Edge function exists.
+2. THE repository SHALL contain CDK assertion tests that check, on the synthesized templates: the bucket blocks public access; the distribution uses origin access control and has a `/ws` behavior with caching disabled that does not forward the `Host` header; the Ws_Handler may manage connections of the WebSocket API only (not of other APIs, when the API-scoped grant works); the Table is on-demand with TTL enabled; the WebSocket stage is named `ws` and has throttling; the Lambda runtime is Node.js 22 on arm64; the required outputs exist; no resource is outside the Selected_Region; no Lambda@Edge function exists; and the checks in requirement 12.6.
 3. THE repository SHALL contain an opt-in integration test (skipped unless `RUN_AWS_INTEGRATION=1`) that creates a temporary table with the same schema in the Selected_Region, runs `runRoomStoreContract` against the Dynamo_Store, also stores 50 Drawings of about 30KB each in one room and checks that `listDrawings` returns all 50 in `seq` order, and deletes the table, including when a test fails.
 4. THE repository SHALL contain a smoke-test script `npm run smoke -- <PublicUrl>` that opens two WebSocket clients through the Public_URL, creates a room by code, joins with the second client, sends a drawing, checks that both clients receive it, and then leaves, and SHALL exit with a non-zero code when any step fails.
 5. THE existing checks (`npm run lint`, `npm run typecheck`, `npm test`, `npm run synth -w infra`) SHALL pass, and the opt-in integration test and the smoke test SHALL NOT run in CI.
@@ -221,3 +221,21 @@ AI 司会者(Bedrock)、AI ボット、交換カード、協力お題、カス�
 2. THE repository SHALL contain `docs/judges.md` in English with: the Public_URL placeholder to fill in after the first deploy; how to try the app with one device (open the URL, allow or deny the location, create a room, draw, send) and with two devices or two browser tabs; and what happens when the connection is lost.
 3. THE docs SHALL contain no secret and no account ID.
 4. THE root `README.md` and `apps/*/README.md` SHALL NOT be changed by this Spec, except one link line in the root README to `docs/deploy.md` if the owner agrees.
+
+---
+
+### Requirement 12: AI 司会者(Spec「ai-host」)を受け入れるインフラ
+
+**User Story:** As the project owner, I want the deployed stacks to be ready for the AI host and the bot with the smallest permissions and a fixed daily limit, so that Bedrock can be used without widening access or cost.
+
+この要件は、Spec「ai-host」(Bedrock の呼び出し、ボット、`claimAiSlot` のコード)が必要とするインフラだけを定める。それらのコード自体はこの Spec の範囲外で、Spec「ai-host」のタスクが実装する。
+
+#### Acceptance Criteria
+
+1. THE Api_Stack SHALL allow the execution role of the Ws_Handler the action `bedrock:InvokeModel` only on the resource `arn:aws:bedrock:<Selected_Region>::foundation-model/<AI_MODEL_ID>`, where `<AI_MODEL_ID>` is the constant `AI_MODEL_ID` in `infra/lib/constants.ts` (`amazon.nova-lite-v1:0`), and SHALL NOT allow any other Bedrock action, any wildcard in the action or the resource, or any inference-profile resource.
+2. THE Api_Stack SHALL set the environment variables `AI_MODE` (`bedrock`), `AI_MODEL_ID` (the constant `AI_MODEL_ID`), and `AI_DAILY_CAP` (`2000`) on the Ws_Handler, with the values taken from `infra/lib/constants.ts`.
+3. THE Table SHALL hold the daily counter items of the AI host (partition key `AICAP#<UTC date>`, sort key `COUNT`) and the room attribute `lastAiCallAt` within the existing key schema, each counter item SHALL carry the TTL attribute set to the end of its UTC day plus 48 hours, and THE permissions of the Ws_Handler on the Table SHALL include the actions that `TransactWriteItems` needs on these items (`UpdateItem` and `ConditionCheckItem`).
+4. THE CDK app SHALL bundle the Ws_Handler so that `@doodle-nearby/core/bot-drawings` resolves from `packages/core/src` (in addition to the alias of `@doodle-nearby/core`), and SHALL keep `@aws-sdk/*` external.
+5. THE Ws_Handler SHALL keep a timeout of at most 15 seconds, so that the bot reply wait (at most 5 seconds) and the Bedrock call timeout (4 seconds) of Spec「ai-host」 fit within one invocation.
+6. THE CDK assertion tests SHALL check that the synthesized policy of the Ws_Handler contains `bedrock:InvokeModel` with exactly the resource in criterion 1 and no `*` in any Bedrock statement, that the three environment variables in criterion 2 are present, and that no Bedrock resource (guardrail, provisioned throughput, custom model, inference profile) is created.
+7. THE docs (`docs/deploy.md`) SHALL describe how to turn the AI host off at once (set `AI_MODE` to `mock` on the function), how to change `AI_DAILY_CAP`, and that the project stops when the spend limit is exceeded.

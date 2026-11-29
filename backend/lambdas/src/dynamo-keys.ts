@@ -9,6 +9,7 @@ import type {
   Room,
   StoredDrawing,
 } from '@doodle-nearby/core';
+import { utcDayKey } from '@doodle-nearby/core';
 import { CONNECTION_TTL_SECONDS, TTL_MARGIN_SECONDS } from './ttl-constants.js';
 
 // ---------- キー ----------
@@ -97,6 +98,8 @@ export type RoomItem = ItemKey &
     /** 参加者が 0 人のときは省略する(DynamoDB の Set は空にできない) */
     identities?: Set<string>;
     nextSeq: number;
+    /** claimAiSlot が最後に枠を確保した時刻(ミリ秒)。未確保なら省略 */
+    lastAiCallAt?: number;
     ttl: number;
   };
 
@@ -452,4 +455,63 @@ export async function collectPages<T>(
     startKey = page.lastKey;
   } while (startKey !== undefined);
   return all;
+}
+
+// ---------- AI の枠(claimAiSlot) ----------
+
+const AICAP_PREFIX = 'AICAP#';
+const MS_PER_DAY = 86_400_000;
+/** 日次カウンターの ttl: その UTC 日の終わりから、さらにこの秒数あと(時計のずれと TTL の遅れの余裕) */
+export const AI_COUNTER_TTL_MARGIN_SECONDS = 48 * 3600;
+
+/** 日次カウンターの項目のキー。now の UTC 日ごとに 1 項目(システム全体で共通) */
+export function aiCounterKey(now: number): ItemKey {
+  return { pk: `${AICAP_PREFIX}${utcDayKey(now)}`, sk: 'COUNT' };
+}
+
+/** 日次カウンターの ttl(秒): now の UTC 日の終わり(翌日 00:00:00.000)+ 48 時間 */
+export function aiCounterTtl(now: number): number {
+  const dayStart = Math.floor(now / MS_PER_DAY) * MS_PER_DAY;
+  return (dayStart + MS_PER_DAY) / 1000 + AI_COUNTER_TTL_MARGIN_SECONDS;
+}
+
+export type ClaimUpdateParts = UpdateParts & { Key: ItemKey };
+
+/**
+ * 部屋 META の条件付き更新。条件: 部屋がある、かつ lastAiCallAt が未設定または now - windowMs 以前。
+ * 失敗したとき、ALL_OLD の Item があれば room_window、なければ room_not_found。
+ */
+export function buildClaimAiRoomUpdate(
+  roomId: string,
+  now: number,
+  windowMs: number,
+): ClaimUpdateParts {
+  return {
+    Key: roomKey(roomId),
+    UpdateExpression: 'SET #lastAiCallAt = :now',
+    ConditionExpression:
+      'attribute_exists(#pk) AND (attribute_not_exists(#lastAiCallAt) OR #lastAiCallAt <= :threshold)',
+    ExpressionAttributeNames: { '#pk': 'pk', '#lastAiCallAt': 'lastAiCallAt' },
+    ExpressionAttributeValues: { ':now': now, ':threshold': now - windowMs },
+  };
+}
+
+/**
+ * 日次カウンターの条件付き更新。項目には count と ttl だけを入れる(部屋・IP・位置は入れない)。
+ * 条件: カウンターが未作成または cap 未満。dailyCap が 0 以下なら、未作成でも失敗させる(常に daily_cap)。
+ */
+export function buildClaimAiCounterUpdate(now: number, dailyCap: number): ClaimUpdateParts {
+  return {
+    Key: aiCounterKey(now),
+    UpdateExpression: 'SET #count = if_not_exists(#count, :zero) + :one, #ttl = :ttl',
+    ConditionExpression:
+      dailyCap > 0 ? 'attribute_not_exists(#count) OR #count < :cap' : '#count < :cap',
+    ExpressionAttributeNames: { '#count': 'count', '#ttl': 'ttl' },
+    ExpressionAttributeValues: {
+      ':zero': 0,
+      ':one': 1,
+      ':cap': dailyCap,
+      ':ttl': aiCounterTtl(now),
+    },
+  };
 }

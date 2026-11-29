@@ -1,0 +1,19 @@
+{
+    "enabled":  true,
+    "name":  "保存時に整形チェックとテスト",
+    "description":  "packages/core と apps/web の ts/tsx 保存時に prettier --check と vitest related を実行し、失敗したら報告する",
+    "version":  "1",
+    "when":  {
+                 "type":  "fileEdited",
+                 "patterns":  [
+                                  "packages/core/**/*.ts",
+                                  "packages/core/**/*.tsx",
+                                  "apps/web/**/*.ts",
+                                  "apps/web/**/*.tsx"
+                              ]
+             },
+    "then":  {
+                 "type":  "askAgent",
+                 "prompt":  "保存されたファイルに対して、リポジトリのルートで次の2つを順に実行してください。\n1. npx prettier --check \u003c保存されたファイル\u003e\n2. npx vitest related \u003c保存されたファイル\u003e --run\n整形は実行しないでください(整形はエディタの formatOnSave に任せています)。ファイルを書き換えないでください。\n失敗した場合は、原因と直し方を日本語で説明するだけにして、修正はユーザーの指示を待ってください。両方成功した場合は、一行で結果だけ報告してください。"
+             }
+}
