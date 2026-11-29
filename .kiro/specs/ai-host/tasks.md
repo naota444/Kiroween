@@ -165,7 +165,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd run build`
     - _Requirements: 2.7, 2.9_
 
-  - [ ] 4.2 アプリで描いた絵を保存するスクリプトを作る
+  - [x] 4.2 アプリで描いた絵を保存するスクリプトを作る
     - 前提: タスク 4.1(`assets/bot-drawings/` の説明と、`scripts/` のテストの設定)
     - 触るファイル(新規): `packages/core/scripts/capture-bot-drawings.ts`、`packages/core/scripts/capture-bot-drawings.test.ts`。`packages/core/package.json`(`scripts` に `"capture:bot-drawings": "tsx scripts/capture-bot-drawings.ts"` を足す。`exports` は変えない)
     - 使い方: `npm run capture:bot-drawings -w packages/core -- <部屋コード> [--url ws://localhost:8787/ws] [--skip <color>:<icon> ...] [--out <dir>]`。`--out` は、保存先と重複判定の元にするディレクトリ(既定は `packages/core/assets/bot-drawings`。テストと動作確認で、リポジトリに絵を残さないために使う)。引数がない、部屋コードが4桁の数字でない、`--url` が `ws://` か `wss://` でない場合は、使い方を出して非 0 で終わる

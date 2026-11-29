@@ -18,7 +18,8 @@
   },
   "scripts": {
     "build": "tsc -b",
-    "gen:bot-drawings": "tsx scripts/generate-bot-drawings.ts"
+    "gen:bot-drawings": "tsx scripts/generate-bot-drawings.ts",
+    "capture:bot-drawings": "tsx scripts/capture-bot-drawings.ts"
   },
   "dependencies": {
     "ngeohash": "0.6.3"
