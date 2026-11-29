@@ -113,7 +113,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`
 
 - [ ] 3. 【今すぐ・core】`BotService` とファクトリ
-  - [ ] 3.1 `BotService` の参加と退出を作る(必須②)
+  - [x] 3.1 `BotService` の参加と退出を作る(必須②)
     - 前提: タスク 1.2、2.1
     - 触るファイル(新規): `packages/core/src/bot-service.ts`、`packages/core/src/bot-service.test.ts`。`packages/core/src/index.ts`(export の追加)
     - `BotService`(`roomService`、`store`、`ports`、`aiHost`、`preparedDrawings`(必須。既定値なし)、`aiLimits`、`random`、`clock`、`scheduleDelay`、`botDelayMs`、`log`)。`handleMessageWithBot(state, message)`、`handleDisconnectWithBot(state)`、`dispose()`。例外を投げない(内部の失敗は握りつぶして元の結果を返す)
@@ -125,7 +125,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd run build`
     - _Requirements: 1.1〜1.8, 7.1_
 
-  - [ ] 3.2 `BotService` の絵の返信と AI 司会者の呼び出しを作る(必須②)
+  - [x] 3.2 `BotService` の絵の返信と AI 司会者の呼び出しを作る(必須②)
     - 前提: タスク 3.1、1.1(`isAcceptableForAi`、`utcDayKey` を含む)
     - 触るファイル: `packages/core/src/bot-service.ts`、`packages/core/src/bot-service.test.ts`
     - 絵の受理の判定: `drawing_submit` で、`imageData` が non-null かつ `MAX_IMAGE_DATA_CHARS` 以下で、`store.getRoomById` の参加者に `state.connectionId` がいること(`listDrawings` は使わない)
@@ -136,7 +136,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd run build`
     - _Requirements: 2.1〜2.6, 3.1, 3.2, 3.4, 3.6, 4.5〜4.8, 6.2, 7.1, 8.4, 8.7, 8.8_
 
-  - [ ] 3.3 `createBotRoomServices` と、ボット宛に送らないことのプロパティテストを作る(必須③)
+  - [x] 3.3 `createBotRoomServices` と、ボット宛に送らないことのプロパティテストを作る(必須③)
     - 前提: タスク 3.2
     - 触るファイル(新規): `packages/core/src/bot-services.ts`、`packages/core/src/bot-services.test.ts`。`packages/core/src/index.ts`(export の追加)
     - `createBotRoomServices(options)`: `guardBotPorts` で包んだポートを `RoomService` と `BotService` の**両方**に渡し、`{ roomService, botService }` を返す。`preparedDrawings` が空なら、起動時に分かる例外にする
