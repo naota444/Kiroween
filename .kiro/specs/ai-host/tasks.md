@@ -157,7 +157,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
 
 - [ ] 4. 【今すぐ・core】事前の絵を取り込む仕組み
   - [x] 4.1 生成スクリプトと、絵の置き場の説明を作る
-    - 触るファイル(新規): `packages/core/scripts/generate-bot-drawings.ts`、`packages/core/scripts/generate-bot-drawings.test.ts`、`packages/core/assets/bot-drawings/README.md`。`packages/core/vitest.config.ts`(`include` に `scripts/**/*.test.ts` を足す。既定は `src/**/*.test.ts` だけで、`scripts/` のテストが `npm test` で動かないため)。`packages/core/package.json`(`scripts` に `"gen:bot-drawings": "tsx scripts/generate-bot-drawings.ts"` を足す。**`exports` は 5.2 で足す**)
+    - 触るファイル(新規): `packages/core/scripts/generate-bot-drawings.ts`、`packages/core/scripts/generate-bot-drawings.test.ts`、`packages/core/assets/bot-drawings/README.md`。`packages/core/vitest.config.ts`(`include` に `scripts/**/*.test.ts` を足す。既定は `src/**/*.test.ts` だけで、`scripts/` のテストが `npm test` で動かないため)。`packages/core/package.json`(`scripts` に `"gen:bot-drawings": "tsx scripts/generate-bot-drawings.ts"` を足す。**`exports` は 5.2 で足す**)、`packages/core/tsconfig.scripts.json`(新規。`scripts/` を typecheck の対象にする。ルートの `tsconfig.json` を `extends` し、`noEmit: true`、`composite: false`、`include` は `scripts/**/*.ts`。`tsc -b` は `packages/core/tsconfig.json` の `include` が `src` だけなので、`scripts/` を検査しない)、ルートの `package.json`(`typecheck` を `tsc -b && tsc -p packages/core/tsconfig.scripts.json` にする)
     - スクリプト: `packages/core/assets/bot-drawings/manifest.json`(ファイル名と主題の対応。主題は `AiHostSubject` のうち `other` を除く)と PNG を読み、縦横が 512px 以下、base64 が `MAX_IMAGE_DATA_CHARS` 以下、PNG の署名と `IHDR` が正しい、ファイルと `manifest.json` が1対1、を検査して、`packages/core/src/bot-drawings/generated.ts` と `packages/core/src/bot-drawings/index.ts`(`export { BOT_DRAWINGS } from './generated.js'` だけ)を書き出す。収まらなければ失敗して非 0 で終わる。出力は決定的(ファイル名の順)
     - テスト(テスト用の一時ディレクトリに小さい PNG を作る。**リポジトリに絵を足さない**): 正しい入力で出力が決定的、513px、30,000 文字超、manifest にないファイル、manifest にあってファイルがない、PNG でないファイル、`other` や一覧にない主題、を拒否する。出力が Prettier の書式に合っていること(5.2 のあとの `npm run lint` が通るため)
     - `README.md`(英語): 絵の仕様(512px 以下、4 色程度、1 ファイル base64 で 30,000 文字以下 = PNG で約 22KB 以下、8 枚以上、6 種類以上の主題、主題は一覧から選ぶ)、チームが描いたものだけを置くこと(第三者の絵、生成 AI の画像を置かない)、`manifest.json` の書き方、`npm run gen:bot-drawings -w packages/core` の実行、アプリで絵を描き、4.2 のスクリプト `capture:bot-drawings` で保存する手順(local-server を起動、アプリで部屋を作って描く、部屋コードでスクリプトを実行、`manifest.json` に主題を書く、`gen:bot-drawings` を実行)
@@ -175,7 +175,9 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - `manifest.json` は書き換えない(主題は人が書く)。保存したあと、`manifest.json` に足す行の例(`"004.png": "<subject>"`)を標準出力に出す
     - テスト: **実際のサーバーには接続しない。** メッセージを1通ずつ処理する純関数(`handleCaptureMessage(state, message)` が保存などの指示を返す)、連番を決める関数、引数の解釈を分けて、それぞれを試す。ケース: 人の絵を保存する、`imageKey` だけの絵を保存しない、自分の識別の絵を保存しない、`--skip` した識別の絵を保存しない、`assets/` に同じ中身がある絵(ボットの絵、再実行)を保存しない、`room_joined` の前後の順序、`error` メッセージで失敗として終わる、連番(空のとき `001`、`003.png` と `cat.png` があるとき `004`)、引数の不正。保存先は一時ディレクトリにし、リポジトリに絵を足さない
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd run build`。local-server を起動し、使い捨ての一時ディレクトリを `--out` に指定して手元で1回動かし、保存されること(リポジトリに絵が残らないこと)を確認する
-    - _Requirements: 2.7, 2.8_- [ ] 5. 【人の作業・待つ】手描きの絵
+    - _Requirements: 2.7, 2.8_
+
+- [ ] 5. 【人の作業・待つ】手描きの絵
   - [ ] 5.1 【人の作業】チームが絵を描いて、リポジトリに入れる
     - **AI は実行しない。完了(絵のファイルがブランチに入ったこと)を待つ。** 4.1 の `README.md` の仕様に従う
     - アプリで描き、4.2 のスクリプトで保存する(手で PNG を作ってもよい)
