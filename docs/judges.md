@@ -4,9 +4,7 @@ Doodle Nearby lets people who are near each other, and have never met, talk with
 
 ## Public URL
 
-<!-- Fill in after the first deploy: replace the line below with the PublicUrl output of DoodleNearbyWebStack. -->
-
-**https://&lt;public-url-host&gt;** (to be filled in after the first deploy)
+**https://d329xriydisdnk.cloudfront.net**
 
 The URL is free to use and stays available through the judging period. It works in a current mobile or desktop browser.
 
