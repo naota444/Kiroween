@@ -218,7 +218,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd run build`
     - _Requirements: 3.3〜3.7, 5.4〜5.8, 6.1〜6.3, 6.5, 7.4_
 
-  - [ ] 7.2 `selectAiHost` と、Lambda 用の `scheduleDelay` を作る(必須④)
+  - [x] 7.2 `selectAiHost` と、Lambda 用の `scheduleDelay` を作る(必須④)
     - 前提: aws-deploy のタスク 4.1〜4.4、タスク 1.2
     - 触るファイル(新規): `backend/lambdas/src/ai/select-ai-host.ts`、`backend/lambdas/src/ai/select-ai-host.test.ts`、`backend/lambdas/src/ai/inline-schedule.ts`、`backend/lambdas/src/ai/inline-schedule.test.ts`
     - `selectAiHost(env, deps)`: `AI_MODE` が `'bedrock'` のときだけ `BedrockAiHost`、それ以外(未設定、`mock`、不正な値)は `MockAiHost`。`AI_MODEL_ID` を `BedrockAiHost` に渡す。`BedrockRuntimeClient` は `deps` から受け取る(モジュールのスコープで1回だけ作る。Region は `process.env.AWS_REGION`)
