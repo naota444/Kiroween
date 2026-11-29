@@ -18,7 +18,7 @@
 |---|---|---|---|
 | 1 | 既存メッセージ | **1つも変えない**。新しいメッセージを8種類足す(クライアント発2、サーバー発6) | 3人で合意済みの約束を守る。要件 11.2 の「任意フィールドのみ追加」も使わずに済む |
 | 2 | 位置なしの扱い | 位置なし用の新メッセージ `join_by_code` と、`geohash: string \| null` を持つ `create_room` を足す | 予約値の geohash は実在のマスと衝突し、`Join.geohash` の意味を変える |
-| 3 | 絵の送り方 | **(b) 絵を小さくする**。ペンの色だけの4色パレット PNG にして 30,000 文字(base64)以内に収める | 実測で 512px の4色 PNG は 2〜12KB。本番(Lambda、32KB)でも同じメッセージがそのまま使える。`imageKey` の経路はメッセージ型に残る |
+| 3 | 絵の送り方 | **(b) 絵を小さくする**。白とペンの色だけの索引カラー PNG(ペンが8色なので4ビット)にして 30,000 文字(base64)以内に収める | 実測で 512px の4色 PNG は 2〜12KB(8色の4ビットは、複雑な絵でこれより2割ほど大きくなる見込み)。本番(Lambda、32KB)でも同じメッセージがそのまま使える。`imageKey` の経路はメッセージ型に残る |
 | 4 | 画面の文言 | 英語のみ。日本語の補足は Spec 4 で検討する | 要件 1.4(英語)を守る。この Spec の範囲を小さくする |
 | 5 | 部屋ロジックの置き場所 | `packages/core` の `RoomService` が `RoomStore`(非同期 interface)と `ServicePorts`(送信先の抽象)だけを使う | 同じコードを `ws` サーバーと将来の Lambda から呼べる(tech.md の重要ルール) |
 | 6 | geohash | `ngeohash` を **`"0.6.3"` に完全固定**(`^`、`~` なし)して使い、`packages/core/src/geohash.ts` の薄いラッパー経由にする | 0.6.4 の配布物に作業記録が混入している(下記)。入口検証と重複排除はラッパーが行う |
@@ -142,7 +142,7 @@ flowchart TD
 | `state/keypad.ts` | テンキーの入力ロジック(純関数) |
 | `geo/request-geohash.ts` | 位置情報の取得と geohash 変換 |
 | `canvas/pad-engine.ts` | ポインター入力から描画命令を作る(DOM に依存しない) |
-| `canvas/palette.ts` | ペンの3色と4色パレット |
+| `canvas/palette.ts` | ペンの8色と、白を先頭にしたパレット |
 | `canvas/png/` | `fit-within.ts`、`downscale.ts`、`quantize.ts`、`encode-indexed-png.ts`、`export-drawing.ts` |
 | `components/` | `EntryScreen`、`RoomListView`、`Keypad`、`RoomScreen`、`SharedBoard`、`CanvasPad`、`Toolbar`、`NameTag` |
 | `identity-view.ts` | 色名 → CSS 色、アイコン名 → 絵文字 |
@@ -348,7 +348,7 @@ export type ServerMessage =
 **推奨: (b)。** 4色パレットの PNG にして、`imageData` を 30,000 文字(base64)以内にする。理由は次のとおり。
 
 1. 本番(Lambda、32KB)で同じメッセージ形式がそのまま動く。差し替えで変わるのは保存先だけ。
-2. 今回の絵はペンの3色と白しか使わないので、4色にしても情報はほとんど失われない。縁の中間色が一番近い色に丸められるだけ。
+2. 今回の絵はペンの8色と白しか使わないので、パレット化しても情報はほとんど失われない。縁の中間色は、「ペンの色と白の混ぜ合わせ」とみなして、ペンの色か白に戻す(最も近い色に丸めるだけでは、赤の縁が灰色になるなど、別の色の縁取りが出る)。
 3. `imageKey`(案 d)への道は閉じない。`DrawingSubmit` と `DrawingAdded` は `imageData` と `imageKey` のどちらか一方を持つ形のまま残る。将来、写真のような大きい画像を扱うときは、クライアントが S3 へアップロードし、`imageKey` を送る。
 
 **tech.md との整合**: tech.md は「絵は PNG(縮小して 512px 以下)で送る。WebSocket の1メッセージは 32KB 制限があるため、大きい画像は S3 の署名付き URL でアップロードしてキーだけ送る」と書く。この設計では、4色パレット化で画像が 22.5KB(base64 で 30,000 文字)以内に収まるので、「大きい画像」の条件にならない。したがって S3 の経路は今回は使わない。tech.md の文面は変えない。S3 の経路は、画像が予算に収まらなくなったときの将来の拡張として残る。
@@ -359,7 +359,7 @@ export type ServerMessage =
 
 | どこで | 何をするか |
 |---|---|
-| `apps/web`(送信前) | 長辺 512px → 384px → 256px の順に縮小し、4色パレットの PNG にして、base64 が 30,000 文字以内になった最初のものを送る。256px でも収まらない場合は `too_large` で失敗とする(理論上は起きない) |
+| `apps/web`(送信前) | 長辺 512px → 384px → 256px → 192px の順に縮小し、パレットの PNG(色数が4以下なら2ビット、16以下なら4ビット)にして、base64 が 30,000 文字以内になった最初のものを送る。4ビットの最悪(ノイズのような絵)は、256px で約43.7KB(base64)で収まらないが、192px なら約24.6KB で必ず収まる。192px でも収まらない場合は `too_large` で失敗とする(理論上は起きない) |
 | `RoomService`(受信時) | `imageData.length > MAX_IMAGE_DATA_CHARS` なら `message_too_large`。`imageData` と `imageKey` の排他は parser が検査済み。`RoomService` は PNG の中身(署名、寸法)を見ない |
 | `RoomService`(`imageKey` の送信) | `acceptImageKey` が `false`(既定)のとき `invalid_field`。この Spec では `imageKey` を解決する手段(画像の取得先)がないため、検証できない文字列を他の参加者へ配らない。要件 9.1 の「有効な DrawingSubmit」は `imageData` の形を指す、と設計で解釈する(決定事項 1) |
 | `apps/local-server`(受信時) | メッセージが `MAX_MESSAGE_BYTES` を超えたら `message_too_large` を返し、接続は保つ(要件 9.6)。`ws` の `maxPayload` は 1 MiB の backstop にする。1 MiB を超える入力は `ws` が `1009` で接続を閉じる(要件 9.6 の例外。README に書く) |
@@ -380,10 +380,14 @@ export function fitWithin(width: number, height: number, max?: number): { width:
 /** 面積平均で縮小する(拡大はしない) */
 export function downscale(src: PixelBuffer, target: { width: number; height: number }): PixelBuffer;
 
-/** 最近傍のパレット色の番号(0〜palette.length-1)に丸める */
+/**
+ * パレット色の番号(0〜palette.length-1)に丸める。palette[0] は背景(白)とする。
+ * 縁の中間色は、背景とペンの色の混ぜ合わせとみなして、ペンの色(混ざり具合が半分以上)か背景に戻す。
+ * どの混ぜ合わせにも当てはまらない画素(別の色の線が重なった縁など)は、最近傍の色にする
+ */
 export function quantizeToPalette(src: PixelBuffer, palette: readonly Rgb[]): Uint8Array;
 
-/** 2 ビットの索引カラー PNG を作る。IDAT は fflate の zlibSync で圧縮する */
+/** 索引カラー PNG を作る。ビット深度はパレットの色数で決める(4色以下は2ビット、16色以下は4ビット)。IDAT は fflate の zlibSync で圧縮する */
 export function encodeIndexedPng(
   indices: Uint8Array, width: number, height: number, palette: readonly Rgb[],
 ): Uint8Array;
