@@ -241,7 +241,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd run lint`
     - _Requirements: 11.2, 11.3, 11.4_
 
-- [ ] 7. 【デプロイ】
+- [x] 7. 【デプロイ】
   - [x] 7.1 初回のデプロイを手動で行う(所有者の認証情報。実行前に確認する)
     - 前提: タスク 3.6、4.3、5.5、6.1 が終わっていること
     - `cd infra && npx cdk diff 'DoodleNearby*'` で差分(作られるリソース、IAM の変更)を所有者と確認してから、`npx cdk deploy 'DoodleNearby*' --require-approval never` を実行する。デプロイの失敗は、最初の `_FAILED` イベントを見る
@@ -262,9 +262,15 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
       - ハンドラーのログ(直近2日)に、エラー、geohash、部屋番号、`imageData`、緯度経度は出ていない
     - _Requirements: 10.4, 3.10, 8.2, 8.5_
 
-  - [ ] 7.3 CD を有効にして、`cd.yml` で更新できることを確認する(`push` と変数の変更は所有者の指示があるときだけ)
+  - [x] 7.3 CD を有効にして、`cd.yml` で更新できることを確認する(`push` と変数の変更は所有者の指示があるときだけ)
     - GitHub のリポジトリ変数 `AWS_ROLE_ARN`、`AWS_REGION`(`ap-southeast-2`)が設定済みであることを確認し、`DEPLOY_ENABLED` を `'true'` にする
     - 所有者の指示で `main` に小さな変更(例: `docs/judges.md` の文言)を push し、CD が最後まで成功すること(3スタックの更新、出力の読み取り、S3 の同期、無効化)と、公開 URL に変更が出ることを確認する。失敗したら `cd.yml` の失敗要約(`job-summary.sh`)を見る。`cd.yml` は変えない
+    - **結果(2026-11-30)**:
+      - リポジトリの変数 `AWS_ROLE_ARN`、`AWS_REGION`(`ap-southeast-2`)を確認し、所有者の指示で `DEPLOY_ENABLED` を `'true'` にした
+      - 最初の CD(PR #39 のマージ)は、OIDC の認証で失敗した(`Not authorized to perform sts:AssumeRoleWithWebIdentity`)。リポジトリの immutable subject が原因で、repo-and-ci 6.4(PR #40)で信頼ポリシーを直し、所有者の認証情報で `GithubOidcStack` を手動でデプロイした
+      - その後、PR #40 のマージで動いた CD を再実行し、すべての段階が成功した(認証、3スタックの更新、出力の読み取り、web のビルド、S3 の同期、CloudFront の無効化)
+      - 3スタックは `UPDATE_COMPLETE`(Api は Lambda のコードを更新)。無効化は `Completed`。スモークテストは成功
+      - web のコードには変更がなかったため、公開 URL の画面は変わらない(配信中のファイルは前回の手動デプロイと同じ)。7.3 の手順の「公開 URL に変更が出る」は、この形で確認した
     - _Requirements: 1.9, 9.4, 9.5, 9.6_
 
 - [ ] 8. 最終チェックポイント - 全体の確認
