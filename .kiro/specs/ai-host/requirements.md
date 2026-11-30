@@ -180,3 +180,20 @@
 6. THE Room_Store SHALL store the Utc_Day counter without any Room identifier, participant, IP address, or location, and the DynamoDB-backed store SHALL give the counter an automatic expiry.
 7. WHEN the Ai_Slot operation refuses a claim because the Ai_Daily_Cap is reached, THE Lambda handler SHALL write one log line containing the event type `ai_daily_cap_reached` and the cap value, and no Room identifier, geohash, room code, or image data.
 8. WHEN `AI_MODE` is `mock`, THE system SHALL apply the same Ai_Slot rules as in `bedrock` mode, so that the bot and comment behavior is the same in both modes.
+
+---
+
+### Requirement 9: 画面でのコメントの表示
+
+**User Story:** As a participant (or a judge trying the app alone), I want to see the AI host's latest comment on the screen, so that I can tell the AI is working.
+
+#### Acceptance Criteria
+
+1. WHEN the web app receives an `ai_comment` message whose `roomId` equals the `roomId` of the Room the web app is in, THE web app SHALL show the `text` of that message as the room's latest comment on the upper screen, next to the shared board.
+2. WHEN the web app receives an `ai_comment` message whose `roomId` differs from the current Room's `roomId`, or while the web app is on the Entry screen, THE web app SHALL ignore the message.
+3. WHEN a newer `ai_comment` arrives for the current Room, THE web app SHALL replace the shown comment with the new one, and SHALL show only the latest comment.
+4. WHEN the participant leaves the Room, the Room is left by the server, or the connection is reset, THE web app SHALL discard the comment, so that a comment of one Room is never shown in another Room.
+5. THE web app SHALL show the comment on one line, with a small mark that tells the reader the comment is from the AI host (a bot), and SHALL cut a line that does not fit with an ellipsis instead of wrapping.
+6. THE web app SHALL render the comment text as plain React text, never as HTML.
+7. THE comment display SHALL NOT change the Phone portrait layout: the `.app` width limit (430px), the equal height of the upper and lower screens, and the scrolling of the shared board SHALL stay as they are.
+8. WHILE no comment has been received for the current Room, THE web app SHALL show no comment area content (no placeholder text).
