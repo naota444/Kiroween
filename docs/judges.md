@@ -17,6 +17,13 @@ The URL is free to use and stays available through the judging period. It works 
 3. Create a new room. The app shows the room's 4-digit code.
 4. Draw something with your finger or mouse on the drawing area (the lower screen).
 5. Press **Send**. The drawing appears on the shared board (the upper screen) for everyone in the room.
+6. Wait a few seconds. The bot adds a drawing of its own to the shared board (see the next section).
+
+## The bot and the AI comments
+
+You can try the app alone. When you are the first person in a room, a bot joins it automatically. It looks like any other participant: it has a color and an icon, and it counts in the number of people in the room. After you send a drawing, the bot answers with one picture from a small set that the team drew by hand, after about 1 to 5 seconds. When the last person leaves, the bot leaves too.
+
+An AI model (Amazon Bedrock) also looks at the drawings and writes a short comment in easy English for the room. To keep the cost fixed, the AI is asked at most about once every 20 seconds in a room, and at most 2,000 times per day for all rooms together, so some drawings get no comment. The server sends the comment to the room, but the screen of the app does not show comments yet.
 
 ## Try it with two devices or two browser tabs
 

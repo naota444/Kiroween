@@ -282,7 +282,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd run lint`(Prettier が `docs/` を検査する)
     - _Requirements: 6.4_
 
-  - [ ]* 8.4 `docs/judges.md` にボットの説明を追記する
+  - [x]* 8.4 `docs/judges.md` にボットの説明を追記する
     - 前提: aws-deploy のタスク 6.3
     - 触るファイル: `docs/judges.md`(英語。追記だけ)
     - 内容: 1台で試すと、ボットが自動で加わり、絵を送ると返し絵と短い英語のコメントが来ること(Judge_Solo_Mode)。コメントは1つの部屋で約 20 秒に 1 回までで、出ないこともあること
