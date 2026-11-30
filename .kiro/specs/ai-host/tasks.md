@@ -195,7 +195,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - この作業が終わるまで進められないタスク: 5.2、6.1、7.3、9.1、10.2
     - _Requirements: 2.7, 2.8_
 
-  - [ ] 5.2 絵を取り込み、サブパス `@doodle-nearby/core/bot-drawings` を公開する(必須⑦)
+  - [x] 5.2 絵を取り込み、サブパス `@doodle-nearby/core/bot-drawings` を公開する(必須⑦)
     - 前提: タスク 4.1、4.3、5.1
     - 触るファイル: `packages/core/src/bot-drawings/generated.ts`、`packages/core/src/bot-drawings/index.ts`(どちらも `npm run gen:bot-drawings -w packages/core` で生成。**手で編集しない**。コミットする)、`packages/core/package.json`(`exports` に `./bot-drawings` を足す。`.` と `./testing` は変えない)、`packages/core/src/bot-drawings.test.ts`(新規。データの検査)、`packages/core/scripts/bot-drawings-generated.test.ts`(新規。再生成の一致の検査。`src` のテストから `scripts/` を import すると、`packages/core/tsconfig.json` の `rootDir: src` を超えて `tsc -b` が失敗するため、`scripts/` に置く)、`vitest.shared.ts`(テストで `@doodle-nearby/core/bot-drawings` を `src` から解決する別名を、`@doodle-nearby/core` の前に足す。別名は文字列の前方一致で、先に置かないと `src/index.ts/bot-drawings` になってしまう)
     - `exports` は、設計のとおり `types` / `import` / `default` を `./dist/bot-drawings/index.*` に向ける

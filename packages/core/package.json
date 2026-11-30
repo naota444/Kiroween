@@ -14,6 +14,11 @@
       "types": "./dist/testing/index.d.ts",
       "import": "./dist/testing/index.js",
       "default": "./dist/testing/index.js"
+    },
+    "./bot-drawings": {
+      "types": "./dist/bot-drawings/index.d.ts",
+      "import": "./dist/bot-drawings/index.js",
+      "default": "./dist/bot-drawings/index.js"
     }
   },
   "scripts": {
