@@ -183,7 +183,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - テスト: 足した5つが、`manifest.json` の主題として生成スクリプトに受け付けられる(`other` は引き続き拒否される)、`BedrockAiHost` が返す `subject` として受け付けられ(`other` に置き換えられない)、システムプロンプトの選択肢に含まれる、`pickBotDrawing` が足した主題の絵を選べる
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd run build`
     - _Requirements: 2.2, 2.3_
-- [ ] 5. 【人の作業・待つ】手描きの絵
+- [x] 5. 【人の作業・待つ】手描きの絵
   - [x] 5.1 【人の作業】チームが絵を描いて、リポジトリに入れる
     - **AI は実行しない。完了(絵のファイルがブランチに入ったこと)を待つ。** 4.1 の `README.md` の仕様に従う
     - アプリで描き、4.2 のスクリプトで保存する(手で PNG を作ってもよい)
@@ -204,7 +204,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd run build`、`npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`。`apps/web` のビルド(`npm.cmd run build -w apps/web`)の出力に、絵のデータが入っていないこと(サイズが増えていない)
     - _Requirements: 2.7, 2.8, 2.9_
 
-- [ ] 6. 【local-server】`BotService` と `MockAiHost` を使う
+- [x] 6. 【local-server】`BotService` と `MockAiHost` を使う
   - [x] 6.1 `server.ts` を `createBotRoomServices` に差し替える
     - 前提: タスク 3.3、5.2
     - 触るファイル: `apps/local-server/src/server.ts`、`apps/local-server/src/server.test.ts`(既存。追記と、ボットの参加で壊れた既存のケースの修正)
@@ -254,7 +254,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - **Validates: Requirements 3.3, 3.4, 3.5**
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`
 
-- [ ] 8. 【CDK】IAM、環境変数、バンドル、CDK のテスト、文書(aws-deploy のタスク 5 が終わった後に行う。aws-deploy の要件 12 の実装は、このグループが受け持つ)
+- [x] 8. 【CDK】IAM、環境変数、バンドル、CDK のテスト、文書(aws-deploy のタスク 5 が終わった後に行う。aws-deploy の要件 12 の実装は、このグループが受け持つ)
   - [x] 8.1 `constants.ts` と `api-stack.ts` に、Bedrock の IAM、環境変数、バンドルの alias を足す
     - 前提: aws-deploy のタスク 5.1〜5.5、タスク 7.3、5.2
     - 触るファイル: `infra/lib/constants.ts`、`infra/lib/api-stack.ts`
@@ -289,7 +289,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd run lint`
     - _Requirements: 1.1, 2.1, 3.1_
 
-- [ ] 9. 【リポジトリ全体の検査】
+- [x] 9. 【リポジトリ全体の検査】
   - [x] 9.1 `tests/repo/ai-host-boundaries.test.ts` を作る(必須⑦)
     - 前提: タスク 5.2、6.1、7.3
     - 触るファイル(新規): `tests/repo/ai-host-boundaries.test.ts`
