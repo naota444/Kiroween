@@ -160,7 +160,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 触るファイル(新規): `packages/core/scripts/generate-bot-drawings.ts`、`packages/core/scripts/generate-bot-drawings.test.ts`、`packages/core/assets/bot-drawings/README.md`。`packages/core/vitest.config.ts`(`include` に `scripts/**/*.test.ts` を足す。既定は `src/**/*.test.ts` だけで、`scripts/` のテストが `npm test` で動かないため)。`packages/core/package.json`(`scripts` に `"gen:bot-drawings": "tsx scripts/generate-bot-drawings.ts"` を足す。**`exports` は 5.2 で足す**)、`packages/core/tsconfig.scripts.json`(新規。`scripts/` を typecheck の対象にする。ルートの `tsconfig.json` を `extends` し、`noEmit: true`、`composite: false`、`include` は `scripts/**/*.ts`。`tsc -b` は `packages/core/tsconfig.json` の `include` が `src` だけなので、`scripts/` を検査しない)、ルートの `package.json`(`typecheck` を `tsc -b && tsc -p packages/core/tsconfig.scripts.json` にする)
     - スクリプト: `packages/core/assets/bot-drawings/manifest.json`(ファイル名と主題の対応。主題は `AiHostSubject` のうち `other` を除く)と PNG を読み、縦横が 512px 以下、base64 が `MAX_IMAGE_DATA_CHARS` 以下、PNG の署名と `IHDR` が正しい、ファイルと `manifest.json` が1対1、を検査して、`packages/core/src/bot-drawings/generated.ts` と `packages/core/src/bot-drawings/index.ts`(`export { BOT_DRAWINGS } from './generated.js'` だけ)を書き出す。収まらなければ失敗して非 0 で終わる。出力は決定的(ファイル名の順)
     - テスト(テスト用の一時ディレクトリに小さい PNG を作る。**リポジトリに絵を足さない**): 正しい入力で出力が決定的、513px、30,000 文字超、manifest にないファイル、manifest にあってファイルがない、PNG でないファイル、`other` や一覧にない主題、を拒否する。出力が Prettier の書式に合っていること(5.2 のあとの `npm run lint` が通るため)
-    - `README.md`(英語): 絵の仕様(512px 以下、4 色程度、1 ファイル base64 で 30,000 文字以下 = PNG で約 22KB 以下、8 枚以上、6 種類以上の主題、主題は一覧から選ぶ)、チームが描いたものだけを置くこと(第三者の絵、生成 AI の画像を置かない)、`manifest.json` の書き方、`npm run gen:bot-drawings -w packages/core` の実行、アプリで絵を描き、4.2 のスクリプト `capture:bot-drawings` で保存する手順(local-server を起動、アプリで部屋を作って描く、部屋コードでスクリプトを実行、`manifest.json` に主題を書く、`gen:bot-drawings` を実行)
+    - `README.md`(英語): 絵の仕様(512px 以下、8 色まで、1 ファイル base64 で 30,000 文字以下 = PNG で約 22KB 以下、8 枚以上、6 種類以上の主題、主題は一覧から選ぶ)、チームが描いたものだけを置くこと(第三者の絵、生成 AI の画像を置かない)、`manifest.json` の書き方、`npm run gen:bot-drawings -w packages/core` の実行、アプリで絵を描き、4.2 のスクリプト `capture:bot-drawings` で保存する手順(local-server を起動、アプリで部屋を作って描く、部屋コードでスクリプトを実行、`manifest.json` に主題を書く、`gen:bot-drawings` を実行)
     - `generated.ts` と `index.ts` は、このタスクでは作らない(絵がまだないため。5.2 で生成する)
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd run build`
     - _Requirements: 2.7, 2.9_
@@ -181,7 +181,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
   - [ ] 5.1 【人の作業】チームが絵を描いて、リポジトリに入れる
     - **AI は実行しない。完了(絵のファイルがブランチに入ったこと)を待つ。** 4.1 の `README.md` の仕様に従う
     - アプリで描き、4.2 のスクリプトで保存する(手で PNG を作ってもよい)
-    - 8 枚以上、少なくとも 6 種類の主題(例: cat、dog、house、tree、sun、flower、fish、car、star、heart、face)。縦横 512px 以下、4 色程度、PNG で約 22KB 以下。チームの誰かが描いたもので、第三者の絵や生成 AI の画像を使わない
+    - 8 枚以上、少なくとも 6 種類の主題(例: cat、dog、house、tree、sun、flower、fish、car、star、heart、face)。縦横 512px 以下、8 色まで、PNG で約 22KB 以下。チームの誰かが描いたもので、第三者の絵や生成 AI の画像を使わない
     - 置き場: `packages/core/assets/bot-drawings/*.png` と `packages/core/assets/bot-drawings/manifest.json`
     - 触るファイル: 上記の PNG と `manifest.json` だけ(コードは触らない)
     - 完了の確認: PNG が 8 つ以上あり、`manifest.json` に主題が書かれている
@@ -293,7 +293,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
   - [ ]* 10.1 実際の Bedrock を、絵1〜2枚で単発に呼んで確認する(所有者の認証情報。実行前に確認する)
     - 前提: タスク 5.2、7.1
     - 使い捨てのスクリプト(コミットしない。確認後に削除する)で、`BedrockAiHost` に本物の `BedrockRuntimeClient`(ap-southeast-2)を渡し、チームが描いた絵を 1〜2 枚だけ送る。呼び出しは数回に抑える(1回あたり約 0.0001 USD)
-    - 確認する点: `ok: true`、コメントが 40 文字以下の英語、`subject` が絵の主題と合う、`unsafe: false`、レイテンシが 4 秒以内。4 色パレットの PNG が正しく解釈されること(設計の「未確認の点」)
+    - 確認する点: `ok: true`、コメントが 40 文字以下の英語、`subject` が絵の主題と合う、`unsafe: false`、レイテンシが 4 秒以内。8 色(4-bit)パレットの PNG が正しく解釈されること(設計の「未確認の点」)
     - 実行前に、所有者に「Bedrock を実際に呼ぶこと」「どの認証情報を使うか」を確認する
     - 完了の確認: `git status` にスクリプトが残っていない
     - _Requirements: 3.3, 3.7, 5.4, 5.6_
