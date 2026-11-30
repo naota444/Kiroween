@@ -290,7 +290,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - _Requirements: 1.1, 2.1, 3.1_
 
 - [ ] 9. 【リポジトリ全体の検査】
-  - [ ] 9.1 `tests/repo/ai-host-boundaries.test.ts` を作る(必須⑦)
+  - [x] 9.1 `tests/repo/ai-host-boundaries.test.ts` を作る(必須⑦)
     - 前提: タスク 5.2、6.1、7.3
     - 触るファイル(新規): `tests/repo/ai-host-boundaries.test.ts`
     - 確認する点: ① `packages/core/src/index.ts` と `apps/web/src` が `bot-drawings` を参照しない ② `packages/core/package.json` の `exports` に `./bot-drawings` がある ③ `apps/local-server/src` と `backend/lambdas/src` のテスト以外のファイルが `new RoomService(` と `new BotService(` を含まず、`createBotRoomServices` を使う ④ リポジトリのどのテストも、`@aws-sdk/client-bedrock-runtime` の `ConverseCommand` を実際のクライアントで呼ばない(フェイクのクライアントだけを使う。`bedrock-ai-host.test.ts` が `BedrockRuntimeClient` の型だけを import していることなど、実際の呼び出しがないことを、ソースの検査で確認する) ⑤ `packages/core` の `package.json` に AWS SDK がない
