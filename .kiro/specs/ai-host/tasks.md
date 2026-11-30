@@ -333,8 +333,8 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
   - 締め切り(2026-12-04 14:00 PT)までに終わらないものがあれば、任意のタスクを先に切り、必須のタスクの順(core → Lambda → CDK → 実環境)を保つ
   - `git push` は行わない(指示があったときだけ)
 
-- [ ] 12. 【web】`ai_comment` を画面に出す
-  - [ ] 12.1 `apps/web` が最新のコメントを上画面に出す
+- [x] 12. 【web】`ai_comment` を画面に出す
+  - [x] 12.1 `apps/web` が最新のコメントを上画面に出す
     - 前提: タスク 6.1(local-server が `ai_comment` を送る)
     - 触るファイル: `apps/web/src/state/app-state.ts`、`apps/web/src/state/app-state.test.ts`、`apps/web/src/components/ai-comment.tsx`(新規)、`apps/web/src/components/ai-comment.test.tsx`(新規)、`apps/web/src/components/room-screen.tsx`、`apps/web/src/App.tsx`、`apps/web/src/App.test.tsx`、`apps/web/src/labels.ts`、`apps/web/src/styles/board.css`、`apps/web/src/styles.test.ts`(CSS の規則を確認する場合)、`docs/judges.md`
     - 設計の「9. 画面でのコメントの表示」のとおりに実装する。`RoomView.comment` を足し、`ai_comment` は現在の部屋の `roomId` のときだけ受け取って最新の1件に置き換える。部屋を出る、サーバーに出される、接続のリセットで消える。上画面の盤面の上に、小さい「AI」の印と本文を1行で出す(長いときは省略記号)。本文は React のテキストで出す

@@ -108,6 +108,7 @@ export function App() {
         you={state.room.you}
         participants={state.room.participants}
         drawings={state.room.drawings}
+        comment={state.room.comment}
         sendStatus={state.send.status}
         onAction={handleAction}
         onSendMessage={sendMessage}

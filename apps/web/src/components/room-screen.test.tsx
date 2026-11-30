@@ -11,6 +11,7 @@ const baseProps = {
   you: { color: 'red' as const, icon: 'cat' as const },
   participants: [{ color: 'red' as const, icon: 'cat' as const }],
   drawings: [],
+  comment: null as string | null,
   sendStatus: 'idle' as const,
   onAction: noop,
   onSendMessage: noop,
@@ -82,5 +83,23 @@ describe('RoomScreen', () => {
     expect(html).toContain('1');
     expect(html).toContain('/');
     expect(html).toContain('8');
+  });
+
+  it('コメントがあるとき、AI の印と本文が上画面に出る', () => {
+    const html = renderToString(<RoomScreen {...baseProps} comment="Nice cat!" />);
+    expect(html).toContain('ai-comment');
+    expect(html).toContain('Nice cat!');
+    expect(html).toContain('>AI<');
+  });
+
+  it('コメントがないとき、コメント欄は出ない', () => {
+    const html = renderToString(<RoomScreen {...baseProps} />);
+    expect(html).not.toContain('ai-comment');
+  });
+
+  it('コメントの HTML は文字のまま出る(解釈されない)', () => {
+    const html = renderToString(<RoomScreen {...baseProps} comment="<b>hi</b>" />);
+    expect(html).not.toContain('<b>hi</b>');
+    expect(html).toContain('&lt;b&gt;hi&lt;/b&gt;');
   });
 });

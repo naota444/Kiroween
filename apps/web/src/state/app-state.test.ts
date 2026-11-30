@@ -106,6 +106,7 @@ describe('drawing_added', () => {
       you: { color: 'red', icon: 'cat' },
       participants: [{ color: 'red', icon: 'cat' }],
       drawings: [],
+      comment: null,
     },
   };
 
@@ -298,5 +299,100 @@ describe('room modes', () => {
     );
     expect(secret).toBe(before);
     expect(comment).toBe(before);
+  });
+});
+// ---------------------------------------------------------------------------
+// ai_comment
+// ---------------------------------------------------------------------------
+describe('ai_comment', () => {
+  const identity = { color: 'red', icon: 'cat' } as const;
+  const inRoom = apply([
+    {
+      type: 'server_message',
+      message: { type: 'room_created', roomId: 'r1', roomCode: '1234', mode: 'story' },
+    },
+    {
+      type: 'server_message',
+      message: {
+        type: 'game_state',
+        roomId: 'r1',
+        view: toGameView({ phase: 'lobby', version: 1, involved: [] }, 'story'),
+      },
+    },
+  ]);
+  const comment = (roomId: string, text: string): AppAction => ({
+    type: 'server_message',
+    message: { type: 'ai_comment', roomId, text },
+  });
+  it('部屋に入った直後はコメントがない', () => {
+    expect(inRoom.room?.comment).toBeNull();
+  });
+  it('現在の部屋のコメントを受け取る', () => {
+    expect(apply([comment('r1', 'Nice cat!')], inRoom).room?.comment).toBe('Nice cat!');
+  });
+  it('コメントを受け取っても mode と game は残る', () => {
+    const s = apply([comment('r1', 'Nice cat!')], inRoom);
+    expect(s.room?.mode).toBe('story');
+    expect(s.room?.game?.version).toBe(1);
+  });
+  it('game_state を受け取ってもコメントは残る', () => {
+    const view = toGameView({ phase: 'lobby', version: 2, involved: [] }, 'story');
+    const s = apply(
+      [
+        comment('r1', 'hi'),
+        { type: 'server_message', message: { type: 'game_state', roomId: 'r1', view } },
+      ],
+      inRoom,
+    );
+    expect(s.room?.comment).toBe('hi');
+    expect(s.room?.game?.version).toBe(2);
+  });
+  it('新しいコメントで置き換わる', () => {
+    const s = apply([comment('r1', 'one'), comment('r1', 'two')], inRoom);
+    expect(s.room?.comment).toBe('two');
+  });
+  it('複数のボットが続けて話しても、部屋のコメントは最新の1件だけ', () => {
+    const s = apply(
+      [comment('r1', 'bot A'), comment('r1', 'bot B'), comment('r1', 'bot C')],
+      inRoom,
+    );
+    expect(s.room?.comment).toBe('bot C');
+  });
+  it('別の部屋の roomId のコメントは無視する', () => {
+    const s = apply([comment('r1', 'mine'), comment('other', 'theirs')], inRoom);
+    expect(s.room?.comment).toBe('mine');
+  });
+  it('部屋に入っていないときは無視する', () => {
+    const s = reducer(INITIAL_STATE, comment('r1', 'x'));
+    expect(s).toBe(INITIAL_STATE);
+  });
+  it.each([
+    ['left_room', { type: 'left_room' } as AppAction],
+    ['room_left', { type: 'server_message', message: { type: 'room_left' } } as AppAction],
+    ['reset_connection', { type: 'reset_connection' } as AppAction],
+  ])('%s でコメント・mode・game がまとめて消える', (_name, leave) => {
+    const withComment = apply([comment('r1', 'hello')], inRoom);
+    expect(withComment.room?.comment).toBe('hello');
+    const left = reducer(withComment, leave);
+    expect(left.room).toBeNull();
+    // 同じ部屋に入り直しても、前のコメントと game は出ない
+    const again = apply(
+      [
+        {
+          type: 'server_message',
+          message: {
+            type: 'room_joined',
+            roomId: 'r1',
+            roomCode: '1234',
+            mode: 'story',
+            you: identity,
+            participants: [identity],
+          },
+        },
+      ],
+      left,
+    );
+    expect(again.room?.comment).toBeNull();
+    expect(again.room?.game).toBeNull();
   });
 });

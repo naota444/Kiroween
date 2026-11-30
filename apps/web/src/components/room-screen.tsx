@@ -2,6 +2,7 @@ import type { ClientMessage, ParticipantIdentity, RoomMode } from '@doodle-nearb
 import { MAX_PARTICIPANTS } from '@doodle-nearby/core';
 import { LABELS } from '../labels.js';
 import type { AppAction, BoardDrawing } from '../state/app-state.js';
+import { AiComment } from './ai-comment.js';
 import { CanvasPad } from './canvas-pad.js';
 import { ModeBanner } from './mode-banner.js';
 import { SharedBoard } from './shared-board.js';
@@ -13,6 +14,7 @@ type Props = {
   you: ParticipantIdentity | null;
   participants: ParticipantIdentity[];
   drawings: BoardDrawing[];
+  comment: string | null;
   sendStatus: 'idle' | 'sending' | 'failed';
   onAction: (action: AppAction) => void;
   onSendMessage: (msg: ClientMessage) => void;
@@ -25,6 +27,7 @@ export function RoomScreen({
   you,
   participants,
   drawings,
+  comment,
   sendStatus,
   onAction,
   onSendMessage,
@@ -44,6 +47,7 @@ export function RoomScreen({
         </header>
         <ModeBanner mode={mode} />
         <div className="room-screen__board">
+          <AiComment comment={comment} />
           <SharedBoard drawings={drawings} you={you} />
         </div>
       </section>

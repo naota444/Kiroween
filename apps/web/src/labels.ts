@@ -15,6 +15,7 @@ export const LABELS = {
 
   // Room screen
   leave: 'Leave',
+  aiHost: 'AI host',
 
   // Room modes (banner under the room header)
   modes: {
