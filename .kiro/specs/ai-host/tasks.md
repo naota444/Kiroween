@@ -191,6 +191,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 置き場: `packages/core/assets/bot-drawings/*.png` と `packages/core/assets/bot-drawings/manifest.json`
     - 触るファイル: 上記の PNG と `manifest.json` だけ(コードは触らない)
     - 完了の確認: PNG が 8 つ以上あり、`manifest.json` に主題が書かれている
+    - **結果(2026-12-01)**: `001.png`〜`011.png` の 11 枚(主題は11種類: cat、umbrella、balloon、apple、bird、rocket、tree、sun、star、heart、flower)。所有者がアプリで描いた。`manifest.json` に主題を書き、`npm run gen:bot-drawings -w packages/core` が規則を満たすことを確かめた(生成物は 5.2 で commit する)。最初に 001〜008 の 8 枚、あとで 009〜011 の 3 枚を足した
     - この作業が終わるまで進められないタスク: 5.2、6.1、7.3、9.1、10.2
     - _Requirements: 2.7, 2.8_
 
