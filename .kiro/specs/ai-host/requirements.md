@@ -79,7 +79,7 @@
 4. THE Bot_Service SHALL submit the Bot_Drawing between 1 and 5 seconds after the triggering human Drawing is accepted, so that the response feels considered rather than instantaneous.
 5. IF a Room contains no Bot_Participant, THEN THE Bot_Service SHALL NOT submit a Bot_Drawing for that Room.
 6. THE Bot_Service SHALL submit at most one Bot_Drawing per accepted human Drawing, so that a burst of human Drawings does not cause an unbounded number of Bot_Drawings.
-7. Each Prepared_Drawings file SHALL conform to the existing Drawing size limit (`MAX_IMAGE_DATA_CHARS` base64 characters, `MAX_IMAGE_SIDE_PX` pixels per side) and SHALL use about 4 colors, so that a Bot_Drawing needs no run-time resizing.
+7. Each Prepared_Drawings file SHALL conform to the existing Drawing size limit (`MAX_IMAGE_DATA_CHARS` base64 characters, `MAX_IMAGE_SIDE_PX` pixels per side) and SHALL use at most the app's 8 pen colors, so that a Bot_Drawing needs no run-time resizing.
 8. THE repository SHALL include at least 8 Prepared_Drawings files covering at least 6 distinct subject tags, and every file SHALL be drawn by the project team (no third-party artwork).
 9. THE Prepared_Drawings data SHALL be exported only through the subpath `@doodle-nearby/core/bot-drawings`, THE main entry point of `packages/core` SHALL NOT export or import the data, and THE web application SHALL NOT import the subpath, so that the data is not part of the web bundle.
 

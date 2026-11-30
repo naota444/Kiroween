@@ -350,7 +350,7 @@ export function pickBotDrawing(
 export { BOT_DRAWINGS } from './generated.js';
 ```
 
-**事前の絵の仕様**(決定事項 10): チームが手描きした PNG。縦横 512px 以下、4色程度、1枚 `MAX_IMAGE_DATA_CHARS`(30,000 文字)以下の base64、最低8枚、タグは最低6種類(仮のタグ: cat、dog、house、tree、sun、flower、fish、car、star、heart、face)。
+**事前の絵の仕様**(決定事項 10): チームが手描きした PNG。縦横 512px 以下、8色まで(アプリのペンの色)、1枚 `MAX_IMAGE_DATA_CHARS`(30,000 文字)以下の base64、最低8枚、タグは最低6種類(仮のタグ: cat、dog、house、tree、sun、flower、fish、car、star、heart、face)。
 
 **読み込み方**: 実行時にファイルを読まない。`generated.ts` の定数を `import { BOT_DRAWINGS } from '@doodle-nearby/core/bot-drawings'` で読む。`local-server`(Node)と Lambda(esbuild のバンドルに入る)だけが import する。`apps/web` は import しない。`packages/core/src/index.ts` と `apps/web/src` が `bot-drawings` を参照しないことは、`tests/repo/ai-host-boundaries.test.ts` が検査する(要件 7.7)。
 
@@ -765,7 +765,7 @@ aws-deploy のステージのスロットリング(20 req/秒、バースト 40)
 | 7 | Lambda ではボットの絵の送信(1〜5秒後)を、ハンドラーの応答を返す前に待つ(`scheduleDelay` の Lambda 向け実装)。Lambda は応答後に処理を続けられないため |
 | 8 | `local-server` は `AI_MODE` を読まず、常に `MockAiHost` を使う(**ユーザー確認済み**)。テストで誤って Bedrock を呼ばないようにする |
 | 9 | 不適切な絵への応答は、モデル自身に `safe: false` の判定とコメント抑制をさせる(別のテキスト分類器を足さない)。**Bedrock Guardrails は使わない**(ユーザー確認済み) |
-| 10 | ボットの絵は、チームが手描きする: 縦横 512px 以下、4色程度、最低8枚、最低6タグ。タグ(cat、dog、house、tree、sun、flower、fish、car、star、heart、face、other)は仮の案のまま使う(ユーザー確認済み) |
+| 10 | ボットの絵は、チームが手描きする: 縦横 512px 以下、8色まで(アプリのペンの色)、最低8枚、最低6タグ。タグ(cat、dog、house、tree、sun、flower、fish、car、star、heart、face、other)は仮の案のまま使う(ユーザー確認済み)。色数は、2026-11-30 にアプリのペンが 8 色(PNG は 4-bit のパレット)になったため、「4色程度」から変えた |
 | 11 | Bedrock のオンデマンド呼び出しクオータ(20 リクエスト/分)は Service Quotas から引き上げられないため、そのまま受け入れる。超えた呼び出しは `{ ok: false }` で静かに失敗する(ユーザー確認済み) |
 | 12 | AI の確保は、部屋の間隔とシステム全体の1日の上限を1つの原子的な操作 `claimAiSlot` にする。日次上限の既定は 2,000 回、環境変数 `AI_DAILY_CAP`(0〜100,000)で変更できる。`MemoryRoomStore` は同期的に、DynamoDB は `TransactWriteItems`(部屋の項目と日次カウンター項目の条件付き更新)で実装し、契約テストに含める。拒否はどちらも消費しない。呼び出しが後で失敗しても回数は戻さない |
 | 13 | 日次上限に達したとき: Bedrock を呼ばない。ボットはランダムな事前の絵で返す。`ai_comment` は送らず、固定のコメントも送らない(決定事項 4 と同じ理由)。ログに `ai_daily_cap_reached` を1行出す。翌 UTC 日に自動で復帰する |
