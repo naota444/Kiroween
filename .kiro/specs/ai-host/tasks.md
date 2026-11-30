@@ -266,7 +266,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd run synth -w infra`(Docker なし、認証情報なしで通る)、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd test`
     - _Requirements: 5.5, 5.6, 5.9, 6.4_
 
-  - [ ] 8.2 CDK のアサーションテストを書く(必須⑥。aws-deploy の要件 12.6)
+  - [x] 8.2 CDK のアサーションテストを書く(必須⑥。aws-deploy の要件 12.6)
     - 前提: タスク 8.1
     - 触るファイル(新規): `infra/lib/api-stack.ai-host.test.ts`(aws-deploy の 5.4 のファイルは変えない)
     - 確認する点: ハンドラーの IAM ポリシーに `bedrock:InvokeModel` があり、そのリソースがちょうど `arn:aws:bedrock:<Region>::foundation-model/amazon.nova-lite-v1:0` で、Bedrock のどのステートメントにも `*` がない(ほかの Bedrock のアクションがない)。環境変数 `AI_MODE`(`bedrock`)、`AI_MODEL_ID`、`AI_DAILY_CAP`(`2000`)がある。Bedrock のリソース(guardrail、provisioned throughput、custom model、inference profile)が作られない。テーブルへの権限に `TransactWriteItems` が使う `UpdateItem` が含まれる(12.3)。Region がコードに固定されていない。タイムアウトが 15 秒以下
