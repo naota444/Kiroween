@@ -2,7 +2,6 @@ import type { ClientMessage, ParticipantIdentity } from '@doodle-nearby/core';
 import { MAX_PARTICIPANTS } from '@doodle-nearby/core';
 import { LABELS } from '../labels.js';
 import type { AppAction, BoardDrawing } from '../state/app-state.js';
-import '../styles/room.css';
 import { CanvasPad } from './canvas-pad.js';
 import { SharedBoard } from './shared-board.js';
 
@@ -29,29 +28,34 @@ export function RoomScreen({
 }: Props) {
   return (
     <div className="room-screen">
-      {/* ヘッダー */}
-      <header className="room-screen__header">
-        <span className="room-screen__code">{roomCode}</span>
-        <span className="room-screen__participants">
-          {participants.length}/{MAX_PARTICIPANTS}
-        </span>
-        <button className="btn btn--secondary" onClick={() => onAction({ type: 'left_room' })}>
-          {LABELS.leave}
-        </button>
-      </header>
+      {/* 上画面: ヘッダーと共有ボード */}
+      <section className="screen screen--top">
+        <header className="room-screen__header">
+          <span className="room-screen__code">{roomCode}</span>
+          <span className="room-screen__participants">
+            {participants.length}/{MAX_PARTICIPANTS}
+          </span>
+          <button className="btn btn--secondary" onClick={() => onAction({ type: 'left_room' })}>
+            {LABELS.leave}
+          </button>
+        </header>
+        <div className="room-screen__board">
+          <SharedBoard drawings={drawings} you={you} />
+        </div>
+      </section>
 
-      {/* 共有ボード（上半分） */}
-      <div className="room-screen__board">
-        <SharedBoard drawings={drawings} you={you} />
-      </div>
+      {/* 2画面の間の折りたたみ部分(飾り) */}
+      <div className="hinge" aria-hidden="true" />
 
-      {/* キャンバス（下半分） */}
-      <CanvasPad
-        roomId={roomId}
-        sendStatus={sendStatus}
-        onAction={onAction}
-        onSendMessage={onSendMessage}
-      />
+      {/* 下画面: 額縁つきのキャンバスとツールバー */}
+      <section className="screen screen--bottom">
+        <CanvasPad
+          roomId={roomId}
+          sendStatus={sendStatus}
+          onAction={onAction}
+          onSendMessage={onSendMessage}
+        />
+      </section>
     </div>
   );
 }

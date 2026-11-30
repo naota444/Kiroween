@@ -1,7 +1,6 @@
 import type { ParticipantIdentity } from '@doodle-nearby/core';
 import { useEffect, useRef, useState } from 'react';
 import type { BoardDrawing } from '../state/app-state.js';
-import '../styles/board.css';
 import { LABELS } from '../labels.js';
 import { NameTag } from './name-tag.js';
 

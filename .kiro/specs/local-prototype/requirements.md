@@ -68,7 +68,7 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
 
 #### Acceptance Criteria
 
-1. THE Canvas_Pad SHALL provide exactly 3 pen colors, and exactly 1 pen color and 1 stroke width SHALL be selected at any time.
+1. THE Canvas_Pad SHALL provide exactly 8 pen colors, and exactly 1 pen color and 1 stroke width SHALL be selected at any time.
 2. THE Canvas_Pad SHALL provide exactly 2 stroke widths, and the selected width SHALL also apply to the eraser.
 3. THE Canvas_Pad SHALL provide an eraser, a clear-all button, and a send button.
 4. WHEN a participant opens the Canvas_Pad, THE Canvas_Pad SHALL start with the pen tool selected, the first pen color selected, the thinner stroke width selected, and no drawn content.

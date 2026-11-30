@@ -1,0 +1,115 @@
+/* レトロ調のデザイントークン。色・線・フォントはここだけで決める */
+:root {
+  /* 筐体(本体の外装) */
+  --shell: #d3d6d9;
+  --shell-hi: #eef0f2;
+  --shell-lo: #9ba1a8;
+  --bezel: #2c2f36;
+  --ink: #22252b;
+
+  /* LCD 調の画面(上画面、入口、接続切断) */
+  --lcd: #c9d5a6;
+  --lcd-hi: #dbe5bd;
+  --lcd-lo: #9fb07c;
+  --lcd-ink: #2d3a1c;
+
+  /* 紙と台紙と額縁 */
+  --paper: #fff;
+  --mat: #3b3f47;
+  --wood: #8a6a3b;
+  --wood-dark: #5e4726;
+
+  /* ボタン */
+  --btn: #e6e8ea;
+  --btn-hi: #fff;
+  --btn-lo: #a4aab1;
+  --blue: #2f6fd3;
+  --blue-hi: #6a9bea;
+  --blue-lo: #1c4590;
+  --danger: #9b1c14;
+
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Courier New', monospace;
+  --tap: 44px;
+  --bevel: 3px;
+}
+
+/*
+ * 共通のボタン。角の立った縁と段つきの影で、押すと凹む。
+ * 色は --face / --hi / --lo で差し替える。
+ */
+.btn,
+.keypad__key,
+.toolbar__tool,
+.room-card {
+  --face: var(--btn);
+  --hi: var(--btn-hi);
+  --lo: var(--btn-lo);
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0 12px;
+  font: 700 13px/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: var(--face);
+  border: var(--bevel) solid var(--ink);
+  border-radius: 4px;
+  box-shadow:
+    inset calc(var(--bevel) * -1) calc(var(--bevel) * -1) 0 var(--lo),
+    inset var(--bevel) var(--bevel) 0 var(--hi),
+    0 var(--bevel) 0 var(--ink);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn:active:not(:disabled),
+.keypad__key:active:not(:disabled),
+.toolbar__tool:active:not(:disabled),
+.room-card:active:not(:disabled) {
+  box-shadow:
+    inset var(--bevel) var(--bevel) 0 var(--lo),
+    inset calc(var(--bevel) * -1) calc(var(--bevel) * -1) 0 var(--hi);
+}
+
+/* 動きを減らす設定の人には、押したときに沈む動きを付けない */
+@media (prefers-reduced-motion: no-preference) {
+  .btn:active:not(:disabled),
+  .keypad__key:active:not(:disabled),
+  .toolbar__tool:active:not(:disabled),
+  .room-card:active:not(:disabled) {
+    transform: translateY(2px);
+  }
+}
+
+.btn:disabled,
+.keypad__key:disabled,
+.toolbar__tool:disabled,
+.room-card:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn:focus-visible,
+.keypad__key:focus-visible,
+.toolbar__tool:focus-visible,
+.room-card:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.btn--primary {
+  --face: var(--blue);
+  --hi: var(--blue-hi);
+  --lo: var(--blue-lo);
+
+  color: #fff;
+}
+
+.btn--secondary {
+  --face: var(--btn);
+}
