@@ -177,19 +177,26 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd run build`。local-server を起動し、使い捨ての一時ディレクトリを `--out` に指定して手元で1回動かし、保存されること(リポジトリに絵が残らないこと)を確認する
     - _Requirements: 2.7, 2.8_
 
+  - [x] 4.3 主題を5つ足す(umbrella、balloon、apple、bird、rocket)
+    - 背景: 所有者がアプリで描いた絵に、主題の一覧にないものがあった(2026-12-01。design の決定事項 10)。一覧は、今の 11 種類(cat、dog、house、tree、sun、flower、fish、car、star、heart、face)と `other` に、`umbrella`、`balloon`、`apple`、`bird`、`rocket` を足す。今の主題と `other` は消さない
+    - 触るファイル: `packages/core/src/ai-host.ts`(`AiHostSubject`)、`packages/core/scripts/generate-bot-drawings.ts`(`BOT_SUBJECTS`。`other` は含めないまま)、`backend/lambdas/src/ai/bedrock-ai-host.ts`(`SUBJECTS`。プロンプトの選択肢)、`packages/core/assets/bot-drawings/README.md`(主題の一覧)、関係するテスト
+    - テスト: 足した5つが、`manifest.json` の主題として生成スクリプトに受け付けられる(`other` は引き続き拒否される)、`BedrockAiHost` が返す `subject` として受け付けられ(`other` に置き換えられない)、システムプロンプトの選択肢に含まれる、`pickBotDrawing` が足した主題の絵を選べる
+    - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd run build`
+    - _Requirements: 2.2, 2.3_
 - [ ] 5. 【人の作業・待つ】手描きの絵
-  - [ ] 5.1 【人の作業】チームが絵を描いて、リポジトリに入れる
+  - [x] 5.1 【人の作業】チームが絵を描いて、リポジトリに入れる
     - **AI は実行しない。完了(絵のファイルがブランチに入ったこと)を待つ。** 4.1 の `README.md` の仕様に従う
     - アプリで描き、4.2 のスクリプトで保存する(手で PNG を作ってもよい)
-    - 8 枚以上、少なくとも 6 種類の主題(例: cat、dog、house、tree、sun、flower、fish、car、star、heart、face)。縦横 512px 以下、8 色まで、PNG で約 22KB 以下。チームの誰かが描いたもので、第三者の絵や生成 AI の画像を使わない
+    - 8 枚以上、少なくとも 6 種類の主題(例: cat、dog、house、tree、sun、flower、fish、car、star、heart、face、umbrella、balloon、apple、bird、rocket)。縦横 512px 以下、8 色まで、PNG で約 22KB 以下。チームの誰かが描いたもので、第三者の絵や生成 AI の画像を使わない
     - 置き場: `packages/core/assets/bot-drawings/*.png` と `packages/core/assets/bot-drawings/manifest.json`
     - 触るファイル: 上記の PNG と `manifest.json` だけ(コードは触らない)
     - 完了の確認: PNG が 8 つ以上あり、`manifest.json` に主題が書かれている
+    - **結果(2026-12-01)**: `001.png`〜`011.png` の 11 枚(主題は11種類: cat、umbrella、balloon、apple、bird、rocket、tree、sun、star、heart、flower)。所有者がアプリで描いた。`manifest.json` に主題を書き、`npm run gen:bot-drawings -w packages/core` が規則を満たすことを確かめた(生成物は 5.2 で commit する)。最初に 001〜008 の 8 枚、あとで 009〜011 の 3 枚を足した
     - この作業が終わるまで進められないタスク: 5.2、6.1、7.3、9.1、10.2
     - _Requirements: 2.7, 2.8_
 
   - [ ] 5.2 絵を取り込み、サブパス `@doodle-nearby/core/bot-drawings` を公開する(必須⑦)
-    - 前提: タスク 4.1、5.1
+    - 前提: タスク 4.1、4.3、5.1
     - 触るファイル: `packages/core/src/bot-drawings/generated.ts`、`packages/core/src/bot-drawings/index.ts`(どちらも `npm run gen:bot-drawings -w packages/core` で生成。**手で編集しない**。コミットする)、`packages/core/package.json`(`exports` に `./bot-drawings` を足す。`.` と `./testing` は変えない)、`packages/core/src/bot-drawings.test.ts`(新規)
     - `exports` は、設計のとおり `types` / `import` / `default` を `./dist/bot-drawings/index.*` に向ける
     - テスト: `BOT_DRAWINGS` が 8 件以上、主題が 6 種類以上、各 `imageData` が `MAX_IMAGE_DATA_CHARS` 以下で `isAcceptableForAi` が真(縦横 512px 以下)、`assets/bot-drawings/` から再生成した結果がコミット済みの `generated.ts` と一致する(PNG だけ直して生成を忘れると落ちる)
@@ -326,7 +333,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
 {
   "waves": [
     { "id": 0, "tasks": ["1.1", "1.2", "4.1", "5.1"] },
-    { "id": 1, "tasks": ["1.3", "2.1", "4.2", "5.2", "7.1", "7.2"] },
+    { "id": 1, "tasks": ["1.3", "2.1", "4.2", "4.3", "5.2", "7.1", "7.2"] },
     { "id": 2, "tasks": ["2.2", "2.3", "3.1", "7.4", "10.1"] },
     { "id": 3, "tasks": ["3.2"] },
     { "id": 4, "tasks": ["3.3"] },

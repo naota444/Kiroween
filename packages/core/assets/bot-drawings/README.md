@@ -15,7 +15,7 @@ The bot in a room answers a person's drawing with one of the pictures in this fo
 
 Pick one subject for each picture from this list:
 
-`cat`, `dog`, `house`, `tree`, `sun`, `flower`, `fish`, `car`, `star`, `heart`, `face`
+`cat`, `dog`, `house`, `tree`, `sun`, `flower`, `fish`, `car`, `star`, `heart`, `face`, `umbrella`, `balloon`, `apple`, `bird`, `rocket`
 
 The bot uses the subject to answer with a picture on the same subject when it can, and with a random one otherwise.
 
