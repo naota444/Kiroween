@@ -274,7 +274,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd test`、`npm.cmd run synth -w infra`、`npm.cmd run lint`、`npm.cmd run typecheck`
     - _Requirements: 5.9_
 
-  - [ ] 8.3 `docs/deploy.md` に、AI を止める手順を追記する
+  - [x] 8.3 `docs/deploy.md` に、AI を止める手順を追記する
     - 前提: aws-deploy のタスク 6.2(`docs/deploy.md` の作成)が終わっていること
     - 触るファイル: `docs/deploy.md`(英語。追記だけ)
     - 内容(aws-deploy の要件 12.7): AI を即座に止める方法(関数の環境変数 `AI_MODE` を `mock` にする。`aws lambda update-function-configuration` は環境変数を**全体で置き換える**ので、`TABLE_NAME` などほかの値も含めて渡す。次の `cdk deploy` で `bedrock` に戻る。恒久的に止めるには `constants.ts` の `AI_MODE` を変えてデプロイする)。`AI_DAILY_CAP` の変え方。`AI_MODEL_ID` だけを書き換えても、IAM は CDK の定数のモデルだけを許可するため `AccessDeniedException` になること。支出上限を超えると、プロジェクトが止まること。ボットと固定の仮コメントは `mock` でも動くこと
