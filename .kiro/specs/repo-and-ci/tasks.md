@@ -117,6 +117,15 @@
     - `githubOidcProviderArn` を渡したときはプロバイダーを作らないこと、単独の `App` で synth できることも確かめる
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7_
 
+  - [x] 6.4 信頼ポリシーの `sub` を immutable の形式にする(最初の CD の失敗の修正)
+    - 背景: 2026-11-30 の最初の CD が `Not authorized to perform sts:AssumeRoleWithWebIdentity` で失敗した。このリポジトリは GitHub の immutable subject が有効(`gh api repos/naota444/Kiroween/actions/oidc/customization/sub` が `use_immutable_subject: true`)で、トークンの `sub` が `repo:naota444@332404299/Kiroween@1455173037:ref:refs/heads/main` の形になる。信頼ポリシーは古い形式 `repo:naota444/Kiroween:ref:refs/heads/main` を待っていたので、一致しなかった
+    - 触るファイル: `infra/lib/constants.ts`(`GITHUB_OWNER`、`GITHUB_OWNER_ID`、`GITHUB_REPO_NAME`、`GITHUB_REPO_ID` を足す。`GITHUB_REPO` は `owner/repo` のまま、上の2つから作る)、`infra/lib/github-oidc-stack.ts`、`infra/lib/constants.test.ts`、`infra/lib/github-oidc-stack.test.ts`(新規。6.3 の一部。6.3 は任意のまま残し、ほかの確認を足す)
+    - `sub` は `repo:<owner>@<ownerId>/<repo>@<repoId>:ref:refs/heads/<branch>` を、定数から作る。`StringEquals` の完全一致、ワイルドカードなしは変えない
+    - テスト: 信頼ポリシーの `StringEquals` の `sub` が、定数を使わずに書いた文字列 `repo:naota444@332404299/Kiroween@1455173037:ref:refs/heads/main` と完全一致する(`StringLike` でなく、`*` を含まない)。`aud` が `sts.amazonaws.com`。信頼ポリシー全体のスナップショット。`Action` が `sts:AssumeRoleWithWebIdentity` だけ。`MaxSessionDuration` が 3600
+    - デプロイ(所有者の認証情報。実行前に確認する): CD は `GithubOidcStack` を更新しない(`'DoodleNearby*'` だけ)うえに、古い信頼ポリシーのロールは引き受けられない。所有者が `cd infra && npx cdk deploy GithubOidcStack` を実行し、そのあとで CD を再実行して、認証が通ることを確かめる。このタスクではデプロイしない
+    - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run synth -w infra`
+    - _Requirements: 6.3, 6.8_
+
 - [x] 7. 【トラック C】.gitignore
   - [x] 7.1 ルートの `.gitignore` を作る
     - 設計どおりの内容（`node_modules/`、`dist/`、`cdk.out/`、`coverage/`、`*.tsbuildinfo`、`.env`、`.env.*`、`!.env.example`、`.DS_Store`、`Thumbs.db`、`.vscode/`、`.idea/`）。`.kiro` に一致しうるパターンは書かない
@@ -195,7 +204,7 @@
     { "id": 1, "tasks": ["1.2"] },
     { "id": 2, "tasks": ["2"] },
     { "id": 3, "tasks": ["3.1", "6.1", "7.1", "8.1", "9.1", "9.2"] },
-    { "id": 4, "tasks": ["3.2", "3.7", "4.1", "5.1", "6.2", "7.2", "8.2", "9.3"] },
+    { "id": 4, "tasks": ["3.2", "3.7", "4.1", "5.1", "6.2", "6.4", "7.2", "8.2", "9.3"] },
     { "id": 5, "tasks": ["3.3", "4.2", "5.2", "6.3", "7.3", "8.3"] },
     { "id": 6, "tasks": ["3.4"] },
     { "id": 7, "tasks": ["3.5"] },

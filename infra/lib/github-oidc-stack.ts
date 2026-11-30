@@ -1,9 +1,18 @@
 import { CfnOutput, Duration, Stack, type StackProps } from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type { Construct } from 'constructs';
-import { GITHUB_BRANCH, GITHUB_REPO, WEB_BUCKET_PREFIX } from './constants.js';
+import {
+  GITHUB_BRANCH,
+  GITHUB_OWNER,
+  GITHUB_OWNER_ID,
+  GITHUB_REPO_ID,
+  GITHUB_REPO_NAME,
+  WEB_BUCKET_PREFIX,
+} from './constants.js';
 
 const OIDC_HOST = 'token.actions.githubusercontent.com';
+// immutable subject の形式: repo:<owner>@<ownerId>/<repo>@<repoId>:ref:refs/heads/<branch>。完全一致(StringEquals)で使い、ワイルドカードは入れない
+const GITHUB_SUBJECT = `repo:${GITHUB_OWNER}@${GITHUB_OWNER_ID}/${GITHUB_REPO_NAME}@${GITHUB_REPO_ID}:ref:refs/heads/${GITHUB_BRANCH}`;
 const CDK_QUALIFIER = 'hnb659fds'; // CDK 既定のブートストラップ修飾子
 const BOOTSTRAP_ROLE_KINDS = ['deploy', 'file-publishing', 'image-publishing', 'lookup'] as const;
 
@@ -30,7 +39,7 @@ export class GithubOidcStack extends Stack {
         {
           StringEquals: {
             [`${OIDC_HOST}:aud`]: 'sts.amazonaws.com',
-            [`${OIDC_HOST}:sub`]: `repo:${GITHUB_REPO}:ref:refs/heads/${GITHUB_BRANCH}`,
+            [`${OIDC_HOST}:sub`]: GITHUB_SUBJECT,
           },
         },
         'sts:AssumeRoleWithWebIdentity',

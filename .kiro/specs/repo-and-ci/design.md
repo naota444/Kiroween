@@ -24,6 +24,7 @@
 ### 調査で確認した事項
 
 - GitHub OIDC のサブジェクトは、`environment:` を使うジョブでは `repo:OWNER/REPO:environment:NAME` になる。ブランチ push のジョブは `repo:OWNER/REPO:ref:refs/heads/main` になる（[GitHub Docs: OIDC in AWS](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws)）。
+- **immutable subject(2026-11-30 に判明)**: このリポジトリは GitHub の immutable subject が有効で、OIDC トークンの `sub` は `repo:<owner>@<ownerId>/<repo>@<repoId>:ref:refs/heads/<branch>` の形式になる。このリポジトリでは `repo:naota444@332404299/Kiroween@1455173037:ref:refs/heads/main`。確認は `gh api repos/naota444/Kiroween/actions/oidc/customization/sub`(`use_immutable_subject: true`、`sub_claim_prefix: repo:naota444@332404299/Kiroween@1455173037`)。上の `repo:OWNER/REPO:...` は、この設定が無効なときの形式。
 - AWS アカウントには、同じ URL の IAM OIDC プロバイダーを1つしか作れない。既にある場合は ARN を指定して取り込む必要がある。
 - CDK のブートストラップロール（deploy / file-publishing / image-publishing / lookup）は、同じアカウントのプリンシパルから引き受けられる。CDK CLI はこれらのロールを引き受けて動くため、呼び出し側のロールに `sts:AssumeRole` を許可すれば足りる（[AWS CDK Bootstrapping](https://docs.aws.amazon.com/cdk/v2/guide/bootstrapping.html)）。
 - CDK には `iam.OidcProviderNative`（CloudFormation ネイティブの `AWS::IAM::OIDCProvider`）がある。カスタムリソースの Lambda を作らずに済む。実装時に使用中の `aws-cdk-lib` のバージョンで利用できることを確認し、使えない場合は `iam.OpenIdConnectProvider` に切り替える。
@@ -350,7 +351,7 @@ jobs:
 
 ```mermaid
 flowchart LR
-  gh[GitHub Actions ジョブ<br/>sub = repo:naota444/Kiroween:ref:refs/heads/main] -- AssumeRoleWithWebIdentity --> role[GithubActionsRole]
+  gh[GitHub Actions ジョブ<br/>sub = repo:naota444@332404299/Kiroween@1455173037:ref:refs/heads/main] -- AssumeRoleWithWebIdentity --> role[GithubActionsRole]
   provider[OIDC プロバイダー<br/>token.actions.githubusercontent.com] --- role
   role -- sts:AssumeRole --> deploy[cdk-hnb659fds-deploy-role]
   role -- sts:AssumeRole --> fp[cdk-hnb659fds-file-publishing-role]
@@ -389,7 +390,7 @@ const role = new iam.Role(this, 'GithubActionsRole', {
     {
       StringEquals: {
         'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
-        'token.actions.githubusercontent.com:sub': `repo:${repo}:ref:refs/heads/${branch}`,
+        'token.actions.githubusercontent.com:sub': `repo:${owner}@${ownerId}/${repo}@${repoId}:ref:refs/heads/${branch}`,
       },
     },
     'sts:AssumeRoleWithWebIdentity',
@@ -398,7 +399,9 @@ const role = new iam.Role(this, 'GithubActionsRole', {
 });
 ```
 
-- `repo = 'naota444/Kiroween'`、`branch = 'main'` は `infra/lib/constants.ts` の定数。`sub` は `StringEquals` で完全一致にし、ワイルドカードを含めない（要件 6.3）。`StringLike` は使わない。
+- `owner = 'naota444'`、`ownerId = '332404299'`、`repo = 'Kiroween'`、`repoId = '1455173037'`、`branch = 'main'` は `infra/lib/constants.ts` の定数（`GITHUB_OWNER`、`GITHUB_OWNER_ID`、`GITHUB_REPO_NAME`、`GITHUB_REPO_ID`、`GITHUB_BRANCH`）。`sub` は `StringEquals` で完全一致にし、ワイルドカードを含めない（要件 6.3）。`StringLike` は使わない。
+- **`sub` を immutable の形式にした理由（2026-11-30）**: 最初の `owner/repo` 形式（`repo:naota444/Kiroween:ref:refs/heads/main`）の信頼ポリシーでは、最初の CD が `Not authorized to perform sts:AssumeRoleWithWebIdentity` で失敗した。トークンの `sub` が immutable の形式だったため、一致しなかった。immutable subject は、名前ではなく不変の ID（オーナーとリポジトリ）を含むので、オーナー名やリポジトリ名の変更、同じ名前でのリポジトリの作り直しによる、なりすましを防ぐ。ID は `gh api repos/<owner>/<repo>`（`owner.id` と `id`）、または `gh api repos/<owner>/<repo>/actions/oidc/customization/sub` の `sub_claim_prefix` で確認する。ワイルドカードで両方の形式を許すことはしない。
+- この信頼ポリシーを変えるには、`GithubOidcStack` を所有者が自分の認証情報で再デプロイする。CD は `GithubOidcStack` を更新しない（`'DoodleNearby*'` だけ）うえに、古い信頼ポリシーのロールは引き受けられないため。
 - 信頼ポリシーの Action は `sts:AssumeRoleWithWebIdentity` のみ、プリンシパルはこのプロバイダーのみ（要件 6.2）。
 - 別ブランチ、フォーク、Pull Request の `sub` は一致せず、STS が拒否する。ワークフローは認証ステップで失敗し、認証情報を受け取らない（要件 6.8）。CI ワークフローには AWS 認証ステップを置かない。
 - `maxSessionDuration` は 3600 秒（要件 6.4）。
@@ -752,7 +755,7 @@ JSON テキスト（UTF-8）を WebSocket のテキストフレームで送る�
 | Property 6, 7 | プロパティ | `tests/repo/gitignore.test.ts` | 一時ディレクトリで `git init` し、リポジトリの `.gitignore` をコピーして `git check-ignore --no-index` を実行 |
 | 型の排他（2.1, 2.2, 2.11） | 型テスト | `packages/core/src/messages.test-d.ts` または `messages.test.ts` の `expectTypeOf` と `@ts-expect-error` | 共用体のメンバーが厳密、`DrawingSubmit` の両方 null と両方非 null がコンパイルエラー |
 | README の表（2.13, 2.14） | 例示 | `packages/core/src/readme.test.ts` | README の表を読み、`MESSAGE_SPECS` の全行と全フィールドがあること。型を足してレジストリだけ更新漏れがあればコンパイルエラー、README の更新漏れはテスト失敗 |
-| `GithubOidcStack`（6.1〜6.7） | スナップショット + 細かいアサーション | `infra/lib/github-oidc-stack.test.ts` | `Template.fromStack`。プロバイダー1つ（URL、`ClientIdList`）、ロール1つ、信頼ポリシーの `StringEquals` が `aud` と `sub` の完全一致でワイルドカードなし、`MaxSessionDuration: 3600`、マネージドポリシーなし、どの文にも `Action: '*'` がない、Output `GithubActionsRoleArn`。`githubOidcProviderArn` コンテキストありではプロバイダーを作らない |
+| `GithubOidcStack`（6.1〜6.7） | スナップショット + 細かいアサーション | `infra/lib/github-oidc-stack.test.ts` | `Template.fromStack`。プロバイダー1つ（URL、`ClientIdList`）、ロール1つ、信頼ポリシーの `StringEquals` が `aud` と `sub`（immutable の形式 `repo:naota444@332404299/Kiroween@1455173037:ref:refs/heads/main`）の完全一致でワイルドカードなし、`MaxSessionDuration: 3600`、マネージドポリシーなし、どの文にも `Action: '*'` がない、Output `GithubActionsRoleArn`。`githubOidcProviderArn` コンテキストありではプロバイダーを作らない |
 | 他スタックへの非依存（6.7） | 例示 | 同上 | `GithubOidcStack` を単独の `App` で synth できる |
 | CI ワークフロー（4.x） | 構造テスト | `tests/repo/workflows.test.ts` | YAML を読み、トリガー、4ジョブが並列（`needs` なし）、`timeout-minutes <= 15`、`actions/cache` と `hashFiles('package-lock.json')`、`ci-ok` が `if: always()`、`--no-lookups` の使用 |
 | CD ワークフロー（5.x） | 構造テスト | 同上 | 全ジョブに `if: vars.DEPLOY_ENABLED == 'true'`、`permissions.id-token: write`、`secrets.AWS_ACCESS_KEY_ID` などを参照しない、`environment:` がない、`s3_sync` が `web_build` の後にある |
