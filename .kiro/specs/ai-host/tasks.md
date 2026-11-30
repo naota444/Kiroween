@@ -255,7 +255,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`
 
 - [ ] 8. 【CDK】IAM、環境変数、バンドル、CDK のテスト、文書(aws-deploy のタスク 5 が終わった後に行う。aws-deploy の要件 12 の実装は、このグループが受け持つ)
-  - [ ] 8.1 `constants.ts` と `api-stack.ts` に、Bedrock の IAM、環境変数、バンドルの alias を足す
+  - [x] 8.1 `constants.ts` と `api-stack.ts` に、Bedrock の IAM、環境変数、バンドルの alias を足す
     - 前提: aws-deploy のタスク 5.1〜5.5、タスク 7.3、5.2
     - 触るファイル: `infra/lib/constants.ts`、`infra/lib/api-stack.ts`
     - `constants.ts`: `AI_MODEL_ID = 'amazon.nova-lite-v1:0'`、`AI_MODE = 'bedrock'`、`AI_DAILY_CAP = 2000`(文字列で渡す)

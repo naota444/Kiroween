@@ -12,3 +12,10 @@ export const CONNECTION_TTL_SECONDS = 10800;
 export const DATA_STACK_NAME = 'DoodleNearbyDataStack';
 export const API_STACK_NAME = 'DoodleNearbyApiStack';
 export const WEB_STACK_NAME = 'DoodleNearbyWebStack';
+// AI 司会者(Spec「ai-host」。aws-deploy の要件 12)。ハンドラーの環境変数と、IAM の許可するモデルの両方が、この定数から作られる
+// (別のモデルへ切り替えるときは、ここを変えてデプロイする。環境変数だけ変えても、IAM が許可しないので AccessDeniedException になる)
+export const AI_MODEL_ID = 'amazon.nova-lite-v1:0';
+// 'mock' にすると、Bedrock を呼ばない(固定の仮コメント。ボットは動く)。止めるときの手順は docs/deploy.md
+export const AI_MODE = 'bedrock';
+// 1 日(UTC)あたりの AI 呼び出しの上限(システム全体)
+export const AI_DAILY_CAP = 2000;
