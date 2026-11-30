@@ -177,7 +177,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd run build`。local-server を起動し、使い捨ての一時ディレクトリを `--out` に指定して手元で1回動かし、保存されること(リポジトリに絵が残らないこと)を確認する
     - _Requirements: 2.7, 2.8_
 
-  - [ ] 4.3 主題を5つ足す(umbrella、balloon、apple、bird、rocket)
+  - [x] 4.3 主題を5つ足す(umbrella、balloon、apple、bird、rocket)
     - 背景: 所有者がアプリで描いた絵に、主題の一覧にないものがあった(2026-12-01。design の決定事項 10)。一覧は、今の 11 種類(cat、dog、house、tree、sun、flower、fish、car、star、heart、face)と `other` に、`umbrella`、`balloon`、`apple`、`bird`、`rocket` を足す。今の主題と `other` は消さない
     - 触るファイル: `packages/core/src/ai-host.ts`(`AiHostSubject`)、`packages/core/scripts/generate-bot-drawings.ts`(`BOT_SUBJECTS`。`other` は含めないまま)、`backend/lambdas/src/ai/bedrock-ai-host.ts`(`SUBJECTS`。プロンプトの選択肢)、`packages/core/assets/bot-drawings/README.md`(主題の一覧)、関係するテスト
     - テスト: 足した5つが、`manifest.json` の主題として生成スクリプトに受け付けられる(`other` は引き続き拒否される)、`BedrockAiHost` が返す `subject` として受け付けられ(`other` に置き換えられない)、システムプロンプトの選択肢に含まれる、`pickBotDrawing` が足した主題の絵を選べる

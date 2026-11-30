@@ -4,7 +4,13 @@ import path from 'node:path';
 import { format, resolveConfig } from 'prettier';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makePngBytes } from '../src/bot-test-support.js';
-import { BotDrawingsError, generateBotDrawings, run } from './generate-bot-drawings.js';
+import type { AiHostSubject } from '../src/ai-host.js';
+import {
+  BOT_SUBJECTS,
+  BotDrawingsError,
+  generateBotDrawings,
+  run,
+} from './generate-bot-drawings.js';
 
 let dir: string;
 
@@ -161,4 +167,39 @@ describe('run', () => {
     expect(error).toHaveBeenCalledWith(expect.stringContaining('513x8'));
     expect(() => readFileSync(path.join(out, 'generated.ts'))).toThrow();
   });
+});
+
+describe('BOT_SUBJECTS', () => {
+  // AiHostSubject に主題を足すと、ここがコンパイルエラーになる(足し忘れを防ぐ)
+  const ALL: Record<Exclude<AiHostSubject, 'other'>, true> = {
+    cat: true,
+    dog: true,
+    house: true,
+    tree: true,
+    sun: true,
+    flower: true,
+    fish: true,
+    car: true,
+    star: true,
+    heart: true,
+    face: true,
+    umbrella: true,
+    balloon: true,
+    apple: true,
+    bird: true,
+    rocket: true,
+  };
+
+  it('has every subject except "other"', () => {
+    expect([...BOT_SUBJECTS].sort()).toEqual(Object.keys(ALL).sort());
+  });
+
+  it.each(['umbrella', 'balloon', 'apple', 'bird', 'rocket'])(
+    'accepts the subject %s in manifest.json',
+    (subject) => {
+      put('001.png', makePngBytes());
+      manifest({ '001.png': subject });
+      expect(generateBotDrawings(dir).generatedTs).toContain(`subject: '${subject}'`);
+    },
+  );
 });
