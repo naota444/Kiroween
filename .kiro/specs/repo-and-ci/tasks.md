@@ -117,7 +117,7 @@
     - `githubOidcProviderArn` を渡したときはプロバイダーを作らないこと、単独の `App` で synth できることも確かめる
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7_
 
-  - [ ] 6.4 信頼ポリシーの `sub` を immutable の形式にする(最初の CD の失敗の修正)
+  - [x] 6.4 信頼ポリシーの `sub` を immutable の形式にする(最初の CD の失敗の修正)
     - 背景: 2026-11-30 の最初の CD が `Not authorized to perform sts:AssumeRoleWithWebIdentity` で失敗した。このリポジトリは GitHub の immutable subject が有効(`gh api repos/naota444/Kiroween/actions/oidc/customization/sub` が `use_immutable_subject: true`)で、トークンの `sub` が `repo:naota444@332404299/Kiroween@1455173037:ref:refs/heads/main` の形になる。信頼ポリシーは古い形式 `repo:naota444/Kiroween:ref:refs/heads/main` を待っていたので、一致しなかった
     - 触るファイル: `infra/lib/constants.ts`(`GITHUB_OWNER`、`GITHUB_OWNER_ID`、`GITHUB_REPO_NAME`、`GITHUB_REPO_ID` を足す。`GITHUB_REPO` は `owner/repo` のまま、上の2つから作る)、`infra/lib/github-oidc-stack.ts`、`infra/lib/constants.test.ts`、`infra/lib/github-oidc-stack.test.ts`(新規。6.3 の一部。6.3 は任意のまま残し、ほかの確認を足す)
     - `sub` は `repo:<owner>@<ownerId>/<repo>@<repoId>:ref:refs/heads/<branch>` を、定数から作る。`StringEquals` の完全一致、ワイルドカードなしは変えない
