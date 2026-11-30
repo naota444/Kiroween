@@ -234,7 +234,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`
     - _Requirements: 2.4, 5.1, 5.2, 5.3, 6.4, 7.3_
 
-  - [ ] 7.3 ハンドラーと `index.ts` を `createBotRoomServices` に差し替える(必須⑤)
+  - [x] 7.3 ハンドラーと `index.ts` を `createBotRoomServices` に差し替える(必須⑤)
     - 前提: aws-deploy のタスク 4.1〜4.4(特に 4.2、4.3)、タスク 2.1、3.3、5.2、7.1、7.2
     - 触るファイル: `backend/lambdas/src/handler.ts`、`backend/lambdas/src/index.ts`、`backend/lambdas/src/ai/create-bedrock-client.ts`(新規)、`backend/lambdas/src/ai/create-bedrock-client.test.ts`(新規)、`backend/lambdas/src/handler.test.ts`(aws-deploy の 4.4 が作った既存のファイル。追記と、ボットの参加で壊れた既存のケースの修正)、`backend/lambdas/src/index.test.ts`、`infra/lib/api-stack.ts`(**バンドルの `--alias` だけ**。下の注意を参照)
     - `index.ts`(モジュールのスコープ、ウォーム再利用): `AI_MODE`、`AI_MODEL_ID`、`AI_DAILY_CAP` を `process.env` から読む(`parseAiDailyCap`)。`selectAiHost` で `AiHost` を1回だけ作る(`createClient` には `createBedrockClient` を渡す)。`BOT_DRAWINGS` は `@doodle-nearby/core/bot-drawings` から import する。`TABLE_NAME` は引き続き必須

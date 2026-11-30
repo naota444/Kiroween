@@ -1,18 +1,24 @@
-// API Gateway WebSocket 用の Lambda ハンドラー。RoomService を呼ぶだけの薄い層。
+// API Gateway WebSocket 用の Lambda ハンドラー。BotService(RoomService とボット)を呼ぶだけの薄い層。
 // 呼び出し順(要件 3.3〜3.9):
-//   接続状態を読む → handleMessage → 新しい状態を保存 → flusher.flush() → pending を待つ → return
+//   接続状態を読む → handleMessageWithBot → 新しい状態を保存 → flusher.flush()
+//   → pending(送信とボットの絵の待ち)を待つ → もう一度 flusher.flush() → return
 // ログには type・バイト数・エラーコード・接続 ID の先頭 8 文字だけを出す
 // (geohash、部屋番号、imageData、IP は出さない。送信元 IP は読まない)。
 import {
   MAX_MESSAGE_BYTES,
-  RoomService,
+  createBotRoomServices,
   parseClientMessage,
+  type AiHost,
+  type AiSlotLimits,
+  type BotDrawingAsset,
   type Clock,
   type ConnectionState,
   type ErrorCode,
   type OrderRoomSummaries,
+  type RoomService,
   type RoomStore,
 } from '@doodle-nearby/core';
+import { createInlineSchedule, settleAll } from './ai/inline-schedule.js';
 import type { ConnectionStore } from './connection-store.js';
 import { createPorts, type ConnectionSender } from './ports.js';
 
@@ -32,6 +38,14 @@ export type HandlerDeps = {
   random?: () => number;
   newId?: () => string;
   log: (line: string) => void;
+  /** AI 司会者(AI_MODE が bedrock のときだけ Bedrock。それ以外は固定の仮コメント) */
+  aiHost: AiHost;
+  /** ボットが返す事前の絵(@doodle-nearby/core/bot-drawings の BOT_DRAWINGS) */
+  preparedDrawings: readonly BotDrawingAsset[];
+  /** AI を呼ぶ間隔と 1 日の上限。省略すると core の既定(20 秒、2,000 回) */
+  aiLimits?: AiSlotLimits;
+  /** ボットの返信までの待ち(テストで差し替える)。既定は setTimeout */
+  sleep?: (ms: number) => Promise<void>;
 };
 
 const ERROR_TEXT: Partial<Record<ErrorCode, string>> = {
@@ -55,7 +69,20 @@ function errorName(err: unknown): string {
 export function createWsHandler(
   deps: HandlerDeps,
 ): (event: WsEvent) => Promise<{ statusCode: number }> {
-  const { store, connections, sender, orderRooms, clock, random, newId, log } = deps;
+  const {
+    store,
+    connections,
+    sender,
+    orderRooms,
+    clock,
+    random,
+    newId,
+    log,
+    aiHost,
+    preparedDrawings,
+    aiLimits,
+    sleep,
+  } = deps;
 
   return async (event) => {
     const { routeKey, connectionId, domainName, stage } = event.requestContext;
@@ -77,13 +104,22 @@ export function createWsHandler(
       pending,
       log,
     });
-    const roomService = new RoomService({
+    // ボットの返信(1〜5 秒後)は、応答を返す前に待つ(Lambda は応答の後に処理を続けられないため)。
+    // 待ちの Promise は、送信の完了待ちと同じ pending に積む
+    const inline = createInlineSchedule({ pending, ...(sleep !== undefined ? { sleep } : {}) });
+    // RoomService と BotService は、このファクトリだけで作る(bot: 宛の送信は、ここで捨てられる)
+    const { roomService, botService } = createBotRoomServices({
       store,
       ports,
       orderRooms,
       clock,
       ...(random !== undefined ? { random } : {}),
       ...(newId !== undefined ? { newId } : {}),
+      aiHost,
+      preparedDrawings,
+      ...(aiLimits !== undefined ? { aiLimits } : {}),
+      scheduleDelay: inline.scheduleDelay,
+      log,
     });
     ref.service = roomService;
 
@@ -104,7 +140,7 @@ export function createWsHandler(
         const state = await connections.get(connectionId);
         if (state !== null) {
           try {
-            await roomService.handleDisconnect(state);
+            await botService.handleDisconnectWithBot(state);
           } finally {
             // handleDisconnect が投げても、接続状態は必ず消す
             await connections.delete(connectionId);
@@ -135,8 +171,8 @@ export function createWsHandler(
               };
               let next = state;
               try {
-                // 2. handleMessage(この間 roomsChanged は記録だけ)
-                next = await roomService.handleMessage(state, parsed.value);
+                // 2. handleMessageWithBot(この間 roomsChanged は記録だけ。ボットの参加・返信もここ)
+                next = await botService.handleMessageWithBot(state, parsed.value);
               } finally {
                 // 3. 新しい状態を保存(handleMessage が投げたときは読んだ状態を保存)
                 await connections.put(next, clock.now());
@@ -157,15 +193,21 @@ export function createWsHandler(
       }
     } finally {
       // 4. 保存のあとに一覧を再送する(失敗しても続ける)
-      try {
-        await flusher.flush();
-      } catch (err) {
-        log(`flush failed code=${errorName(err)} conn=${id}`);
-      }
-      // 5. 送信の完了を待つ(Lambda は return すると凍結されるため)
-      await Promise.allSettled(pending);
+      const flushList = async (): Promise<void> => {
+        try {
+          await flusher.flush();
+        } catch (err) {
+          log(`flush failed code=${errorName(err)} conn=${id}`);
+        }
+      };
+      await flushList();
+      // 5. 送信の完了と、ボットの絵の待ちを待つ(Lambda は return すると凍結されるため)。
+      //    待っている間に増えた処理(ボットの絵の送信)も待つ
+      await settleAll(pending);
+      // 6. ボットの絵などで増えた一覧の変化があれば、もう一度再送する
+      await flushList();
     }
-    // 6. return
+    // 7. return
     return { statusCode: 200 };
   };
 }
