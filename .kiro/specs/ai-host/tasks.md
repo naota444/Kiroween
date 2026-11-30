@@ -197,9 +197,9 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
 
   - [ ] 5.2 絵を取り込み、サブパス `@doodle-nearby/core/bot-drawings` を公開する(必須⑦)
     - 前提: タスク 4.1、4.3、5.1
-    - 触るファイル: `packages/core/src/bot-drawings/generated.ts`、`packages/core/src/bot-drawings/index.ts`(どちらも `npm run gen:bot-drawings -w packages/core` で生成。**手で編集しない**。コミットする)、`packages/core/package.json`(`exports` に `./bot-drawings` を足す。`.` と `./testing` は変えない)、`packages/core/src/bot-drawings.test.ts`(新規)
+    - 触るファイル: `packages/core/src/bot-drawings/generated.ts`、`packages/core/src/bot-drawings/index.ts`(どちらも `npm run gen:bot-drawings -w packages/core` で生成。**手で編集しない**。コミットする)、`packages/core/package.json`(`exports` に `./bot-drawings` を足す。`.` と `./testing` は変えない)、`packages/core/src/bot-drawings.test.ts`(新規。データの検査)、`packages/core/scripts/bot-drawings-generated.test.ts`(新規。再生成の一致の検査。`src` のテストから `scripts/` を import すると、`packages/core/tsconfig.json` の `rootDir: src` を超えて `tsc -b` が失敗するため、`scripts/` に置く)、`vitest.shared.ts`(テストで `@doodle-nearby/core/bot-drawings` を `src` から解決する別名を、`@doodle-nearby/core` の前に足す。別名は文字列の前方一致で、先に置かないと `src/index.ts/bot-drawings` になってしまう)
     - `exports` は、設計のとおり `types` / `import` / `default` を `./dist/bot-drawings/index.*` に向ける
-    - テスト: `BOT_DRAWINGS` が 8 件以上、主題が 6 種類以上、各 `imageData` が `MAX_IMAGE_DATA_CHARS` 以下で `isAcceptableForAi` が真(縦横 512px 以下)、`assets/bot-drawings/` から再生成した結果がコミット済みの `generated.ts` と一致する(PNG だけ直して生成を忘れると落ちる)
+    - テスト: `bot-drawings.test.ts` で、`BOT_DRAWINGS` が 8 件以上、主題が 6 種類以上、各 `imageData` が `MAX_IMAGE_DATA_CHARS` 以下で `isAcceptableForAi` が真(縦横 512px 以下)。`bot-drawings-generated.test.ts` で、`assets/bot-drawings/` から再生成した結果がコミット済みの `generated.ts` と一致する(PNG だけ直して生成を忘れると落ちる)
     - `packages/core/src/index.ts` に `bot-drawings` の export や import を足さない
     - 完了の確認: `npm.cmd run build`、`npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`。`apps/web` のビルド(`npm.cmd run build -w apps/web`)の出力に、絵のデータが入っていないこと(サイズが増えていない)
     - _Requirements: 2.7, 2.8, 2.9_
