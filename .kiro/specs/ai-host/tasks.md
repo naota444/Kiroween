@@ -205,7 +205,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - _Requirements: 2.7, 2.8, 2.9_
 
 - [ ] 6. 【local-server】`BotService` と `MockAiHost` を使う
-  - [ ] 6.1 `server.ts` を `createBotRoomServices` に差し替える
+  - [x] 6.1 `server.ts` を `createBotRoomServices` に差し替える
     - 前提: タスク 3.3、5.2
     - 触るファイル: `apps/local-server/src/server.ts`、`apps/local-server/src/server.test.ts`(既存。追記と、ボットの参加で壊れた既存のケースの修正)
     - `RoomService` を直接作らず、`createBotRoomServices` を使う。`aiHost` は常に `new MockAiHost()`(`AI_MODE` と `AI_DAILY_CAP` を読まない)。`preparedDrawings` は `@doodle-nearby/core/bot-drawings` の `BOT_DRAWINGS`。`message` の処理を `botService.handleMessageWithBot`、`close` の処理を `botService.handleDisconnectWithBot` に差し替え、`createLocalServer().close()` から `botService.dispose()` を呼ぶ(保留中のタイマーでプロセスが終わらなくなるのを防ぐ)。既存の全体のキューは変えない
