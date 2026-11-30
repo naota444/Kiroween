@@ -27,10 +27,12 @@ body {
   height: 100dvh;
 }
 
-/* 筐体の外装。この中に画面が入る */
+/* 筐体の外装。この中に画面が入る。PC では幅 430px までの縦長にして、画面の中央に出す(外側は html, body の var(--shell))。スマホは幅が 430px 以下なので変わらない */
 .app {
   width: 100%;
+  max-width: 430px;
   height: 100%;
+  margin: 0 auto;
   padding: 6px;
   background: var(--shell);
 }
@@ -55,12 +57,12 @@ body {
   max-width: 320px;
 }
 
-/* 横向きのときは縦向きを促す全画面メッセージだけを出す */
+/* タッチ操作の端末(スマホ)が横向きのときだけ、縦向きを促す全画面メッセージを出す。PC(pointer: fine)の横長の画面には出さない */
 .landscape-warning {
   display: none;
 }
 
-@media (orientation: landscape) {
+@media (orientation: landscape) and (pointer: coarse) {
   .landscape-warning {
     position: fixed;
     inset: 0;

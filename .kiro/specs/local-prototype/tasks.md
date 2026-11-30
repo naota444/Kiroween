@@ -472,6 +472,15 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`。見た目は PC とスマホで目視する
     - _Requirements: 1.1, 1.2, 2.1, 2.9_
 
+  - [x] 6.5 PC の横長の画面でも使えるようにする
+    - 触るファイル: `apps/web/src/styles.css`、`apps/web/src/styles.test.ts`(新規)
+    - 横向きのメッセージ `.landscape-warning` を出す条件を `(orientation: landscape) and (pointer: coarse)` にする(タッチ操作の端末だけ)。PC(`pointer: fine`)では出さない。理由は design の 8.1「向き」のとおり(PC の画面は普通は横長で、PC でも使うため)
+    - `.app` に `max-width: 430px` と `margin: 0 auto` を付けて、PC では幅 430px までの縦長の画面を中央に出す。外側(`html`、`body`)の背景は今の `var(--shell)` のままにする。スマホは幅が 430px 以下なので、見た目は変わらない
+    - 上下の画面の比(1:1。要件 1.1)、額縁、パレットは変えない。幅 430px、高さが PC の画面の高さのときに、共有ボードとキャンバスが崩れないことを、ブラウザで目視する
+    - テスト: `styles.css` の文字列を検査する(jsdom はメディアクエリとレイアウトを計算しないため)。`.landscape-warning` を表示する規則が `(orientation: landscape) and (pointer: coarse)` の中にだけあること、`(orientation: landscape)` だけの規則がないこと、`.app` に `max-width: 430px` と `margin: 0 auto` があること、`html, body` の背景が `var(--shell)` であること
+    - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`。PC のブラウザ(横長)で画面が出て、部屋の作成と絵の送信ができること。開発者ツールのスマホ表示で、縦は今までどおり、横はメッセージが出ること
+    - _Requirements: 1.1, 1.2_
+
 ## Notes
 
 - タスクに `*` が付いたサブタスクは任意で、日程が厳しいときは省ける。必須のテストは、上の表の6つ(1.4、1.6、3.5、4.6、4.9、4.11)だけである
@@ -505,7 +514,8 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     { "id": 15, "tasks": ["6.1"] },
     { "id": 16, "tasks": ["6.2"] },
     { "id": 17, "tasks": ["6.3"] },
-    { "id": 18, "tasks": ["6.4"] }
+    { "id": 18, "tasks": ["6.4"] },
+    { "id": 19, "tasks": ["6.5"] }
   ]
 }
 ```
