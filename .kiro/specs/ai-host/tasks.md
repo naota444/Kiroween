@@ -183,7 +183,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - テスト: 足した5つが、`manifest.json` の主題として生成スクリプトに受け付けられる(`other` は引き続き拒否される)、`BedrockAiHost` が返す `subject` として受け付けられ(`other` に置き換えられない)、システムプロンプトの選択肢に含まれる、`pickBotDrawing` が足した主題の絵を選べる
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd run build`
     - _Requirements: 2.2, 2.3_
-- [ ] 5. 【人の作業・待つ】手描きの絵
+- [x] 5. 【人の作業・待つ】手描きの絵
   - [x] 5.1 【人の作業】チームが絵を描いて、リポジトリに入れる
     - **AI は実行しない。完了(絵のファイルがブランチに入ったこと)を待つ。** 4.1 の `README.md` の仕様に従う
     - アプリで描き、4.2 のスクリプトで保存する(手で PNG を作ってもよい)
@@ -204,7 +204,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd run build`、`npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`。`apps/web` のビルド(`npm.cmd run build -w apps/web`)の出力に、絵のデータが入っていないこと(サイズが増えていない)
     - _Requirements: 2.7, 2.8, 2.9_
 
-- [ ] 6. 【local-server】`BotService` と `MockAiHost` を使う
+- [x] 6. 【local-server】`BotService` と `MockAiHost` を使う
   - [x] 6.1 `server.ts` を `createBotRoomServices` に差し替える
     - 前提: タスク 3.3、5.2
     - 触るファイル: `apps/local-server/src/server.ts`、`apps/local-server/src/server.test.ts`(既存。追記と、ボットの参加で壊れた既存のケースの修正)
@@ -254,8 +254,8 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - **Validates: Requirements 3.3, 3.4, 3.5**
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`
 
-- [ ] 8. 【CDK】IAM、環境変数、バンドル、CDK のテスト、文書(aws-deploy のタスク 5 が終わった後に行う。aws-deploy の要件 12 の実装は、このグループが受け持つ)
-  - [ ] 8.1 `constants.ts` と `api-stack.ts` に、Bedrock の IAM、環境変数、バンドルの alias を足す
+- [x] 8. 【CDK】IAM、環境変数、バンドル、CDK のテスト、文書(aws-deploy のタスク 5 が終わった後に行う。aws-deploy の要件 12 の実装は、このグループが受け持つ)
+  - [x] 8.1 `constants.ts` と `api-stack.ts` に、Bedrock の IAM、環境変数、バンドルの alias を足す
     - 前提: aws-deploy のタスク 5.1〜5.5、タスク 7.3、5.2
     - 触るファイル: `infra/lib/constants.ts`、`infra/lib/api-stack.ts`
     - `constants.ts`: `AI_MODEL_ID = 'amazon.nova-lite-v1:0'`、`AI_MODE = 'bedrock'`、`AI_DAILY_CAP = 2000`(文字列で渡す)
@@ -266,7 +266,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd run synth -w infra`(Docker なし、認証情報なしで通る)、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd test`
     - _Requirements: 5.5, 5.6, 5.9, 6.4_
 
-  - [ ] 8.2 CDK のアサーションテストを書く(必須⑥。aws-deploy の要件 12.6)
+  - [x] 8.2 CDK のアサーションテストを書く(必須⑥。aws-deploy の要件 12.6)
     - 前提: タスク 8.1
     - 触るファイル(新規): `infra/lib/api-stack.ai-host.test.ts`(aws-deploy の 5.4 のファイルは変えない)
     - 確認する点: ハンドラーの IAM ポリシーに `bedrock:InvokeModel` があり、そのリソースがちょうど `arn:aws:bedrock:<Region>::foundation-model/amazon.nova-lite-v1:0` で、Bedrock のどのステートメントにも `*` がない(ほかの Bedrock のアクションがない)。環境変数 `AI_MODE`(`bedrock`)、`AI_MODEL_ID`、`AI_DAILY_CAP`(`2000`)がある。Bedrock のリソース(guardrail、provisioned throughput、custom model、inference profile)が作られない。テーブルへの権限に `TransactWriteItems` が使う `UpdateItem` が含まれる(12.3)。Region がコードに固定されていない。タイムアウトが 15 秒以下
@@ -274,7 +274,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd test`、`npm.cmd run synth -w infra`、`npm.cmd run lint`、`npm.cmd run typecheck`
     - _Requirements: 5.9_
 
-  - [ ] 8.3 `docs/deploy.md` に、AI を止める手順を追記する
+  - [x] 8.3 `docs/deploy.md` に、AI を止める手順を追記する
     - 前提: aws-deploy のタスク 6.2(`docs/deploy.md` の作成)が終わっていること
     - 触るファイル: `docs/deploy.md`(英語。追記だけ)
     - 内容(aws-deploy の要件 12.7): AI を即座に止める方法(関数の環境変数 `AI_MODE` を `mock` にする。`aws lambda update-function-configuration` は環境変数を**全体で置き換える**ので、`TABLE_NAME` などほかの値も含めて渡す。次の `cdk deploy` で `bedrock` に戻る。恒久的に止めるには `constants.ts` の `AI_MODE` を変えてデプロイする)。`AI_DAILY_CAP` の変え方。`AI_MODEL_ID` だけを書き換えても、IAM は CDK の定数のモデルだけを許可するため `AccessDeniedException` になること。支出上限を超えると、プロジェクトが止まること。ボットと固定の仮コメントは `mock` でも動くこと
@@ -282,15 +282,15 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd run lint`(Prettier が `docs/` を検査する)
     - _Requirements: 6.4_
 
-  - [ ]* 8.4 `docs/judges.md` にボットの説明を追記する
+  - [x]* 8.4 `docs/judges.md` にボットの説明を追記する
     - 前提: aws-deploy のタスク 6.3
     - 触るファイル: `docs/judges.md`(英語。追記だけ)
     - 内容: 1台で試すと、ボットが自動で加わり、絵を送ると返し絵と短い英語のコメントが来ること(Judge_Solo_Mode)。コメントは1つの部屋で約 20 秒に 1 回までで、出ないこともあること
     - 完了の確認: `npm.cmd run lint`
     - _Requirements: 1.1, 2.1, 3.1_
 
-- [ ] 9. 【リポジトリ全体の検査】
-  - [ ] 9.1 `tests/repo/ai-host-boundaries.test.ts` を作る(必須⑦)
+- [x] 9. 【リポジトリ全体の検査】
+  - [x] 9.1 `tests/repo/ai-host-boundaries.test.ts` を作る(必須⑦)
     - 前提: タスク 5.2、6.1、7.3
     - 触るファイル(新規): `tests/repo/ai-host-boundaries.test.ts`
     - 確認する点: ① `packages/core/src/index.ts` と `apps/web/src` が `bot-drawings` を参照しない ② `packages/core/package.json` の `exports` に `./bot-drawings` がある ③ `apps/local-server/src` と `backend/lambdas/src` のテスト以外のファイルが `new RoomService(` と `new BotService(` を含まず、`createBotRoomServices` を使う ④ リポジトリのどのテストも、`@aws-sdk/client-bedrock-runtime` の `ConverseCommand` を実際のクライアントで呼ばない(フェイクのクライアントだけを使う。`bedrock-ai-host.test.ts` が `BedrockRuntimeClient` の型だけを import していることなど、実際の呼び出しがないことを、ソースの検査で確認する) ⑤ `packages/core` の `package.json` に AWS SDK がない
@@ -298,12 +298,17 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - _Requirements: 2.9, 5.3, 5.8, 7.3, 7.7_
 
 - [ ] 10. 【実環境の確認】(所有者の認証情報。どのタスクも実行の前に確認する)
-  - [ ]* 10.1 実際の Bedrock を、絵1〜2枚で単発に呼んで確認する(所有者の認証情報。実行前に確認する)
+  - [x]* 10.1 実際の Bedrock を、絵1〜2枚で単発に呼んで確認する(所有者の認証情報。実行前に確認する)
     - 前提: タスク 5.2、7.1
     - 使い捨てのスクリプト(コミットしない。確認後に削除する)で、`BedrockAiHost` に本物の `BedrockRuntimeClient`(ap-southeast-2)を渡し、チームが描いた絵を 1〜2 枚だけ送る。呼び出しは数回に抑える(1回あたり約 0.0001 USD)
     - 確認する点: `ok: true`、コメントが 40 文字以下の英語、`subject` が絵の主題と合う、`unsafe: false`、レイテンシが 4 秒以内。8 色(4-bit)パレットの PNG が正しく解釈されること(設計の「未確認の点」)
     - 実行前に、所有者に「Bedrock を実際に呼ぶこと」「どの認証情報を使うか」を確認する
     - 完了の確認: `git status` にスクリプトが残っていない
+    - **結果(2026-12-01)**: 所有者の確認の後に実行した(`ap-southeast-2`、`amazon.nova-lite-v1:0`、`maxAttempts: 1`。呼び出しは合計2回。スクリプトは Windows でそのままは動かなかったので、写しで実行した)
+      - `001.png`(期待 `cat`): `ok: true`、`subject` は `cat`(一致)、`unsafe: false`、コメントは `"A cute cat with a tongue out."`(29 文字)、1374 ms
+      - `007.png`(期待 `tree`): `ok: true`、`subject` は `tree`(一致)、`unsafe: false`、コメントは `"A tree with branches."`(21 文字)、1241 ms
+      - ログの行は `type`、`level`、`ok`、`roomId`、`latencyMs` だけで、画像とコメントの文は含まれなかった
+      - 8 色(4-bit)パレットの PNG が正しく解釈され、レイテンシは 4 秒以内、コメントは 40 文字以内の英語だった
     - _Requirements: 3.3, 3.7, 5.4, 5.6_
 
   - [ ] 10.2 デプロイして、公開 URL で1台での体験を確認する(必須⑧。所有者の認証情報。実行前に確認する)
