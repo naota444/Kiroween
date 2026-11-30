@@ -472,7 +472,7 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`。見た目は PC とスマホで目視する
     - _Requirements: 1.1, 1.2, 2.1, 2.9_
 
-  - [ ] 6.5 PC の横長の画面でも使えるようにする
+  - [x] 6.5 PC の横長の画面でも使えるようにする
     - 触るファイル: `apps/web/src/styles.css`、`apps/web/src/styles.test.ts`(新規)
     - 横向きのメッセージ `.landscape-warning` を出す条件を `(orientation: landscape) and (pointer: coarse)` にする(タッチ操作の端末だけ)。PC(`pointer: fine`)では出さない。理由は design の 8.1「向き」のとおり(PC の画面は普通は横長で、PC でも使うため)
     - `.app` に `max-width: 430px` と `margin: 0 auto` を付けて、PC では幅 430px までの縦長の画面を中央に出す。外側(`html`、`body`)の背景は今の `var(--shell)` のままにする。スマホは幅が 430px 以下なので、見た目は変わらない
