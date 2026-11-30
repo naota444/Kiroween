@@ -184,7 +184,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd run build`
     - _Requirements: 2.2, 2.3_
 - [ ] 5. 【人の作業・待つ】手描きの絵
-  - [ ] 5.1 【人の作業】チームが絵を描いて、リポジトリに入れる
+  - [x] 5.1 【人の作業】チームが絵を描いて、リポジトリに入れる
     - **AI は実行しない。完了(絵のファイルがブランチに入ったこと)を待つ。** 4.1 の `README.md` の仕様に従う
     - アプリで描き、4.2 のスクリプトで保存する(手で PNG を作ってもよい)
     - 8 枚以上、少なくとも 6 種類の主題(例: cat、dog、house、tree、sun、flower、fish、car、star、heart、face、umbrella、balloon、apple、bird、rocket)。縦横 512px 以下、8 色まで、PNG で約 22KB 以下。チームの誰かが描いたもので、第三者の絵や生成 AI の画像を使わない
