@@ -60,7 +60,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `git status` に `infra/spike/` が残っていない。`npm.cmd run lint`、`npm.cmd run typecheck`
     - _Requirements: 2.5_
 
-- [ ] 2. 【基盤】依存、定数、S 側の契約テストを使う準備
+- [x] 2. 【基盤】依存、定数、S 側の契約テストを使う準備
   - [x] 2.1 依存と定数を足す
     - 触るファイル: `infra/lib/constants.ts`、`infra/package.json`、`backend/lambdas/package.json`、`package-lock.json`
     - `constants.ts` に追記: `WS_STAGE_NAME = 'ws'`、`TTL_MARGIN_SECONDS = 3600`、`CONNECTION_TTL_SECONDS = 10800`、スタック名 `DATA_STACK_NAME`、`API_STACK_NAME`、`WEB_STACK_NAME`(`DoodleNearbyDataStack` など)
@@ -177,7 +177,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - **Validates: Requirements 3.4, 3.5, 3.8, 3.9, 3.10, 6.4**
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`
 
-- [ ] 5. 【CDK】3つのスタック
+- [x] 5. 【CDK】3つのスタック
   - [x] 5.1 `DoodleNearbyDataStack` を作る
     - 触るファイル: `infra/lib/data-stack.ts`(新規)
     - `Table`: オンデマンド、`pk`/`sk`(S)、TTL 属性 `ttl`、GSI `gsi1`(`gsi1pk`/`gsi1sk`、射影 `ALL`)、AWS 所有キーの暗号化、PITR なし、`deletionProtection: true`、`removalPolicy: RETAIN`。物理名は付けない。スタックに `terminationProtection: true`。出力 `TableName`
@@ -250,10 +250,16 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `aws cloudformation describe-stacks` で3つのスタックが `CREATE_COMPLETE`。`PublicUrl` をブラウザで開いて画面が出る
     - _Requirements: 1.9, 9.4, 9.5, 11.2_
 
-  - [ ] 7.2 公開 URL でスモークテストを実行し、上限を確認する(必須⑥)
+  - [x] 7.2 公開 URL でスモークテストを実行し、上限を確認する(必須⑥)
     - `npm run smoke -- <PublicUrl>` が成功する。実機(スマホ2台、または PC とスマホ)で、部屋の作成、部屋番号での参加、絵の送信を確かめる
     - Lambda の同時実行の上限の申請状況を `GetAccountSettings` で確認し、結果(1,000 のままであること)を所有者に報告する。ステージのスロットリング(20 / 40)が設定されていることを `aws apigatewayv2 get-stage` で確認する
     - 失敗したら、Lambda のログ(`/aws/lambda/…`)を見る。ログに geohash、部屋番号、`imageData` が出ていないことも確認する
+    - **結果(2026-11-30)**:
+      - `npm run smoke -- <PublicUrl>` が成功した(local-prototype 6.5 の修正を再デプロイした後)
+      - 実機(PC とスマホ)で、部屋の作成、部屋番号での参加、絵の送信を確認した(所有者が確認)。最初は PC で横向きのメッセージだけが出たため、local-prototype 6.5(PR #37)で直してから確認した
+      - Lambda の同時実行の上限は 1,000 のまま(`GetAccountSettings`。未予約も 1,000)
+      - ステージ `ws` のスロットリングは 20 / 40(`get-stage`)
+      - ハンドラーのログ(直近2日)に、エラー、geohash、部屋番号、`imageData`、緯度経度は出ていない
     - _Requirements: 10.4, 3.10, 8.2, 8.5_
 
   - [ ] 7.3 CD を有効にして、`cd.yml` で更新できることを確認する(`push` と変数の変更は所有者の指示があるときだけ)
