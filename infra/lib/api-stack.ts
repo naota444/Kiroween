@@ -49,6 +49,11 @@ export class ApiStack extends Stack {
         // core は dist ではなくソースから読む(cdk deploy の前にビルドを要求しない)
         esbuildArgs: {
           '--alias:@doodle-nearby/core': path.join(repoRoot, 'packages/core/src/index.ts'),
+          // ボットの事前の絵のサブパス。上の別名だけだと src/index.ts/bot-drawings になり、解決できない
+          '--alias:@doodle-nearby/core/bot-drawings': path.join(
+            repoRoot,
+            'packages/core/src/bot-drawings/index.ts',
+          ),
         },
       },
     });

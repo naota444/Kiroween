@@ -234,10 +234,11 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`
     - _Requirements: 2.4, 5.1, 5.2, 5.3, 6.4, 7.3_
 
-  - [ ] 7.3 ハンドラーと `index.ts` を `createBotRoomServices` に差し替える(必須⑤)
+  - [x] 7.3 ハンドラーと `index.ts` を `createBotRoomServices` に差し替える(必須⑤)
     - 前提: aws-deploy のタスク 4.1〜4.4(特に 4.2、4.3)、タスク 2.1、3.3、5.2、7.1、7.2
-    - 触るファイル: `backend/lambdas/src/handler.ts`、`backend/lambdas/src/index.ts`、`backend/lambdas/src/ai/create-bedrock-client.ts`(新規)、`backend/lambdas/src/ai/create-bedrock-client.test.ts`(新規)、`backend/lambdas/src/handler.test.ts`(aws-deploy の 4.4 が作った既存のファイル。追記と、ボットの参加で壊れた既存のケースの修正)、`backend/lambdas/src/index.test.ts`
+    - 触るファイル: `backend/lambdas/src/handler.ts`、`backend/lambdas/src/index.ts`、`backend/lambdas/src/ai/create-bedrock-client.ts`(新規)、`backend/lambdas/src/ai/create-bedrock-client.test.ts`(新規)、`backend/lambdas/src/handler.test.ts`(aws-deploy の 4.4 が作った既存のファイル。追記と、ボットの参加で壊れた既存のケースの修正)、`backend/lambdas/src/index.test.ts`、`infra/lib/api-stack.ts`(**バンドルの `--alias` だけ**。下の注意を参照)
     - `index.ts`(モジュールのスコープ、ウォーム再利用): `AI_MODE`、`AI_MODEL_ID`、`AI_DAILY_CAP` を `process.env` から読む(`parseAiDailyCap`)。`selectAiHost` で `AiHost` を1回だけ作る(`createClient` には `createBedrockClient` を渡す)。`BOT_DRAWINGS` は `@doodle-nearby/core/bot-drawings` から import する。`TABLE_NAME` は引き続き必須
+    - **注意(バンドル)**: `index.ts` が `@doodle-nearby/core/bot-drawings` を import すると、`api-stack.ts` の esbuild の別名 `@doodle-nearby/core`(`src/index.ts`)が先に当たって `src/index.ts/bot-drawings` になり、`npm run synth -w infra` が失敗する。そこで、8.1 の「バンドルの alias」の部分だけを、このタスクで先に足す(`--alias:@doodle-nearby/core/bot-drawings`)。IAM、環境変数、`AI_MODE` は 8.1 で足すので、このタスクでは変えない(本番は仮コメントのまま)。8.1 では、alias が入っていることを確かめるだけにする
     - `create-bedrock-client.ts`: `createBedrockClient()` が `new BedrockRuntimeClient({ maxAttempts: 1 })` を返す。**SDK の既定のリトライ(最大 3 回)を使わない**(要件 6.2。リトライは 20 リクエスト/分のクオータを余計に使い、日次の上限の回数にも数えられない)。`region` は指定しない(実行環境の `AWS_REGION` に従う。コードに書かない)。ほかの設定(エンドポイントなど)を足さない
     - `handler.ts`: イベントごとに `createBotRoomServices` を呼ぶ(`ports`、`store` は共有、`aiHost`、`preparedDrawings`、`aiLimits` も共有)。`$default` は `botService.handleMessageWithBot`、`$disconnect` は `botService.handleDisconnectWithBot`。`scheduleDelay` は 7.2 のものを使う。`log` には、許可された項目だけを出す既存のログ関数を渡す。`BotService` が出す `ai_daily_cap_reached`(`type` と `cap` だけ)は、そのままログに出る
     - 順序: 接続状態の読み取り → `handleMessageWithBot` → 新しい状態の保存 → `flusher.flush()` → `pending`(送信の完了待ちとボットの絵の待ち)を `allSettled` で待つ → ボットの絵による一覧の変化のためにもう一度 `flusher.flush()` → `return`。ボットの絵の待ちは最大約 5 秒で、15 秒のタイムアウトに収まる
@@ -260,7 +261,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - `constants.ts`: `AI_MODEL_ID = 'amazon.nova-lite-v1:0'`、`AI_MODE = 'bedrock'`、`AI_DAILY_CAP = 2000`(文字列で渡す)
     - IAM(aws-deploy の要件 12.1): ハンドラーの実行ロールに `bedrock:InvokeModel` を、`arn:aws:bedrock:<スタックの Region>::foundation-model/<AI_MODEL_ID>` の1つだけに許可する(Region は `Aws.REGION` / スタックの Region から作り、コードに書かない)。ほかの Bedrock のアクション、`*` のアクション・リソース、推論プロファイルの ARN、`InvokeModelWithResponseStream` は許可しない
     - 環境変数(12.2): `AI_MODE`、`AI_MODEL_ID`、`AI_DAILY_CAP` を、`constants.ts` の値から渡す
-    - バンドル(12.4): `esbuildArgs` の `--alias` に `@doodle-nearby/core/bot-drawings` → `packages/core/src/bot-drawings/index.ts` を足す(既存の `@doodle-nearby/core` の alias は変えない)。**長いキーが優先されること**を `npm.cmd run synth -w infra` で確認する(`cdk.out` の Lambda アセットに `BOT_DRAWINGS` が1つだけ入る)。優先されなければ、設計の「未確認の点」の代替案(`tsconfig` の `paths`、または直接のファイル import)に切り替え、design に結果を書く(Spec の修正として別コミット)。`@aws-sdk/*` は external のまま
+    - バンドル(12.4): **この alias は、7.3 で先に足した**(`synth` が通るため)。ここでは、alias が入っていることと、バンドルに事前の絵が入ることを確かめる。元の記述: `esbuildArgs` の `--alias` に `@doodle-nearby/core/bot-drawings` → `packages/core/src/bot-drawings/index.ts` を足す(既存の `@doodle-nearby/core` の alias は変えない)。**長いキーが優先されること**を `npm.cmd run synth -w infra` で確認する(`cdk.out` の Lambda アセットに `BOT_DRAWINGS` が1つだけ入る)。優先されなければ、設計の「未確認の点」の代替案(`tsconfig` の `paths`、または直接のファイル import)に切り替え、design に結果を書く(Spec の修正として別コミット)。`@aws-sdk/*` は external のまま
     - タイムアウトが 15 秒以内であることを確認する(12.5。aws-deploy の 5.2 の値を変えない)
     - 完了の確認: `npm.cmd run synth -w infra`(Docker なし、認証情報なしで通る)、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd test`
     - _Requirements: 5.5, 5.6, 5.9, 6.4_

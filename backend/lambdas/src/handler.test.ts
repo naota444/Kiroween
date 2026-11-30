@@ -7,6 +7,12 @@ import {
   neighborCells,
   orderRoomSummaries,
   RoomService,
+  isBotConnectionId,
+  type AiHost,
+  type AiHostInput,
+  type AiHostResult,
+  type AiSlotLimits,
+  type BotDrawingAsset,
   type ConnectionState,
   type RoomList,
   type ServerMessage,
@@ -19,6 +25,26 @@ import { BROADCAST_CONCURRENCY, createPorts, type ConnectionSender } from './por
 
 const BASE = 'u4pruy';
 const IMAGE = 'QUJDREVGR0g9';
+// AI に送れる PNG(署名と IHDR が正しい 1x1)。ボットの事前の絵(テスト用の仮)にも使う
+const PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==';
+const PNG_2 = Buffer.concat([Buffer.from(PNG, 'base64'), Buffer.from([0])]).toString('base64');
+const BOT_ASSETS: BotDrawingAsset[] = [
+  { imageData: PNG_2, subject: 'cat' },
+  { imageData: PNG_2.slice(0, -4) + 'AAAA', subject: 'house' },
+];
+
+/** 呼ばれた回数と入力を記録する偽の AI 司会者 */
+class FakeAiHost implements AiHost {
+  readonly calls: AiHostInput[] = [];
+  constructor(
+    public result: AiHostResult = { ok: true, unsafe: false, comment: 'Nice one!', subject: 'cat' },
+  ) {}
+  async comment(input: AiHostInput): Promise<AiHostResult> {
+    this.calls.push(input);
+    return this.result;
+  }
+}
 
 /** メモリ上の ConnectionStore。includeInRoom が true なら GSI の絞り込みをせず部屋の中の接続も返す */
 class FakeConnectionStore implements ConnectionStore {
@@ -47,12 +73,15 @@ type Sent = { connectionId: string; message: ServerMessage; raw: string };
 /** 送信を記録する偽の送信口。失敗させる接続と、遅延(並行数の計測用)を指定できる */
 function createFakeSender(options: { delayMs?: number } = {}) {
   const sent: Sent[] = [];
+  /** 成功・失敗にかかわらず、post を呼んだ宛先すべて(bot: 宛に呼ばれていないことの確認用) */
+  const attempts: string[] = [];
   const gone = new Set<string>();
   const goneStyle: { value: 'name' | 'status' } = { value: 'name' };
   let inFlight = 0;
   let maxInFlight = 0;
   const sender: ConnectionSender = () => ({
     async post(connectionId, data) {
+      attempts.push(connectionId);
       inFlight += 1;
       maxInFlight = Math.max(maxInFlight, inFlight);
       try {
@@ -75,6 +104,7 @@ function createFakeSender(options: { delayMs?: number } = {}) {
   return {
     sender,
     sent,
+    attempts,
     gone,
     goneStyle,
     maxInFlight: () => maxInFlight,
@@ -82,12 +112,22 @@ function createFakeSender(options: { delayMs?: number } = {}) {
   };
 }
 
-function setup(options: { delayMs?: number } = {}) {
+function setup(
+  options: {
+    delayMs?: number;
+    aiLimits?: AiSlotLimits;
+    aiHost?: FakeAiHost;
+    /** ボットの返信の待ちを、本物の時間で待つ(待つことの確認用)。既定は待たない */
+    realSleepMs?: number;
+  } = {},
+) {
   const store = new MemoryRoomStore();
   const connections = new FakeConnectionStore();
   const fake = createFakeSender(options);
   const clock = createManualClock(1_000_000);
   const logs: string[] = [];
+  const aiHost = options.aiHost ?? new FakeAiHost();
+  const sleeps: number[] = [];
   let n = 0;
   const handler = createWsHandler({
     store,
@@ -97,6 +137,16 @@ function setup(options: { delayMs?: number } = {}) {
     clock,
     newId: () => `id-${(n += 1)}`,
     log: (l) => logs.push(l),
+    aiHost,
+    preparedDrawings: BOT_ASSETS,
+    ...(options.aiLimits ? { aiLimits: options.aiLimits } : {}),
+    // ボットの返信の待ち。待たずに、呼ばれた長さだけを記録する
+    sleep: async (ms) => {
+      sleeps.push(ms);
+      if (options.realSleepMs !== undefined) {
+        await new Promise((r) => setTimeout(r, options.realSleepMs));
+      }
+    },
   });
   const ev = (
     routeKey: string,
@@ -111,7 +161,7 @@ function setup(options: { delayMs?: number } = {}) {
   const connect = (id: string) => handler(ev('$connect', id));
   const send = (id: string, body: unknown, extra: Partial<WsEvent> = {}) =>
     handler(ev('$default', id, body, extra));
-  return { store, connections, fake, handler, logs, ev, connect, send };
+  return { store, connections, fake, handler, logs, ev, connect, send, aiHost, sleeps };
 }
 
 async function roomCodeOf(t: ReturnType<typeof setup>, id: string): Promise<string> {
@@ -121,7 +171,7 @@ async function roomCodeOf(t: ReturnType<typeof setup>, id: string): Promise<stri
 }
 
 describe('createWsHandler', () => {
-  it('create → join by code → drawing: both receive drawing_added', async () => {
+  it('create → join by code → drawing: both receive the drawing and then the bot reply', async () => {
     const t = setup();
     await t.connect('conn-aaaa');
     await t.connect('conn-bbbb');
@@ -132,8 +182,9 @@ describe('createWsHandler', () => {
     expect(roomId).not.toBe('');
     expect(t.connections.states.get('conn-bbbb')?.roomId).toBe(roomId);
     await t.send('conn-aaaa', { type: 'drawing_submit', roomId, imageData: IMAGE, imageKey: null });
+    // 人の絵1枚と、そのあとのボットの絵1枚(同じ呼び出しの中で届く)
     for (const id of ['conn-aaaa', 'conn-bbbb']) {
-      expect(t.fake.to(id).filter((m) => m.type === 'drawing_added')).toHaveLength(1);
+      expect(t.fake.to(id).filter((m) => m.type === 'drawing_added')).toHaveLength(2);
     }
   });
 
@@ -288,6 +339,142 @@ describe('createWsHandler', () => {
   });
 });
 
+describe('createWsHandler with the bot', () => {
+  const botAttempts = (t: ReturnType<typeof setup>) => t.fake.attempts.filter(isBotConnectionId);
+
+  async function createRoomFor(t: ReturnType<typeof setup>, id: string) {
+    await t.connect(id);
+    await t.send(id, { type: 'create_room', geohash: null });
+    const roomId = t.connections.states.get(id)?.roomId ?? '';
+    const code = await roomCodeOf(t, id);
+    return { roomId, code };
+  }
+
+  it('adds the bot when the first person creates a room, and never posts to a bot: connection', async () => {
+    const t = setup();
+    const { roomId } = await createRoomFor(t, 'conn-aaaa');
+    const messages = t.fake.to('conn-aaaa');
+    const joined = messages.find((m) => m.type === 'room_joined');
+    const botJoined = messages.find((m) => m.type === 'participant_joined');
+    if (joined?.type !== 'room_joined' || botJoined?.type !== 'participant_joined') {
+      throw new Error('room_joined or participant_joined is missing');
+    }
+    expect(joined.participants).toHaveLength(1);
+    expect(botJoined.participant).not.toEqual(joined.you);
+    expect(Object.keys(botJoined.participant).sort()).toEqual(['color', 'icon']);
+    // 部屋には、人1人とボット1体
+    const room = await t.store.getRoomById(roomId);
+    expect(room?.participants.filter((p) => isBotConnectionId(p.connectionId))).toHaveLength(1);
+    expect(room?.participants).toHaveLength(2);
+    // ボットは実在の接続ではない: 送信の試みも、接続状態の保存もない
+    expect(botAttempts(t)).toEqual([]);
+    expect([...t.connections.states.keys()].filter(isBotConnectionId)).toEqual([]);
+  });
+
+  it('does not add a second bot when another person joins', async () => {
+    const t = setup();
+    const { code } = await createRoomFor(t, 'conn-aaaa');
+    await t.connect('conn-bbbb');
+    await t.send('conn-bbbb', { type: 'join_by_code', roomCode: code });
+    const joined = t.fake.to('conn-bbbb').find((m) => m.type === 'room_joined');
+    if (joined?.type !== 'room_joined') throw new Error('no room_joined');
+    expect(joined.participants).toHaveLength(3); // 1人目、ボット、2人目
+    expect(botAttempts(t)).toEqual([]);
+  });
+
+  it('after a drawing: the drawing, the ai_comment and the bot reply all arrive before the handler returns', async () => {
+    const t = setup();
+    const { roomId } = await createRoomFor(t, 'conn-aaaa');
+    const botIdentity = (() => {
+      const m = t.fake.to('conn-aaaa').find((x) => x.type === 'participant_joined');
+      return m?.type === 'participant_joined' ? m.participant : undefined;
+    })();
+    t.fake.sent.length = 0;
+    await t.send('conn-aaaa', { type: 'drawing_submit', roomId, imageData: PNG, imageKey: null });
+    const types = t.fake.to('conn-aaaa').map((m) => m.type);
+    expect(types.filter((x) => x === 'drawing_added')).toHaveLength(2);
+    expect(types.filter((x) => x === 'ai_comment')).toHaveLength(1);
+    // 順序: 人の絵 → コメント → ボットの絵
+    expect(types.indexOf('drawing_added')).toBeLessThan(types.indexOf('ai_comment'));
+    expect(types.indexOf('ai_comment')).toBeLessThan(types.lastIndexOf('drawing_added'));
+    const comment = t.fake.to('conn-aaaa').find((m) => m.type === 'ai_comment');
+    expect(comment).toEqual({ type: 'ai_comment', roomId, text: 'Nice one!' });
+    const botDrawing = t.fake.to('conn-aaaa').filter((m) => m.type === 'drawing_added')[1];
+    if (botDrawing?.type !== 'drawing_added') throw new Error('no bot drawing');
+    expect(botDrawing.sender).toEqual(botIdentity);
+    expect(BOT_ASSETS.map((a) => a.imageData)).toContain(botDrawing.imageData);
+    // AI は人の絵の分だけ。ボットの絵は、20 秒の間隔で枠が取れない
+    expect(t.aiHost.calls).toEqual([{ roomId, imageData: PNG }]);
+    // 返信までの待ちは 1〜5 秒
+    expect(t.sleeps).toHaveLength(1);
+    expect(t.sleeps[0]).toBeGreaterThanOrEqual(1000);
+    expect(t.sleeps[0]).toBeLessThanOrEqual(5000);
+    expect(botAttempts(t)).toEqual([]);
+  });
+
+  it('really waits for the bot reply before returning (the Lambda would be frozen otherwise)', async () => {
+    const t = setup({ realSleepMs: 40 });
+    const { roomId } = await createRoomFor(t, 'conn-aaaa');
+    t.fake.sent.length = 0;
+    const started = Date.now();
+    await t.send('conn-aaaa', { type: 'drawing_submit', roomId, imageData: IMAGE, imageKey: null });
+    expect(Date.now() - started).toBeGreaterThanOrEqual(35);
+    expect(t.fake.to('conn-aaaa').filter((m) => m.type === 'drawing_added')).toHaveLength(2);
+  });
+
+  it('does not send a drawing that is not a PNG to the AI, and the bot still replies', async () => {
+    const t = setup();
+    const { roomId } = await createRoomFor(t, 'conn-aaaa');
+    t.fake.sent.length = 0;
+    await t.send('conn-aaaa', { type: 'drawing_submit', roomId, imageData: IMAGE, imageKey: null });
+    // 人の絵は PNG でないので、枠も AI も使わない。そのため、ボットの絵(PNG)だけが AI に渡る
+    expect(t.aiHost.calls.map((c) => c.imageData)).not.toContain(IMAGE);
+    expect(t.aiHost.calls).toHaveLength(1);
+    expect(BOT_ASSETS.map((a) => a.imageData)).toContain(t.aiHost.calls[0]?.imageData);
+    expect(t.fake.to('conn-aaaa').filter((m) => m.type === 'drawing_added')).toHaveLength(2);
+  });
+  it('keeps delivering when the AI host fails', async () => {
+    const t = setup({ aiHost: new FakeAiHost({ ok: false }) });
+    const { roomId } = await createRoomFor(t, 'conn-aaaa');
+    t.fake.sent.length = 0;
+    const res = await t.send('conn-aaaa', {
+      type: 'drawing_submit',
+      roomId,
+      imageData: PNG,
+      imageKey: null,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(t.fake.to('conn-aaaa').some((m) => m.type === 'ai_comment')).toBe(false);
+    expect(t.fake.to('conn-aaaa').some((m) => m.type === 'error')).toBe(false);
+    expect(t.fake.to('conn-aaaa').filter((m) => m.type === 'drawing_added')).toHaveLength(2);
+  });
+
+  it('logs ai_daily_cap_reached with only the type and the cap, and the bot still replies', async () => {
+    const t = setup({ aiLimits: { windowMs: 20_000, dailyCap: 0 } });
+    const { roomId, code } = await createRoomFor(t, 'conn-aaaa');
+    await t.send('conn-aaaa', { type: 'drawing_submit', roomId, imageData: PNG, imageKey: null });
+    expect(t.aiHost.calls).toHaveLength(0);
+    expect(t.fake.to('conn-aaaa').some((m) => m.type === 'ai_comment')).toBe(false);
+    expect(t.fake.to('conn-aaaa').filter((m) => m.type === 'drawing_added')).toHaveLength(2);
+    const capLines = t.logs.filter((l) => l.includes('ai_daily_cap_reached'));
+    expect(capLines.length).toBeGreaterThan(0);
+    for (const line of capLines) expect(line).toBe('{"type":"ai_daily_cap_reached","cap":0}');
+    const all = t.logs.join('\n');
+    expect(all).not.toContain(roomId);
+    expect(all).not.toContain(PNG);
+    expect(all).not.toMatch(new RegExp(`(?<!\\d)${code}(?!\\d)`));
+  });
+
+  it('removes the bot when the last person disconnects, and sends nothing to it', async () => {
+    const t = setup();
+    const { roomId } = await createRoomFor(t, 'conn-aaaa');
+    await t.handler(t.ev('$disconnect', 'conn-aaaa'));
+    const room = await t.store.getRoomById(roomId);
+    expect(room?.participants).toEqual([]);
+    expect(t.connections.states.has('conn-aaaa')).toBe(false);
+    expect(botAttempts(t)).toEqual([]);
+  });
+});
 describe('createPorts', () => {
   const list: RoomList = { type: 'room_list', rooms: [] };
 
