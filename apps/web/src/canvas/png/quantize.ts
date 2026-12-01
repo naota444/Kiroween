@@ -30,6 +30,47 @@ function nearest(pixel: Rgb, palette: readonly Rgb[]): number {
 }
 
 /**
+ * If the pixel is a mix of two pen colours (a stroke or a fill touching a stroke of
+ * another colour, or two strokes crossing), returns the pen colour with the larger
+ * share. Returns `null` when the pixel is not close to the line between any two pen
+ * colours.
+ *
+ * Without this, the in-between colour is rounded to the nearest palette colour, and
+ * the middle of black and red is nearer to the bluish gray pen than to either end.
+ */
+function quantizePenMix(pixel: Rgb, palette: readonly Rgb[]): number | null {
+  let bestResidual = Infinity;
+  let bestIndex = -1;
+
+  for (let i = 1; i < palette.length; i++) {
+    const a = palette[i]!;
+    for (let j = i + 1; j < palette.length; j++) {
+      const b = palette[j]!;
+      const dr = b[0] - a[0];
+      const dg = b[1] - a[1];
+      const db = b[2] - a[2];
+      const lenSq = dr * dr + dg * dg + db * db;
+      if (lenSq === 0) continue;
+
+      const t = Math.min(
+        1,
+        Math.max(
+          0,
+          ((pixel[0] - a[0]) * dr + (pixel[1] - a[1]) * dg + (pixel[2] - a[2]) * db) / lenSq,
+        ),
+      );
+      const residual = distSq(pixel, [a[0] + t * dr, a[1] + t * dg, a[2] + t * db]);
+      if (residual < bestResidual) {
+        bestResidual = residual;
+        bestIndex = t >= 0.5 ? j : i;
+      }
+    }
+  }
+
+  return bestIndex !== -1 && bestResidual <= BLEND_TOLERANCE_SQ ? bestIndex : null;
+}
+
+/**
  * Maps one pixel to a palette index.
  *
  * The soft edge of a stroke is a mix of the pen colour and the white background.
@@ -38,10 +79,10 @@ function nearest(pixel: Rgb, palette: readonly Rgb[]): number {
  * `background + t * (pen - background)`: the pen colour that explains the pixel
  * best is chosen, and the pixel becomes that pen colour when it is at least half
  * pen (t >= 0.5), otherwise the background.
- * A pixel that is not a mix of the background and a single pen colour (for
- * example where strokes of two colours overlap) falls back to the nearest colour.
+ * A mix of two pen colours (see `quantizePenMix`) becomes the colour with the larger
+ * share. A pixel that matches neither falls back to the nearest colour.
  */
-function quantizePixel(pixel: Rgb, palette: readonly Rgb[]): number {
+export function quantizePixel(pixel: Rgb, palette: readonly Rgb[]): number {
   const bg = palette[0]!;
   let bestIndex = -1;
   let bestResidual = Infinity;
@@ -70,10 +111,10 @@ function quantizePixel(pixel: Rgb, palette: readonly Rgb[]): number {
     }
   }
 
-  if (bestIndex === -1 || bestResidual > BLEND_TOLERANCE_SQ) {
-    return nearest(pixel, palette);
+  if (bestIndex !== -1 && bestResidual <= BLEND_TOLERANCE_SQ) {
+    return bestT >= 0.5 ? bestIndex : 0;
   }
-  return bestT >= 0.5 ? bestIndex : 0;
+  return quantizePenMix(pixel, palette) ?? nearest(pixel, palette);
 }
 
 /**

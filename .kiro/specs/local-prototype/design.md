@@ -383,7 +383,9 @@ export function downscale(src: PixelBuffer, target: { width: number; height: num
 /**
  * パレット色の番号(0〜palette.length-1)に丸める。palette[0] は背景(白)とする。
  * 縁の中間色は、背景とペンの色の混ぜ合わせとみなして、ペンの色(混ざり具合が半分以上)か背景に戻す。
- * どの混ぜ合わせにも当てはまらない画素(別の色の線が重なった縁など)は、最近傍の色にする
+ * 2つのペンの色の混ぜ合わせ(別の色の線や塗りが接する縁)も同じように、混ざり具合が大きい方のペンの色に戻す
+ * (最も近い色に丸めるだけでは、黒と赤の境目が青みのある灰色になる)。
+ * どの混ぜ合わせにも当てはまらない画素は、最近傍の色にする
  */
 export function quantizeToPalette(src: PixelBuffer, palette: readonly Rgb[]): Uint8Array;
 
@@ -866,27 +868,28 @@ export function requestGeohash(
 **描画エンジン**(`canvas/pad-engine.ts`)は、DOM に依存しない。ポインターの座標を受け取り、描画命令を `Renderer` へ出す。
 
 ```ts
-export type Tool = 'pen' | 'eraser';
+export type Tool = 'pen' | 'eraser' | 'fill';
 export type Renderer = {
+  fill(x: number, y: number, colorIndex: number): void; // 塗りつぶし。つながった同じ色の範囲を、ペンの色 colorIndex に置き換える
   dot(x: number, y: number, color: string, width: number): void;
   segment(x0: number, y0: number, x1: number, y1: number, color: string, width: number): void;
   clear(): void;
 };
-export type PadSettings = { tool: Tool; colorIndex: 0 | 1 | 2; widthIndex: 0 | 1 };
+export type PadSettings = { tool: Tool; colorIndex: 0 | 1 | 2; widthIndex: 0 | 1 | 2 };
 
 export class PadEngine {
   constructor(renderer: Renderer, size: { width: number; height: number });
   readonly settings: PadSettings; // 初期値: pen、0 番の色、細い方(要件 2.4)
   readonly hasContent: boolean;   // ペンで描いたら true。clearAll で false
   set(settings: Partial<PadSettings>): void;
-  pointerDown(x: number, y: number): void; // 点を描く(要件 2.6)
+  pointerDown(x: number, y: number): void; // 点を描く(要件 2.6)。塗りつぶしのときは、その点から塗る(要件 2.13)
   pointerMove(x: number, y: number): void; // 線をつなぐ(要件 2.5、2.7)。境界の外に出たら、境界の点で線を終える(要件 2.10)
   pointerUp(): void;
   clearAll(): void; // ツール・色・太さは変えない(要件 2.8)
 }
 ```
 
-- ペンの色は3色(`palette.ts` の `PEN_COLORS`)、太さは2種類(`WIDTHS = [4, 10]` の論理ピクセル)。消しゴムも選んだ太さを使い、白で塗る(要件 2.1、2.2、2.7)。
+- ペンの色は3色(`palette.ts` の `PEN_COLORS`)、太さは3種類(`WIDTHS = [4, 10, 20]` の論理ピクセル)。消しゴムも選んだ太さを使い、白で塗る(要件 2.1、2.2、2.7)。塗りつぶし(`fill`)は、タップした点とつながった範囲(上下左右の4方向)を、選んだペンの色で置き換える。範囲は、「絵を書き出すとき(量子化)に、タップした画素と同じパレット番号になる画素」とする。線の縁の中間色(ペンの色と白の混ざり)は、混ざり具合が半分未満なら白と同じ番号になるので、塗った色と線の間に白い隙間が残らない(色成分の差に許容差を置く方式では、黒い線の縁が許容差の外に残り、書き出しで白い隙間になる)。太さは使わず、ドラッグしても線は引かない。画素の処理は純関数 `canvas/fill.ts`(スキャンライン方式。再帰を使わない)で行い、`Renderer.fill` から呼ぶ(要件 2.13)。
 - 点の座標は、キャンバスの範囲に丸める。範囲の外へ出た時点で、その座標を範囲の端へ丸めた点まで線を引き、それ以降はポインターを離すまで無視する(線を終える。描いた内容は残す)。
 - **キャンバス要素**(`CanvasPad`): `pointerdown` / `pointermove` / `pointerup` / `pointercancel`(Pointer Events)、`setPointerCapture`。CSS で `touch-action: none` を指定し、`pointerdown` で `preventDefault()` する(要件 2.9)。
 - **サイズ**: マウント時に1度だけ、表示サイズ × `min(devicePixelRatio, 2)` で内部の解像度を決める。以降、表示の大きさが変わっても内部の解像度は変えない(変えるとキャンバスが消える。アドレスバーの出入りでビューポートの高さが変わるため)。ポインターの座標は、`getBoundingClientRect` の幅と内部の幅の比で換算する。
@@ -1153,7 +1156,7 @@ export default defineConfig({
 
 ### Property 21: 描画エンジンの不変条件
 
-*For any* ポインター操作の列(座標は範囲の外を含む)と、設定の変更、`PadEngine` は、色の番号が `0〜2` のどれか1つ、太さの番号が `0〜1` のどちらか1つで、ツールがペンか消しゴムのどちらか1つである状態を常に保つ。出力する描画命令の座標は、すべてキャンバスの範囲内にある。範囲の外へ出た後は、ポインターを離すまで線が増えない。各線は、選んだ色(消しゴムは白)と太さで、ひとつ前の点から次の点へつながる。`clearAll` の前後で、ツール、色、太さは変わらず、`hasContent` は `false` になる。
+*For any* ポインター操作の列(座標は範囲の外を含む)と、設定の変更、`PadEngine` は、色の番号が `0〜2` のどれか1つ、太さの番号が `0〜2` のどれか1つで、ツールがペン、消しゴム、塗りつぶしのどれか1つである状態を常に保つ。出力する描画命令の座標は、すべてキャンバスの範囲内にある。範囲の外へ出た後は、ポインターを離すまで線が増えない。各線は、選んだ色(消しゴムは白)と太さで、ひとつ前の点から次の点へつながる。`clearAll` の前後で、ツール、色、太さは変わらず、`hasContent` は `false` になる。
 
 **Validates: Requirements 2.1, 2.5, 2.8, 2.10**
 

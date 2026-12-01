@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { MAX_IMAGE_DATA_CHARS } from '@doodle-nearby/core';
 import { describe, expect, it } from 'vitest';
+import { floodFill } from '../fill.js';
 import { PALETTE, PEN_COLORS } from '../palette.js';
 import { exportDrawing } from './export-drawing.js';
 import { base64ToBytes, decodeIndexedPng } from './png-test-helpers.js';
@@ -170,5 +171,57 @@ describe('Property 20: 絵の書き出し', () => {
 
     expect(result.imageData.length).toBeLessThanOrEqual(MAX_IMAGE_DATA_CHARS);
     expect(result.width).toBeLessThanOrEqual(512);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 塗りつぶした絵の書き出し
+// ---------------------------------------------------------------------------
+
+describe('塗りつぶした絵の書き出し', () => {
+  it('塗った色と線の間に白い隙間がなく、30,000 文字以内に収まる', () => {
+    const size = 512;
+    const center = 256;
+    const radius = 180;
+    const red = PEN_COLORS.indexOf('red') + 1;
+
+    // なめらかな縁の黒い輪(縁は白と黒の混ざり)を描き、中を赤で塗る
+    const src = solidBuffer(size, size, 255, 255, 255);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const d = Math.hypot(x - center, y - center);
+        const coverage = Math.min(1, Math.max(0, 2 - Math.abs(d - radius)));
+        const v = Math.round(255 * (1 - coverage));
+        const o = (y * size + x) * 4;
+        src.data[o] = v;
+        src.data[o + 1] = v;
+        src.data[o + 2] = v;
+      }
+    }
+    expect(floodFill(src, center, center, red, PALETTE)).toBeGreaterThan(100_000);
+
+    const result = exportDrawing(src, PALETTE);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.imageData.length).toBeLessThanOrEqual(MAX_IMAGE_DATA_CHARS);
+
+    const decoded = decodeIndexedPng(base64ToBytes(result.imageData));
+    expect(decoded.width).toBe(size); // 512 以下なので縮小されない
+    expect(decoded.indices[center * size + center]).toBe(red);
+
+    // 輪の内側に、白(番号 0)の画素が1つもない
+    let whiteInside = 0;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        if (Math.hypot(x - center, y - center) < radius && decoded.indices[y * size + x] === 0) {
+          whiteInside++;
+        }
+      }
+    }
+    expect(whiteInside).toBe(0);
+
+    // 黒い輪と赤の境目が、使っていない灰色(番号 2)にならない
+    const gray = PEN_COLORS.indexOf('gray') + 1;
+    expect(decoded.indices.filter((v) => v === gray)).toHaveLength(0);
   });
 });
