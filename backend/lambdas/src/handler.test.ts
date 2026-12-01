@@ -1,6 +1,7 @@
 // ハンドラー(handler.ts)と ports.ts のテスト。
 // 保存先はメモリ、送信口は記録するだけの偽物。RoomService は本物を使う。
 import {
+  ENABLED_MODES,
   MAX_MESSAGE_BYTES,
   MemoryRoomStore,
   createManualClock,
@@ -11,6 +12,8 @@ import {
   type AiHost,
   type AiHostInput,
   type AiHostResult,
+  type AiJudge,
+  type AiJudgeInput,
   type AiSlotLimits,
   type BotDrawingAsset,
   type ConnectionState,
@@ -117,6 +120,9 @@ function setup(
     delayMs?: number;
     aiLimits?: AiSlotLimits;
     aiHost?: FakeAiHost;
+    /** 描いて投票の同点を決める AI 審査員(省略すると MockAiJudge) */
+    aiJudge?: AiJudge;
+    random?: () => number;
     /** ボットの返信の待ちを、本物の時間で待つ(待つことの確認用)。既定は待たない */
     realSleepMs?: number;
   } = {},
@@ -138,6 +144,8 @@ function setup(
     newId: () => `id-${(n += 1)}`,
     log: (l) => logs.push(l),
     aiHost,
+    ...(options.aiJudge ? { aiJudge: options.aiJudge } : {}),
+    ...(options.random ? { random: options.random } : {}),
     preparedDrawings: BOT_ASSETS,
     ...(options.aiLimits ? { aiLimits: options.aiLimits } : {}),
     // ボットの返信の待ち。待たずに、呼ばれた長さだけを記録する
@@ -509,6 +517,58 @@ describe('createWsHandler with the bot', () => {
     expect((await t.store.listDrawings(roomId)).length).toBe(1);
     expect((await t.store.getRoomById(roomId))?.game?.phase).toBe('playing');
     expect(botAttempts(t)).toEqual([]);
+  });
+});
+describe('createWsHandler with the AI judge', () => {
+  async function createRoomFor(t: ReturnType<typeof setup>, id: string) {
+    await t.connect(id);
+    await t.send(id, { type: 'create_room', geohash: null });
+    const roomId = t.connections.states.get(id)?.roomId ?? '';
+    return { roomId, code: await roomCodeOf(t, id) };
+  }
+  it('a tied vote of two people calls the judge once, never the AI host, and ends with the judge pick', async () => {
+    const judgeCalls: AiJudgeInput[] = [];
+    const aiJudge: AiJudge = {
+      async judge(input) {
+        judgeCalls.push(input);
+        return { ok: true, winnerId: input.images[0]!.id, reason: 'Nice colors!' };
+      },
+    };
+    // theme_contest が選ばれるように乱数を固定する
+    const index = ENABLED_MODES.indexOf('theme_contest');
+    const t = setup({ aiJudge, random: () => (index + 0.5) / ENABLED_MODES.length });
+    const { roomId, code } = await createRoomFor(t, 'conn-aaaa');
+    await t.connect('conn-bbbb');
+    await t.send('conn-bbbb', { type: 'join_by_code', roomCode: code });
+    await t.send('conn-aaaa', { type: 'game_start', roomId });
+    expect((await t.store.getRoomById(roomId))?.game).toMatchObject({ mode: 'theme_contest' });
+    const aiCalls = t.aiHost.calls.length;
+    for (const id of ['conn-aaaa', 'conn-bbbb']) {
+      await t.send(id, { type: 'drawing_submit', roomId, imageData: PNG, imageKey: null });
+    }
+    const drawings = await t.store.listDrawings(roomId);
+    const own = (id: string) => {
+      const room = t.store.getRoomById(roomId);
+      return room.then((r) => r?.participants.find((p) => p.connectionId === id)?.identity);
+    };
+    const [a, b] = [await own('conn-aaaa'), await own('conn-bbbb')];
+    const idOf = (who: typeof a) =>
+      drawings.find((d) => d.sender.color === who?.color && d.sender.icon === who?.icon)!.drawingId;
+    await t.send('conn-aaaa', { type: 'vote_submit', roomId, drawingId: idOf(b) });
+    await t.send('conn-bbbb', { type: 'vote_submit', roomId, drawingId: idOf(a) });
+    expect(judgeCalls).toHaveLength(1);
+    expect(judgeCalls[0]?.images).toHaveLength(2);
+    expect(t.aiHost.calls).toHaveLength(aiCalls); // AI 司会者は呼ばれない
+    const game = (await t.store.getRoomById(roomId))?.game;
+    expect(game?.phase).toBe('finished');
+    if (game?.phase !== 'finished') return;
+    expect(game.result.winners).toHaveLength(1);
+    expect(game.result.judge?.reason).toBe('Nice colors!');
+    const states = t.fake
+      .to('conn-bbbb')
+      .flatMap((m) => (m.type === 'game_state' ? [`${m.view.phase}:${m.view.step}`] : []));
+    expect(states.slice(-2)).toEqual(['playing:judging', 'finished:null']);
+    expect(t.fake.to('conn-bbbb').filter((m) => m.type === 'ai_comment')).toHaveLength(0);
   });
 });
 describe('createPorts', () => {

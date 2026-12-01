@@ -1,4 +1,4 @@
-import type { ServerMessage } from '@doodle-nearby/core';
+import { ENABLED_MODES, type ServerMessage } from '@doodle-nearby/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { createLocalServer, type LocalServer } from './server.js';
@@ -132,5 +132,70 @@ describe('createLocalServer: 人2人で遊ぶゲーム', () => {
     // 終わったあとは、今までどおり: AI のコメントが届く
     const comment = await a.waitFor('ai_comment');
     expect(comment.text.length).toBeGreaterThan(0);
+  });
+});
+
+describe('createLocalServer: 同点の AI 審査(Mock)', () => {
+  it('2人が theme_contest を最後まで遊ぶと、互いに1票で同点になり、審査員(Mock)が勝者を1人選ぶ', async () => {
+    // theme_contest が選ばれるように、乱数を固定する(モードの一覧の、その番号の真ん中)
+    const index = ENABLED_MODES.indexOf('theme_contest');
+    expect(index).toBeGreaterThanOrEqual(0);
+    vi.spyOn(Math, 'random').mockReturnValue((index + 0.5) / ENABLED_MODES.length);
+    server = await createLocalServer({ port: 0, host: '127.0.0.1' });
+    const first = await connect(server.port);
+    const a = collect(first);
+    first.send(JSON.stringify({ type: 'create_room', geohash: null }));
+    const created = await a.waitFor('room_created');
+    const joinedA = await a.waitFor('room_joined');
+    const second = await connect(server.port);
+    const b = collect(second);
+    second.send(JSON.stringify({ type: 'join_by_code', roomCode: created.roomCode }));
+    const joinedB = await b.waitFor('room_joined');
+    await a.waitFor('game_state', (m) => m.view.humans === 2);
+    first.send(JSON.stringify({ type: 'game_start', roomId: created.roomId }));
+    const playing = await a.waitFor('game_state', (m) => m.view.phase === 'playing');
+    expect(playing.view.mode).toBe('theme_contest');
+    // 2人とも絵を出す
+    for (const socket of [first, second]) {
+      socket.send(
+        JSON.stringify({
+          type: 'drawing_submit',
+          roomId: created.roomId,
+          imageData: TINY_PNG,
+          imageKey: null,
+        }),
+      );
+    }
+    await a.waitFor('game_state', (m) => m.view.step === 'voting');
+    const drawingOf = (who: Identity) =>
+      a.ofType('drawing_added').find((m) => sameIdentity(m.sender, who))?.drawingId as string;
+    // 互いに相手の絵へ投票する(1票ずつの同点)
+    first.send(
+      JSON.stringify({
+        type: 'vote_submit',
+        roomId: created.roomId,
+        drawingId: drawingOf(joinedB.you),
+      }),
+    );
+    second.send(
+      JSON.stringify({
+        type: 'vote_submit',
+        roomId: created.roomId,
+        drawingId: drawingOf(joinedA.you),
+      }),
+    );
+    const finished = await a.waitFor('game_state', (m) => m.view.phase === 'finished');
+    const result = finished.view.result;
+    expect(result?.winners).toHaveLength(1);
+    expect(result?.judge?.winner).toBe(result?.winners[0]);
+    expect(result?.judge?.reason.length).toBeGreaterThan(0);
+    expect(result?.tally && Object.values(result.tally)).toEqual([1, 1]);
+    // 審査の場面が、全員に見えた。ゲーム中の ai_comment は届かない
+    expect(a.ofType('game_state').some((m) => m.view.step === 'judging')).toBe(true);
+    await b.waitFor('game_state', (m) => m.view.phase === 'finished');
+    expect(b.ofType('game_state').some((m) => m.view.step === 'judging')).toBe(true);
+    const beforeFinish = a.messages.slice(0, a.messages.indexOf(finished));
+    expect(beforeFinish.some((m) => m.type === 'ai_comment')).toBe(false);
+    expect(a.ofType('error')).toEqual([]);
   });
 });

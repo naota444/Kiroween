@@ -1,3 +1,4 @@
+import { MockAiJudge, type AiJudge } from './ai-judge.js';
 import { BotService, type BotServiceOptions } from './bot-service.js';
 import { guardBotPorts } from './bot-ports.js';
 import { GameService } from './game-service.js';
@@ -8,6 +9,8 @@ export type BotRoomServicesOptions = Omit<RoomServiceOptions, 'gameService'> &
   Omit<BotServiceOptions, 'roomService' | 'store' | 'ports'> & {
     /** start でモードを選ぶ対象。既定は ENABLED_MODES(テストは ROOM_MODES を渡せる) */
     enabledModes?: readonly RoomMode[];
+    /** 描いて投票の同点を決める AI 審査員。既定は MockAiJudge(Bedrock は呼ばない) */
+    aiJudge?: AiJudge;
   };
 
 /**
@@ -33,6 +36,9 @@ export function createBotRoomServices(options: BotRoomServicesOptions): {
     ...(options.random === undefined ? {} : { random: options.random }),
     ...(options.newId === undefined ? {} : { newId: options.newId }),
     ...(options.enabledModes === undefined ? {} : { enabledModes: options.enabledModes }),
+    aiJudge: options.aiJudge ?? new MockAiJudge(),
+    ...(options.aiLimits === undefined ? {} : { aiLimits: options.aiLimits }),
+    ...(options.log === undefined ? {} : { log: options.log }),
   });
   const roomService = new RoomService({ ...options, ports, gameService });
   const botService = new BotService({ ...options, roomService, store: options.store, ports });

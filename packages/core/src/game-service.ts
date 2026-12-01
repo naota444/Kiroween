@@ -1,6 +1,9 @@
+import { AI_DAILY_CAP_DEFAULT } from './ai-limits.js';
+import { cleanJudgeReason, type AiJudge } from './ai-judge.js';
 import { isBotConnectionId } from './bot-ports.js';
 import { systemClock, type Clock } from './clock.js';
 import { ERROR_TEXT } from './error-text.js';
+import { tiedDrawings } from './game/draw-and-vote.js';
 import { reduceGame } from './game/index.js';
 import { containsBannedWord, isValidCommentLength, sanitizeComment } from './game/text.js';
 import { identityFromKey, playerKey } from './game/types.js';
@@ -18,7 +21,7 @@ import type {
 } from './messages.js';
 import { COMMENT_INTERVAL_MS, ENABLED_MODES, MIN_HUMANS, type RoomMode } from './room-modes.js';
 import type { ServicePorts } from './room-service.js';
-import type { RoomStore } from './room-store.js';
+import type { AiSlotLimits, RoomStore } from './room-store.js';
 import type { ConnectionState, Room } from './room-types.js';
 
 export type GameClientMessage = GameStart | GameSkip | CommentSubmit | VoteSubmit;
@@ -30,6 +33,9 @@ export type GameServiceOptions = {
   random?: () => number; // 既定 Math.random。モードと順番を決める。0 以上 1 未満
   newId?: () => string; // 既定 crypto.randomUUID。絵の drawingId
   enabledModes?: readonly RoomMode[]; // start でモードを選ぶ対象。既定 ENABLED_MODES
+  aiJudge?: AiJudge; // 同点の審査。なければ、審査員が使えないときと同じ(同点のまま終わる)
+  aiLimits?: AiSlotLimits; // dailyCap だけを使う(審査は部屋ごとの窓を使わない)。既定 AI_DAILY_CAP_DEFAULT
+  log?: (line: string) => void; // 1日の上限に達したときの1行(BotService と同じ形)
   maxRetries?: number; // 既定 3(CAS の衝突のやり直し)
 };
 
@@ -68,6 +74,9 @@ export class GameService {
   private readonly newId: () => string;
   private readonly enabledModes: readonly RoomMode[];
   private readonly maxRetries: number;
+  private readonly aiJudge: AiJudge | undefined;
+  private readonly dailyCap: number;
+  private readonly log: (line: string) => void;
 
   constructor(options: GameServiceOptions) {
     this.store = options.store;
@@ -77,6 +86,9 @@ export class GameService {
     this.newId = options.newId ?? (() => crypto.randomUUID());
     this.enabledModes = options.enabledModes ?? ENABLED_MODES;
     this.maxRetries = options.maxRetries ?? 3;
+    this.aiJudge = options.aiJudge;
+    this.dailyCap = options.aiLimits?.dailyCap ?? AI_DAILY_CAP_DEFAULT;
+    this.log = options.log ?? (() => undefined);
   }
 
   /**
@@ -321,6 +333,80 @@ export class GameService {
       }
     }
     await this.sendSecret(room, previous, state);
+    await this.runJudge(room, previous, state);
+  }
+  /**
+   * 描いて投票が judging に入ったとき(更新の前は judging でない)、AI 審査員を1回だけ呼び、
+   * 答えを judged、使えなければ judge_failed として反映して送る。入った書き込みに勝った処理だけが
+   * ここに来るので、1つのゲームで1回になる。反映は、読み直した状態に規則をかけるので、
+   * 先に skip などで judging が終わっていれば wrong_phase になり、答えは捨てられる
+   */
+  private async runJudge(room: Room, previous: GameData | null, state: GameData): Promise<void> {
+    const inJudging = (g: GameData | null): boolean =>
+      g !== null &&
+      g.phase === 'playing' &&
+      (g.mode === 'theme_contest' || g.mode === 'find_the_one') &&
+      g.step === 'judging';
+    if (!inJudging(state) || inJudging(previous)) return;
+    try {
+      const outcome = await this.askJudge(room, state);
+      const applied = await this.apply(room.roomId, () =>
+        outcome === null
+          ? { type: 'judge_failed' }
+          : { type: 'judged', drawingId: outcome.winnerId, reason: outcome.reason },
+      );
+      if (applied.ok && applied.changed) {
+        await this.publish(applied.room, applied.state, applied.effects, applied.previous);
+      }
+    } catch {
+      // 審査の失敗で、ほかの処理を止めない。judging のままなら、skip で終われる
+    }
+  }
+  /**
+   * 審査員に聞く。使えないとき(審査員なし、画像が2枚未満、1日の上限、失敗、答えの形が違う)は null。例外は投げない。
+   * 渡すのは、お題と同点の絵だけ(名前・票・票数は渡さない)。1日の上限は ai_comment と同じカウンターで、部屋の窓は使わない
+   */
+  private async askJudge(
+    room: Room,
+    state: GameData,
+  ): Promise<{ winnerId: string; reason: string } | null> {
+    try {
+      if (this.aiJudge === undefined) return null;
+      if (
+        state.phase !== 'playing' ||
+        (state.mode !== 'theme_contest' && state.mode !== 'find_the_one')
+      ) {
+        return null;
+      }
+      const stored = await this.store.listDrawings(room.roomId);
+      const images = tiedDrawings(state).flatMap((id) => {
+        const found = stored.find((d) => d.drawingId === id);
+        return found !== undefined && found.image.imageData !== null
+          ? [{ id, imageData: found.image.imageData }]
+          : [];
+      });
+      if (images.length < 2) return null;
+      const slot = await this.store.claimAiSlot(room.roomId, this.clock.now(), {
+        windowMs: 0,
+        dailyCap: this.dailyCap,
+      });
+      if (!slot.ok) {
+        if (slot.reason === 'daily_cap') {
+          this.log(JSON.stringify({ type: 'ai_daily_cap_reached', cap: this.dailyCap }));
+        }
+        return null;
+      }
+      const result = await this.aiJudge.judge({
+        roomId: room.roomId,
+        prompt: state.prompt,
+        images,
+      });
+      if (!result.ok || !images.some((i) => i.id === result.winnerId)) return null;
+      const reason = cleanJudgeReason(result.reason);
+      return reason === null ? null : { winnerId: result.winnerId, reason };
+    } catch {
+      return null;
+    }
   }
 
   /**

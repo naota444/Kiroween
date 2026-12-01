@@ -4,6 +4,7 @@ import {
   MAX_MESSAGE_BYTES,
   MemoryRoomStore,
   MockAiHost,
+  MockAiJudge,
   SWEEP_INTERVAL_MS,
   createBotRoomServices,
   orderRoomSummaries,
@@ -81,6 +82,8 @@ export async function createLocalServer(options: LocalServerOptions): Promise<Lo
     orderRooms: orderRoomSummaries,
     clock,
     aiHost: new MockAiHost(),
+    // 同点の審査も固定のモック(ローカルで Bedrock を呼ばない)
+    aiJudge: new MockAiJudge(),
     preparedDrawings: BOT_DRAWINGS,
     ports: {
       send(connectionId, message) {

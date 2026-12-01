@@ -241,7 +241,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - テスト: Mock が入力から決まること、リクエスト(モデル ID、画像の数と順、`maxTokens: 200`、お題)、答えの検査(Property 22)、8 秒、再試行しない、ログに画像・お題・reason が出ないこと、`selectAiJudge`(`AI_MODE` が `bedrock` のときだけクライアントを作る)
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 5.9, 5.10, 5.11, 5.12_
-  - [ ] 3.7 `GameService` と配線
+  - [x] 3.7 `GameService` と配線
     - 触るファイル: `packages/core/src/game-service.ts`、`bot-services.ts`、`apps/local-server/src/*`、`backend/lambdas/src/handler.ts`、`index.ts`、各テスト
     - `publish` の最後で `judging` に入ったことを見て、`AiJudge` を1回呼び、`judged` か `judge_failed` を反映して `publish` する。1日の上限は `claimAiSlot(roomId, now, { windowMs: 0, dailyCap })`。local-server は Mock、Lambda は `selectAiJudge`。IAM は変えない(変える必要があれば、理由を書いて止まる)
     - テスト: 1回だけ呼ぶこと、渡すものがお題と絵だけであること、あらゆる失敗が同点で終わること、上限、`skip` のあとの遅れた答えの破棄、同点でないときは呼ばないこと、`ai_comment` を送らないこと。local-server で、2人が `theme_contest` を最後まで遊び、Mock の審査で勝者が1人になる(`Math.random` を固定してモードを選ぶ)
