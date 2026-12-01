@@ -77,6 +77,17 @@ describe('EnlargedDrawing', () => {
     expect(onClose).toHaveBeenCalledTimes(2); // 外したあとは呼ばれない
   });
 
+  it('caption は、渡したときだけ、テキストとして出る', () => {
+    const html = renderToString(
+      <EnlargedDrawing imageData="AAAA" onClose={noop} caption="Previous panel" />,
+    );
+    expect(html).toContain('enlarged__caption');
+    expect(html).toContain('Previous panel');
+    expect(renderToString(<EnlargedDrawing imageData="AAAA" onClose={noop} />)).not.toContain(
+      'enlarged__caption',
+    );
+  });
+
   it('文字入力欄がなく、HTML を直接差し込まない', () => {
     const html = renderToString(
       <EnlargedDrawing

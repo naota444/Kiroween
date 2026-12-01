@@ -22,6 +22,8 @@ type Props = {
   onVote?: () => void;
   /** 投票済み。投票のボタンを押せなくして、「Voted」と出す */
   voted?: boolean;
+  /** 絵の上に出す見出し(例: story の「Previous panel」)。なければ出さない */
+  caption?: string | null;
 };
 
 /**
@@ -34,6 +36,7 @@ export function EnlargedDrawing({
   onClose,
   onVote,
   voted = false,
+  caption = null,
 }: Props) {
   const [imgError, setImgError] = useState(false);
 
@@ -49,6 +52,7 @@ export function EnlargedDrawing({
 
   return (
     <div className="enlarged" role="dialog" aria-modal="true" aria-label={ENLARGED_LABELS.dialog}>
+      {caption !== null && <p className="enlarged__caption">{caption}</p>}
       <div className="enlarged__frame">
         {showImage ? (
           <img

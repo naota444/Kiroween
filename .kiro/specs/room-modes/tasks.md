@@ -211,7 +211,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 4.1, 4.2, 4.4, 4.5, 4.8, 4.9, 14.10_
 
-  - [ ] 2.9 `story` の画面(お題、今のコマ、前のコマ、結果)
+  - [x] 2.9 `story` の画面(お題、今のコマ、前のコマ、結果)
     - 触るファイル: `apps/web/src/components/game-panel.tsx`、`room-screen.tsx`、`story-result.tsx`、`apps/web/src/labels.ts`、それぞれのテスト
     - 描く人の下の画面に、お題、「Panel 3 of 4: Twist」のような今のコマ、前のコマの絵の拡大(あれば)を出す。ほかの人には、「<名札> is drawing panel 3: Twist」とお題を出す。結果は、お題を見出しにして、コマを、段階の名前と描いた人の名札つきで順番に並べる。文字は英語で、React のテキストだけで出す
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`。見た目は PC とスマホで目視する(所有者)

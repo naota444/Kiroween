@@ -31,11 +31,15 @@ export function storyView(n: number, cursor: number, stepStartedAt = 1_000): Gam
   return toGameView(state, n);
 }
 
-export function finishedStoryView(panels: (string | null)[]): GameView {
+export function finishedStoryView(
+  panels: (string | null)[],
+  prompt = 'A cat goes on an adventure',
+): GameView {
   return toGameView(
     {
       phase: 'finished',
       mode: 'story',
+      prompt,
       version: 5,
       involved: [...KEYS].slice(0, panels.length),
       result: { winners: [], scores: null, tally: null, panels, words: null },
