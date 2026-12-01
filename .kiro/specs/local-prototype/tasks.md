@@ -127,7 +127,7 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
   - このチェックポイントが終わったら、W(タスク 3)と S(タスク 4)を並行して進められる。
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 3. 【グループ W: 画面】`apps/web`
+- [x] 3. 【グループ W: 画面】`apps/web`
   - [x] 3.1 開発サーバー(HTTPS、プロキシ)と画面の土台を設定する
     - 触るファイル: `apps/web/vite.config.ts`、`apps/web/tsconfig.json`(`references: [{ "path": "../../packages/core" }]` を足す。ほかは変えない)、`apps/web/index.html`(`lang="en"`、viewport メタ)、`apps/web/src/vite-env.d.ts`(新規)
     - `vite.config.ts`: `basicSsl()`、`resolve.alias: coreAlias`(`../../vitest.shared`)、`optimizeDeps.include: ['@doodle-nearby/core > ngeohash']`、`server.host: '0.0.0.0'`、`port: 5173`、`strictPort: true`、`proxy: { '/ws': { target: 'ws://127.0.0.1:<LOCAL_SERVER_PORT>', ws: true } }`(`LOCAL_SERVER_PORT` の既定は 8787)
