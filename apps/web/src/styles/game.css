@@ -295,3 +295,77 @@
   border-color: var(--blue);
   box-shadow: 0 0 0 2px var(--blue);
 }
+
+/* ---- しりとりの結果(ChainResult) ---- */
+.chain-result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  color: var(--lcd-ink);
+  font: 700 13px/1.3 var(--font-mono);
+}
+
+.chain-result__title {
+  margin: 0;
+  font-size: 15px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.chain-result__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chain-result__step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.chain-result__picture {
+  position: relative;
+  width: min(100%, 220px);
+}
+
+.chain-result__picture [role='img'] {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+}
+
+.chain-result__img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  image-rendering: pixelated;
+}
+
+.chain-result__missing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--lcd-hi);
+  border: 2px dashed var(--ink);
+}
+
+.chain-result__word {
+  margin: 0;
+  font-size: 16px;
+}
+
+.chain-result__word--skipped {
+  opacity: 0.6;
+  font-style: italic;
+}
