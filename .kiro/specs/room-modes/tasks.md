@@ -200,6 +200,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
 
   - [ ] 2.7 チェックポイント(段階2)
     - 5つの確認コマンド(1.8 と同じ)が通ること。ローカルで、1つのタブでは(ボットがいても)Start が押せず、「Need 2 or more players. Open this room in another tab or device.」が出ること。同じ部屋に2つ目のタブで入ると、Start が押せるようになり、案内が消えること。ロビーの間は「The game is chosen when someone presses Start」が出て、Start のあとにモード名が出ること。2つのタブで `story` を最後まで遊べること。ゲーム中、ボットは何もせず、人の絵にも返さないこと。ゲーム中は絵を送っても AI のコメントが出ず、ゲームが終わると出ること。途中で1人が抜けても進むこと。段階2の PR を出す前に、`main` を取り込み、確認をやり直す
+    - ※ 確認コマンド(lint、typecheck、test、build、synth)は、すべて通った(954 件)。画面での確認(1つのタブで Start が押せず案内が出ること、2つのタブで story を最後まで、途中で1人が抜けても進むこと)は、所有者が行う。
     - 段階2の PR をマージしたあとは、デプロイしてよい(要件のとおり、`story` が動くため)。デプロイは、所有者に確認してから行う
 
 - [ ] 3. 【段階3】描いて投票(`theme_contest`、`find_the_one`)
