@@ -31,6 +31,41 @@ An AI model (Amazon Bedrock) also looks at the drawings and writes a short comme
 2. On the second device (or in a second tab), open the public URL and join the room with that code. If both devices allow location and are in the same area, the room may also show up in the nearby room list.
 3. Draw and send on either device. The drawing appears on both screens.
 
+## Mini-games
+
+_Draft. The games are still being built, so this section may change._
+
+Each room can play one short game. Someone in the room presses **Start**, and the app picks one of five games at random. Before that, the upper screen says the game is chosen when someone presses Start. After it, the upper screen shows the game's name and a one-line rule. A room plays one game only.
+
+### How to try the games
+
+- A game needs **two or more people**. The bot does not join games. With one person in the room, **Start** cannot be pressed, and the app shows "Need 2 or more players. Open this room in another tab or device."
+- To try a game, open the public URL in **two browser tabs** (or on two devices). Create a room in one tab, then join it with its 4-digit code in the other. Then press **Start**.
+- With one device you can still try the bot and the AI comments (see above). While a game is running, the bot does nothing and the AI host stays silent. They work again in the lobby and after the game ends.
+
+### The five games
+
+| Game          | How it is played                                                                                                                                                                |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Theme contest | Everyone draws the same theme (for example, "a cat"). Then everyone votes for the best drawing of another player. Most votes win.                                               |
+| Picture chain | Players take turns. Each player types a short word for the previous picture, then draws a picture of a word that starts with its last letter.                                   |
+| What's this?  | One player secretly gets a word and draws it. The others type guesses, and the guesses float across the picture. The first correct guess scores. The drawer changes each round. |
+| Story         | Each player draws one panel, in turn. The panels are labeled Beginning, Development, Twist and Ending, and together they make one story.                                        |
+| Find the one  | Everyone draws something that fits the same condition (for example, "something round"). Then everyone votes. Most votes win.                                                    |
+
+With two players, every game can be played to the end. In the voting games, each player can vote only for the other, so a tie of one vote each is normal.
+
+### Where text is used
+
+The app has no text chat. Text is used in only two places: guesses in "What's this?" and words in "Picture chain".
+
+- A text is at most **20 characters**.
+- You can send one text every **2 seconds**.
+- Texts that contain words on a block list are not sent.
+- Texts are shown as plain text and are not logged by the server.
+
+If someone is slow, any player can press **Skip** after 45 seconds so the game keeps moving. If everyone leaves, the game ends.
+
 ## If the connection is lost
 
 The app talks to the server over a WebSocket connection.

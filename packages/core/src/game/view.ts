@@ -71,9 +71,10 @@ function modeView(state: Playing): ModeView {
       return {
         ...base,
         step: 'turn',
-        actors: identities(order.slice(s.cursor, s.cursor + 1)),
-        round: Math.min(s.cursor + 1, n),
-        rounds: n,
+        prompt: s.prompt,
+        actors: identities(order.slice(s.turn, s.turn + 1)),
+        round: Math.min(s.cursor + 1, s.panels.length),
+        rounds: s.panels.length,
         panels: storyPanels(s.panels),
       };
     case 'theme_contest':
@@ -188,6 +189,7 @@ export function toGameView(state: GameData, humans: number): GameView {
       return {
         ...empty,
         mode: state.mode,
+        prompt: state.prompt ?? null,
         ...finishedView(state.result, state.mode),
         result: state.result,
       };

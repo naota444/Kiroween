@@ -131,7 +131,7 @@ stateDiagram-v2
 | 17 | モードを決める時点 | 部屋の作成時ではなく、`game_start` を受けたとき。`reduceGame` の `start` が、`pickRoomMode(ctx.random, ctx.enabledModes)` を呼び、モードを `playing` の状態に入れる。ロビーの間は、どこにもモードがない(`room_created`/`room_joined` の `mode` は `null`、`GameView.mode` も `null`) | Start を押すまで、遊ぶ人が決まらない。モードを `game` の中に置くので、「`playing` なのにモードがない」状態が作れず、CAS の1回で書ける |
 | 18 | Start に必要な人数 | `MIN_HUMANS` は定数1つ(2)で、モードごとに分けない。`game_start` のとき、人の参加者(`isBotConnectionId` が偽)が 2 人未満なら、`not_enough_players` で拒否し、状態を変えない。ボットは数えない。画面は、`GameView.humans`(人の数)が 2 未満のとき Start を押せなくし、英語の案内を出す。人の数は、lobby の間、人が出入りするたびに `game_state` で全員に再送する(どの参加者がボットかは、どのメッセージにも出さない。ai-host の要件 1.8) | 人が1人だと、`whats_this` の答える人も、投票する人もいない。ボットは絵も答えも出さないので、ゲームは人だけで遊ぶ。1つの定数にして、モードごとの人数と「遊べるモード」の集合をなくした。ボットの有無は、人の数から間接的に分かるが、どの参加者かは分からない |
 | 19 | ゲーム中の AI 司会者 | `playing` の間は、AI 司会者を呼ばない(Bedrock も `MockAiHost` も)。`claimAiSlot` も呼ばず、`ai_comment` も送らない。門は、AI 司会者を呼ぶ唯一の場所 `BotService.askAiHost` の最初に置く。`lobby`、`finished`、`game` のない古い部屋は今までどおり | AI のコメントは、絵が何かを言ってしまう。`whats_this` では答え、`picture_chain` では、次の人が書く言葉になる(要件 12.2)。人の絵に効く |
-| 20 | 人が2人のとき | `story`: コマは2つで、段階は Beginning と Ending(N = 3 は Beginning、Twist、Ending)。投票: 2人は互いに相手へ票を入れ、1票ずつの同点で、両方が勝者になる(意図した結果)。`whats_this`: 2ラウンドで、答える人は、どのラウンドも相手の1人。`picture_chain`: 描くのが2回、言葉が2回 | 2人でも、4つの規則が最後まで進む。コマの段階の名前は、N が 4 未満でも、最初が Beginning、最後が Ending になるようにした(`floor(i * 4 / N)` だと、N = 2、3 では Ending が出ない) |
+| 20 | 人が2人のとき | `story`: コマは4つで、A, B, A, B の順に描く(段階は Beginning、Middle、Twist、Ending)。投票: 2人は互いに相手へ票を入れ、1票ずつの同点で、両方が勝者になる(意図した結果)。`whats_this`: 2ラウンドで、答える人は、どのラウンドも相手の1人。`picture_chain`: 描くのが2回、言葉が2回 | 2人でも、4つの規則が最後まで進む。`story` のコマ数は、人が少なくても 4 以上にした(順番を繰り返す)ので、`floor(i * 4 / N)` で、最初が Beginning、最後が Ending になる |
 
 ### 調査で確認した事項(2026-11-28、現在の `main` のコード)
 
@@ -180,13 +180,14 @@ export const ENABLED_MODES: readonly RoomMode[];
 export const COMMENT_MAX_CHARS = 20; // コードポイント
 export const COMMENT_INTERVAL_MS = 2_000;
 export const SKIP_AFTER_MS = 45_000;
-export const PANEL_LABELS = ['Beginning', 'Development', 'Twist', 'Ending'] as const;
+export const PANEL_LABELS = ['Beginning', 'Middle', 'Twist', 'Ending'] as const;
 
 /** random() は 0 以上 1 未満。enabled(既定は ENABLED_MODES)から等確率で1つ選ぶ */
 export function pickRoomMode(random: () => number, enabled?: readonly RoomMode[]): RoomMode;
 /**
  * i 番目(0 から)のコマの段階の番号。n が 4 以上は floor(i * 4 / n)。
- * n = 3 は 0, 2, 3、n = 2 は 0, 3(最初が Beginning、最後が Ending になる)
+ * story のコマ数は常に 4 以上(4〜8)なので、n が 4 未満は使わない(念のため、
+ * n = 3 は 0, 2, 3、n = 2 は 0, 3 に収める)
  */
 export function panelLabelIndex(i: number, n: number): 0 | 1 | 2 | 3;
 ```
@@ -253,7 +254,14 @@ export type GameData =
   | ({ phase: 'playing'; stepStartedAt: number; order: PlayerKey[] } & Common & ModeState); // mode は ModeState が持つ
 
 type ModeState =
-  | { mode: 'story'; cursor: number; panels: (string | null)[] }
+  | {
+      mode: 'story';
+      prompt: string; // Story_Prompt(Start のときに一覧から1つ)
+      cursor: number; // 何コマ目か(0 から。コマ数は panels.length = max(人数, 4))
+      turn: number; // 今の人の order の位置
+      left: PlayerKey[]; // 抜けた人(順番から飛ばす)
+      panels: (string | null)[];
+    }
   | {
       mode: 'theme_contest' | 'find_the_one';
       step: 'drawing' | 'voting';
@@ -335,13 +343,16 @@ export function reduceGame(state: GameData, event: GameEvent, ctx: GameContext):
 
 | 出来事            | 条件                         | 次の状態                                                                                                      |
 | ----------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `start`          | lobby                        | `order` を乱数で並べる。`cursor = 0`。コマは人の数 N(2〜8)                                                        |
-| `drawing`         | `by` が `order[cursor]`      | そのコマに `drawingId`。`cursor + 1`。最後なら `finished`                                                     |
+| `start`          | lobby                        | `order` を乱数で並べる。`prompt` を `STORY_PROMPTS`(20 個ほど)から `ctx.random` で1つ選ぶ。`cursor = 0`、`turn = 0`、`left = []`。コマ数 N は `max(人の数, 4)`(4〜8) |
+| `drawing`         | `by` が `order[turn]`        | そのコマに `drawingId`。`cursor + 1`。最後なら `finished`。次の人は、`turn` の次から順に、`left` にいない最初の人(順番を繰り返す) |
 | `drawing`         | 上以外                       | `wrong_phase`                                                                                                 |
-| `skip`            | 開始から 45 秒以上           | 今の人のコマを空(`null`)にして、`cursor + 1`                                                                  |
-| `left`            | 今の人が抜けた               | `skip` と同じ(45 秒を待たない)                                                                              |
+| `skip`            | 開始から 45 秒以上           | 今の人のコマを空(`null`)にして、`cursor + 1`。次の人は上と同じ                                                |
+| `left`            | 今の人が抜けた               | `skip` と同じ(45 秒を待たない)。`left` に足す                                                               |
+| `left`            | ほかの人が抜けた             | `left` に足すだけ(その人の番は、来たときに飛ばす)。残りが 2 人未満なら、そこまでのコマで `finished`           |
 
-- 段階の名前は、`panelLabelIndex(i, N)` で決める。N が 4 以上は `floor(i * 4 / N)`: N = 4 は、起・承・転・結が1コマずつ。N = 5 は、Beginning、Beginning、Development、Twist、Ending。N = 3 は Beginning、Twist、Ending。N = 2 は Beginning、Ending。どの N でも、最初が Beginning、最後が Ending
+- 例: 2人は A, B, A, B。3人は A, B, C, A。5人は 5 コマで、1人1コマ
+- `GameView.prompt` は、`playing` の間は状態の `prompt`、`finished` の間は、終了した状態が持つ `prompt`(`GameData` の `finished` に、story だけが入れる任意の欄 `prompt` を足す。`GameResult` と `GameView` の型は増やさない)
+- 段階の名前は、`panelLabelIndex(i, N)` で決める。コマ数 N は常に 4 以上なので `floor(i * 4 / N)`: N = 4 は、Beginning、Middle、Twist、Ending が1コマずつ。N = 5 は、Beginning、Beginning、Middle、Twist、Ending。N = 6 は 0,0,1,2,2,3、N = 7 は 0,0,1,1,2,2,3、N = 8 は 0,0,1,1,2,2,3,3。どの N でも、最初が Beginning、最後が Ending
 
 #### 4.2 theme_contest と find_the_one(描いて投票)
 
@@ -389,7 +400,7 @@ Turn の数は `max(人数, 4)`(最大 8)。番の人は `order[cursor % 人数]
 - `invalid_word` は、しりとりでは使わない(エラーコードは契約に残す)
 #### 人が2人のとき(4つの規則の確認)
 
-- `story`: コマは2つ。1人目が Beginning、2人目が Ending を描く。どちらかが抜けたり飛ばしたりしても、もう1人のコマは残る
+- `story`: コマは4つ。A, B, A, B の順に描き、Beginning、Middle、Twist、Ending になる。どちらかが抜けると、残りが 1 人になるので、そこまでのコマで `finished` になる。飛ばしたコマは空のまま、ほかのコマは残る
 - 描いて投票: 絵が2枚そろえば、投票に進む。2人は互いに相手の絵にしか入れられないので、1票ずつの同点になり、両方が勝者になる(意図した結果)。1人が絵を出さなければ、絵が1枚だけなので、勝者なしで `finished`
 - `whats_this`: ラウンドは2つ。出題者でない人は、どちらのラウンドも相手の1人だけで、その人が答える。2人が揃って正解を送る競争は起きない
 - `picture_chain`: Turn は 4 つ(A, B, A, B)。各 Turn で言葉を送って描くので、描くのが4回、言葉が4回、つながりが3つで `finished` になる
@@ -410,7 +421,7 @@ export function startsWithHint(word: string, hint: string): boolean;
 ```
 
 - 禁止語の一覧(`banned-words.ts`)は、英語と日本語。**短い一覧をチームが管理し、レビューする**。部分一致なので、無害な言葉を弾くことがある(許容する)。一覧がすべての不適切な内容を防ぐわけではない。公開のデモでは、長さと頻度の制限が主な歯止めである
-- 秘密の言葉の一覧(`content.ts`)は、描きやすい名詞を50個以上。各言葉に、英語と日本語の Alias を付ける。お題の一覧は、`theme_contest` に30個以上(名詞)、`find_the_one` に20個以上(条件)。どれも英語の短い文で、不適切にならないものにする
+- 秘密の言葉の一覧(`content.ts`)は、描きやすい名詞を50個以上。各言葉に、英語と日本語の Alias を付ける。お題の一覧は、`theme_contest` に30個以上(名詞)、`find_the_one` に20個以上(条件)、`story` に20個ほど(物語の出だし。`STORY_PROMPTS`)。どれも英語の短い文で、不適切にならないものにする
 
 ### 5. `GameService`(`packages/core/src/game-service.ts`)
 
@@ -579,15 +590,15 @@ export const botConnectionId = (roomId: string, n = 1): string => ...;
 
 ### Property 3: コマの段階の分け方
 
-*For any* N(2〜8)で、`panelLabelIndex(i, N)` は、i が増えても、値が減らない。最初のコマは 0(Beginning)、最後のコマは 3(Ending)。N = 4 のときは、各値がちょうど1回。N が 4 以上のときは、0 から 3 までのすべての値が現れる。N = 3 は 0, 2, 3、N = 2 は 0, 3。
+*For any* N(4〜8。`story` のコマ数)で、`panelLabelIndex(i, N)` は、i が増えても、値が減らない。最初のコマは 0(Beginning)、最後のコマは 3(Ending)。N = 4 のときは、各値がちょうど1回(Beginning、Middle、Twist、Ending)。0 から 3 までのすべての値が現れる。
 
 **Validates: 要件 4.2**
 
 ### Property 4: story はコマごとに1人
 
-*For any* 出来事の列(絵、スキップ、退出)で、1人が描くコマは高々1つ。ゲームが `finished` になるのは、すべてのコマが、描かれたか飛ばされたあと。
+*For any* 人の数(2〜8)と出来事の列(絵、スキップ、退出)で、コマ数は `max(人の数, 4)`。コマを描くのは、そのとき部屋にいる人で、順番を繰り返す(抜けた人は飛ばす)。同じコマを2回描くことはない。ゲームが `finished` になるのは、すべてのコマが、描かれたか飛ばされたあと、または残りの人が 2 人未満になったとき。お題(`prompt`)は、`playing` から `finished` まで変わらず、一覧のどれかである。
 
-**Validates: 要件 4.1、4.4、4.5**
+**Validates: 要件 4.1、4.4、4.5、4.8、4.9**
 
 ### Property 5: 描いて投票の規則
 

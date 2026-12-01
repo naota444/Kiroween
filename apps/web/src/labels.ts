@@ -36,6 +36,9 @@ export const LABELS = {
   tie: 'Tie',
   noWinner: 'No winner this time.',
   storyResultTitle: 'The story',
+  storyPrompt: 'Story:',
+  isDrawingPanel: 'is drawing panel',
+  previousPanel: 'Previous panel',
   skippedPanel: 'Skipped',
 
   // Room modes (banner under the room header)
@@ -82,3 +85,14 @@ export const LABELS = {
   // Layout warning
   turnPhoneUpright: 'Please turn your phone upright.',
 } as const;
+
+/** コマの名前つきの見出し。例: "Panel 3 of 4: Twist"(段階の名前がなければ "Panel 3 of 4") */
+export function panelTitle(round: number, rounds: number, label: string | null): string {
+  const base = `Panel ${round} of ${rounds}`;
+  return label === null || label === '' ? base : `${base}: ${label}`;
+}
+
+/** 待つ人への文の後ろの部分。例: "3: Twist"(名札のあとに、`is drawing panel` に続けて出す) */
+export function panelShort(round: number, label: string | null): string {
+  return label === null || label === '' ? `${round}` : `${round}: ${label}`;
+}

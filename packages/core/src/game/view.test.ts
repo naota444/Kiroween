@@ -77,7 +77,10 @@ function story(n: number): GameData {
     stepStartedAt: 4_000,
     order,
     mode: 'story',
+    prompt: 'A cat goes on an adventure',
     cursor: 1,
+    turn: 1,
+    left: [],
     panels: order.map((_, i) => (i === 0 ? uuid(0) : null)),
   };
 }
@@ -127,6 +130,45 @@ describe('toGameView', () => {
 
   it('skipAvailableAt は stepStartedAt + SKIP_AFTER_MS', () => {
     expect(toGameView(story(4), 4).skipAvailableAt).toBe(4_000 + SKIP_AFTER_MS);
+  });
+
+  it('story: お題が prompt に入り、順番を繰り返すコマでは turn の人が actors になる。終わっても prompt が残る', () => {
+    const order = keys(2);
+    const playing: GameData = {
+      phase: 'playing',
+      version: 5,
+      involved: order,
+      stepStartedAt: 4_000,
+      order,
+      mode: 'story',
+      prompt: 'A robot learns to cook',
+      cursor: 2,
+      turn: 0,
+      left: [],
+      panels: [uuid(0), uuid(1), null, null],
+    };
+    const view = toGameView(playing, 2);
+    expect(view.prompt).toBe('A robot learns to cook');
+    expect(view).toMatchObject({ round: 3, rounds: 4 });
+    expect(view.actors).toEqual([identityFromKey(order[0] as string)]);
+    expect(view.panels.map((p) => p.label)).toEqual(['Beginning', 'Middle', 'Twist', 'Ending']);
+    const done: GameData = {
+      phase: 'finished',
+      mode: 'story',
+      version: 9,
+      involved: order,
+      prompt: 'A robot learns to cook',
+      result: {
+        winners: [],
+        scores: null,
+        tally: null,
+        panels: [uuid(0), null, null, null],
+        words: null,
+        links: null,
+      },
+    };
+    expect(toGameView(done, 2).prompt).toBe('A robot learns to cook');
+    expect(toGameView({ ...done, prompt: undefined }, 2).prompt).toBeNull();
   });
 
   it('story: 今のコマの人が actors で、段階の名前が付く', () => {

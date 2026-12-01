@@ -273,13 +273,21 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
       - web のコードには変更がなかったため、公開 URL の画面は変わらない(配信中のファイルは前回の手動デプロイと同じ)。7.3 の手順の「公開 URL に変更が出る」は、この形で確認した
     - _Requirements: 1.9, 9.4, 9.5, 9.6_
 
-- [ ] 8. 最終チェックポイント - 全体の確認
+- [x] 8. 最終チェックポイント - 全体の確認
   - `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run synth -w infra` が通る
   - 公開 URL が開き、スモークテストが通り、実機で絵が互いの画面に出る
   - 2027-01-29 まで動かす条件を確認する: 終了保護と `RETAIN` が効いている、spend limit を所有者が設定済み、同時実行の上限の状況、`docs/deploy.md` の「止まったとき」の手順がある
   - コンテスト後にリソースを残すか削除するかを、所有者に確認する(自動では削除しない)
   - 問題があれば、該当するタスクに戻す
-
+  - **結果(2026-12-01)**:
+    - lint、typecheck、test、`synth -w infra` は、CI で毎回通っている(所有者が確認)
+    - 公開 URL https://d329xriydisdnk.cloudfront.net が開き、スモークテストが通る(PR #53 のデプロイ後。所有者が確認)
+    - 実機(スマホと PC)で、絵が互いの画面に出る(7.2 で確認済み)
+    - 終了保護と `RETAIN` は、コードとテストにある。`infra/lib/data-stack.ts` が `terminationProtection: true`、テーブルの `deletionProtection: true`、`RemovalPolicy.RETAIN` を設定し、`infra/lib/data-stack.test.ts` が `DeletionPolicy: Retain`、`UpdateReplacePolicy: Retain`、`DeletionProtectionEnabled: true`、スタックの終了保護を検査している
+    - `docs/deploy.md` に、「When the app stops responding」(止まったときの手順)と「Removing the app after the contest」(削除の手順)の節がある
+    - spend limit は所有者が設定済み(所有者が確認)
+    - コンテスト後にリソースを残すか消すかは、所有者がコンテスト後に決める。自動では削除しない
+    - 問題は見つからなかったため、戻すタスクはない
 ## Task Dependency Graph
 
 ```json

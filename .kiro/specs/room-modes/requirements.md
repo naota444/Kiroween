@@ -11,7 +11,7 @@
 | お題で競う(`theme_contest`)    | 全員が同じお題を描く。誰がお題に沿って一番うまく描けたかを決める                                                             | 参加者の投票                                 |
 | 絵しりとり(`picture_chain`)    | 順番の人は、前の絵だけを見て、「たぶんこれ」と思う言葉の最後の文字で始まる自分の言葉を決め(自分にだけ見える)、その絵を描く。最後に、全員の絵と言葉を並べて、つながったか(✓/✗)を見る | なし(最後に、つながった数を見せる。勝者はいない) |
 | このやつなんでしょう(`whats_this`) | 出題者が、秘密の言葉を絵に描く。ほかの人は答えを文字で送る。答えは絵の上を流れる。順番に出題者が交代する                     | サーバーが、決めておいた答えと自動で照合する |
-| 物語(`story`)                  | 人数分のコマを、順番に1コマずつ描き、1つの物語にする。起承転結を意識する。文字はない                                         | なし(完成すると終わり)                       |
+| 物語(`story`)                  | お題(物語の出だし)を見て、4コマ(人が4人より多いときは人数分。最大8)を、順番を繰り返しながら1コマずつ描き、1つの物語にする。起承転結を意識する。文字はない | なし(完成すると終わり)                       |
 | 条件に当てはまる人(`find_the_one`) | 全員が、同じ「条件」(例: 丸いもの)に当てはまる絵を描く。条件に一番当てはまった人を決める                                     | 参加者の投票                                 |
 
 この Spec が足すもの:
@@ -61,8 +61,9 @@
 - **Comment_Max_Chars**: Comment の最大文字数。20(Unicode のコードポイント)
 - **Comment_Interval**: 同じ接続が Comment を送れる最短の間隔。2秒
 - **Banned_Words**: Comment に含めてはいけない言葉の一覧(英語と日本語。チームが管理する)
-- **Panel**: `story` の1コマ。1人が1コマを描く
-- **Panel_Label**: Panel に付く、物語の段階の名前。Beginning、Development、Twist、Ending(起承転結)
+- **Panel**: `story` の1コマ。人が順番に1コマずつ描く(人が4人未満のときは、順番を繰り返して、同じ人が2コマ以上描く)
+- **Story_Prompt**: `story` のお題。物語の出だしを表す、英語の短い文(例: "A cat goes on an adventure")。英語の固定の一覧から、ゲームの開始時に1つ選び、全員に見せる
+- **Panel_Label**: Panel に付く、物語の段階の名前。Beginning、Middle、Twist、Ending(起承転結)
 - **Hint_Char**: `picture_chain` の結果で、つながりを判定するための文字。前の言葉の最後の文字(最後の「ー」を除き、小さい仮名は大きくする)。ゲーム中は、誰にも見せない
 - **Turn**: `picture_chain` の1番。同じ人が、言葉(`word` の場面)と絵(`draw` の場面)をこの順に行う
 - **Link**: `picture_chain` の結果で、隣どうしの言葉がしりとりの規則でつながっていること(✓)。切れていれば ✗
@@ -131,13 +132,15 @@
 
 #### Acceptance Criteria
 
-1. WHEN a `story` Game starts, THE Game_Service SHALL set the number of Panels equal to the number of Human_Participants (2 to 8), and each Human_Participant SHALL draw exactly one Panel, in the Turn_Order.
-2. THE Game_Service SHALL give the i-th Panel (counting from 0) of N Panels a Panel_Label number (0 Beginning, 1 Development, 2 Twist, 3 Ending) as follows: for N of 4 or more, `floor(i * 4 / N)`, so that for N = 4 each label is used exactly once; for N = 3, 0, 2, 3 (Beginning, Twist, Ending); for N = 2, 0, 3 (Beginning, Ending). For every N from 2 to 8, the numbers SHALL never decrease, the first Panel SHALL be Beginning, and the last Panel SHALL be Ending.
-3. THE Web_App SHALL show the participant who must draw their Panel_Label and the number of the Panel, and SHALL show the participants who are waiting whose turn it is.
-4. WHEN a Panel is accepted, THE Game_Service SHALL move to the next participant in the Turn_Order; WHEN the last Panel is accepted, THE Game_Service SHALL set the Game to `finished`.
+1. WHEN a `story` Game starts, THE Game_Service SHALL set the number of Panels to the larger of 4 and the number of Human_Participants (4 to 8), and the Human_Participants SHALL draw the Panels one at a time in the Turn_Order, repeating the Turn_Order from its start when it runs out (two participants draw A, B, A, B; three draw A, B, C, A).
+2. THE Game_Service SHALL give the i-th Panel (counting from 0) of N Panels (N is 4 to 8) a Panel_Label number (0 Beginning, 1 Middle, 2 Twist, 3 Ending) of `floor(i * 4 / N)`, so that for N = 4 each label is used exactly once (Beginning, Middle, Twist, Ending). For every N from 4 to 8, the numbers SHALL never decrease, the first Panel SHALL be Beginning, and the last Panel SHALL be Ending.
+3. THE Web_App SHALL show the participant who must draw the Story_Prompt, the number and the Panel_Label of the current Panel (for example "Panel 3 of 4: Twist"), and the previous Panel enlarged when there is one; and SHALL show the participants who are waiting the Story_Prompt and whose turn it is (for example "<name tag> is drawing panel 3: Twist").
+4. WHEN a Panel is accepted, THE Game_Service SHALL move to the next Human_Participant in the Turn_Order who is still in the Room; WHEN the last Panel is accepted, THE Game_Service SHALL set the Game to `finished`.
 5. IF a participant's Panel is skipped, THEN THE Game_Service SHALL keep the Panel_Labels of the other Panels unchanged, and the result SHALL show a blank place for the skipped Panel.
-6. WHEN the Game is `finished`, THE Web_App SHALL show the Panels in order with their Panel_Labels as one story.
+6. WHEN the Game is `finished`, THE Web_App SHALL show the Story_Prompt as the heading and the Panels in order with their Panel_Labels and the name tag of who drew each one, as one story.
 7. THE story Game SHALL NOT use any text input.
+8. WHEN a `story` Game starts, THE Game_Service SHALL choose one Story_Prompt at random from a fixed English list of about 20 short sentences that are suitable for children and easy for anyone to draw, using only the random number generator given to the Game, and SHALL show it to every participant in the `prompt` field of `GameView` (a field that already exists).
+9. WHEN a participant leaves while the Game is `playing`, THE Game_Service SHALL skip that participant's turns and go on with the remaining Human_Participants in the Turn_Order; if it is the leaving participant's turn, that Panel is left blank. WHEN fewer than 2 Human_Participants remain, THE Game_Service SHALL set the Game to `finished` with the Panels drawn so far.
 
 ### Requirement 5: お題で競う、条件に当てはまる人(描いて投票)
 
@@ -287,7 +290,7 @@
 7. THE project SHALL have a check that the source of the Web_App does not use `dangerouslySetInnerHTML`.
 8. THE project SHALL have tests for the choice of the Room_Mode with a fixed random number generator: for every value of the generator one of the 5 modes is chosen, moving the generator evenly from 0 to 1 chooses each mode the same number of times, and the chosen Room_Mode does not change until the Room expires. THE project SHALL also have tests for `game_start`: with one human participant (a bot in the Room is not counted) it is refused with `not_enough_players` and the Game does not change; with two or more it is accepted.
 9. THE project SHALL have tests for the AI host while the Game is `playing`: a drawing of a human or of a bot causes no call to the AI host (a spy on Mock_Ai_Host and on a fake Bedrock client both see 0 calls), no Ai_Slot claim, and no `ai_comment`; a result that returns after the Game became `playing` is discarded; in `lobby`, in `finished` and in a Room without a Game, the AI host works as before.
-10. THE project SHALL have tests that each mode can be played to the end by two human participants (`story` with 2 Panels, a vote that ends in a tie of both, `whats_this` with 2 rounds, `picture_chain` with 4 Turns: 4 drawings, 4 Words and 3 links), and that the Panel_Label rule of requirement 4.2 holds for every N from 2 to 8.
+10. THE project SHALL have tests that each mode can be played to the end by two human participants (`story` with 4 Panels, A, B, A, B, a vote that ends in a tie of both, `whats_this` with 2 rounds, `picture_chain` with 4 Turns: 4 drawings, 4 Words and 3 links), and that the Panel_Label rule of requirement 4.2 holds for every N from 4 to 8.
 
 ### Requirement 15: 方針と文書の更新
 

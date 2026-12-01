@@ -29,7 +29,14 @@ type Common = {
 };
 
 export type ModeState =
-  | { mode: 'story'; cursor: number; panels: (string | null)[] }
+  | {
+      mode: 'story';
+      prompt: string; // お題(Start のときに一覧から1つ)
+      cursor: number; // 何コマ目か(0 から)。コマ数は panels.length
+      turn: number; // 今描く人の、order の位置
+      left: PlayerKey[]; // 抜けた人(順番から飛ばす)
+      panels: (string | null)[];
+    }
   | {
       mode: 'theme_contest' | 'find_the_one';
       step: 'drawing' | 'voting';
@@ -66,7 +73,13 @@ export type GameResult = {
 
 export type GameData =
   | ({ phase: 'lobby' } & Common)
-  | ({ phase: 'finished'; mode: RoomMode; result: GameResult } & Common)
+  | ({
+      phase: 'finished';
+      mode: RoomMode;
+      result: GameResult;
+      /** story だけが入れる。結果の見出し(GameView.prompt)に使う */
+      prompt?: string;
+    } & Common)
   | ({ phase: 'playing'; stepStartedAt: number; order: PlayerKey[] } & Common & ModeState);
 
 // ---- 規則を決める純関数(2.1 以降)の入出力 ----

@@ -67,7 +67,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd run lint`(Prettier)
     - _Requirements: 15.1_
 
-  - [ ] 0.2 `product.md` に、ゲームはタブ2つで試せることを足す(ステアリングの変更)
+  - [x] 0.2 `product.md` に、ゲームはタブ2つで試せることを足す(ステアリングの変更)
     - 触るファイル: `.kiro/steering/product.md`
     - 「審査員が**1人・1台でも試せる**こと」に、「1台では、ボットと AI のコメントを試せる。ゲームは人が2人以上で遊ぶので、ブラウザのタブ2つ(または2台)で試す」ことを足す。「AI ボット参加者が自動で入って絵を描く」は、ロビーと終了後の動きだと分かるようにする
     - **ステアリングの変更なので、PR の説明に、どのファイルを何のために変えたかを書く**
@@ -202,6 +202,25 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 5つの確認コマンド(1.8 と同じ)が通ること。ローカルで、1つのタブでは(ボットがいても)Start が押せず、「Need 2 or more players. Open this room in another tab or device.」が出ること。同じ部屋に2つ目のタブで入ると、Start が押せるようになり、案内が消えること。ロビーの間は「The game is chosen when someone presses Start」が出て、Start のあとにモード名が出ること。2つのタブで `story` を最後まで遊べること。ゲーム中、ボットは何もせず、人の絵にも返さないこと。ゲーム中は絵を送っても AI のコメントが出ず、ゲームが終わると出ること。途中で1人が抜けても進むこと。段階2の PR を出す前に、`main` を取り込み、確認をやり直す
     - ※ 確認コマンド(lint、typecheck、test、build、synth)は、すべて通った(954 件)。画面での確認(1つのタブで Start が押せず案内が出ること、2つのタブで story を最後まで、途中で1人が抜けても進むこと)は、所有者が行う。
     - 段階2の PR をマージしたあとは、デプロイしてよい(要件のとおり、`story` が動くため)。デプロイは、所有者に確認してから行う
+
+  - [x] 2.8 `story` を、お題つきの4コマ以上の物語にする(規則。Spec の修正に続くタスク)
+    - 背景: 所有者が遊んだ結果、`story` は、お題がなく、2人だと2コマで終わるので、何を描けばよいか分からなかった。要件 4(4.1、4.2、4.3、4.6、4.8、4.9)と design の 4.1 を直した
+    - 触るファイル: `packages/core/src/game/content.ts`(`STORY_PROMPTS` を 20 個ほど。英語の短い文で、子ども向け。`promptsFor('story')`)、`game/story.ts`、`game/types.ts`(`story` の状態に `prompt`、`turn`、`left`。`finished` に story だけが入れる任意の `prompt`)、`game/view.ts`(`prompt`、今の人、コマ数)、`game/index.ts`(`modeStart` と、`finished` へ `prompt` を引き継ぐ)、`packages/core/src/room-modes.ts`(`PANEL_LABELS` の `Development` を `Middle` に)と、それぞれのテスト。`game-service.test.ts` ほか、`story` を2コマ前提にしているテスト、`apps/local-server/src/server.game.test.ts`
+    - 規則: コマ数は `max(人の数, 4)`(最大 8)。順番を繰り返す(2人は A, B, A, B)。`start` でお題を `ctx.random` だけで選び、`GameView.prompt` に入れる。抜けた人の番は飛ばして、残りの人で回す。今の人が抜けたコマは空。残りが 2 人未満なら、そこまでで `finished`。`GameService` は変えない(`reduceGame` の結果を使うだけ)
+    - テスト: 4コマの名前が Beginning、Middle、Twist、Ending になること。2人は A, B, A, B で `finished`。3人は A, B, C, A。5〜8人は人数分。スキップと退出(今の人、ほかの人、残りが 2 人未満)。お題が一覧のどれかで、`playing` から `finished` まで変わらないこと。Property 3(N = 4〜8)と Property 4(fast-check)。2人で最後まで進むこと(Property 20)
+    - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
+    - _Requirements: 4.1, 4.2, 4.4, 4.5, 4.8, 4.9, 14.10_
+
+  - [x] 2.9 `story` の画面(お題、今のコマ、前のコマ、結果)
+    - 触るファイル: `apps/web/src/components/game-panel.tsx`、`room-screen.tsx`、`story-result.tsx`、`apps/web/src/labels.ts`、それぞれのテスト
+    - 描く人の下の画面に、お題、「Panel 3 of 4: Twist」のような今のコマ、前のコマの絵の拡大(あれば)を出す。ほかの人には、「<名札> is drawing panel 3: Twist」とお題を出す。結果は、お題を見出しにして、コマを、段階の名前と描いた人の名札つきで順番に並べる。文字は英語で、React のテキストだけで出す
+    - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`。見た目は PC とスマホで目視する(所有者)
+    - _Requirements: 4.3, 4.6, 10.2_
+
+  - [ ] 2.10 チェックポイント(`story` のお題つき4コマ)
+    - 5つの確認コマンド(1.8 と同じ)が通ること。ローカルで、2つのタブで `story` を最後まで遊べること(お題が出る、A, B, A, B で4コマ、結果にお題とコマの名前)。途中で1人が抜けたときに、そこまでで終わること
+    - 画面での確認は所有者が行うので、このタスクは `[x]` にしない
+    - ※ 確認コマンド(lint、typecheck、test、build、synth)は、すべて通った(1198 件)。画面での確認(2つのタブで `story` を最後まで、お題と4コマ、結果のお題と名札、途中で1人が抜けたとき)は、所有者が行う。
 
 - [ ] 3. 【段階3】描いて投票(`theme_contest`、`find_the_one`)
   - [x] 3.1 お題と条件の一覧、描いて投票の規則
@@ -347,7 +366,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd run lint`(Prettier)
     - _Requirements: 15.3_
 
-  - [ ] 6.2 ai-host の Spec の design に、ゲーム中の AI 司会者の停止を追記する(Spec の修正。別のコミット)
+  - [x] 6.2 ai-host の Spec の design に、ゲーム中の AI 司会者の停止を追記する(Spec の修正。別のコミット)
     - 触るファイル: `.kiro/specs/ai-host/design.md`
     - ゲーム中の AI 司会者の停止は、requirements.md に、要件 3.8、3.9、7.8 として足し済み(room-modes の Spec の修正と同じコミット)。ここでは `design.md` に、`askAiHost` の門(`playing` の間は何も呼ばない)と、呼び出しの途中で `playing` になった結果を捨てることを書く(room-modes の design の「8. ボット」と同じ内容)。複数ボットは書かない(この Spec では使わない)
     - 完了の確認: `npm.cmd run lint`(Prettier)

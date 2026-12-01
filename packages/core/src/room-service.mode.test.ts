@@ -125,7 +125,10 @@ describe('RoomService: モードは Start で決まる(作成時には決まら�
       stepStartedAt: START,
       order: ['red:cat'],
       mode: 'story',
+      prompt: 'A cat goes on an adventure',
       cursor: 0,
+      turn: 0,
+      left: [],
       panels: [null],
     };
     expect((await store.updateGame(roomId, 0, playing)).ok).toBe(true);
@@ -297,7 +300,10 @@ describe('RoomService: 人の数 humans(ボットは数えない)', () => {
       stepStartedAt: START,
       order: ['red:cat'],
       mode: 'story',
+      prompt: 'A cat goes on an adventure',
       cursor: 0,
+      turn: 0,
+      left: [],
       panels: [null],
     };
     expect((await store.updateGame(roomId, 0, playing)).ok).toBe(true);

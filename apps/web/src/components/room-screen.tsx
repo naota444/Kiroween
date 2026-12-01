@@ -117,6 +117,16 @@ export function RoomScreen({
   useEffect(() => {
     if (!chainPlaying || chainStep === 'word') setSentWord(null);
   }, [chainPlaying, chainStep, chainRound]);
+  // story: 描く人には、前のコマの絵を自動で拡大する(閉じられる。コマごとに1回)。前が飛ばされたなら、その前の絵
+  const storyPreviousId =
+    role === 'drawer' && game !== null && game.mode === 'story' && game.phase === 'playing'
+      ? ([...game.panels.slice(0, game.round - 1)].reverse().find((p) => p.drawingId !== null)
+          ?.drawingId ?? null)
+      : null;
+  const storyKey = storyPreviousId !== null && game !== null ? `s${game.round}` : null;
+  useEffect(() => {
+    if (storyKey !== null && storyPreviousId !== null) setEnlargedId(storyPreviousId);
+  }, [storyKey, storyPreviousId]);
   const secretWord =
     secret !== null && game !== null && game.phase === 'playing' && secret.round === game.round
       ? secret.word
@@ -163,7 +173,7 @@ export function RoomScreen({
         </header>
         <ModeBanner game={game} />
         {game !== null && game.phase === 'playing' && game.prompt !== null ? (
-          <p className="prompt-bar">{`${LABELS.drawPrompt} ${game.prompt}`}</p>
+          <p className="prompt-bar">{`${game.mode === 'story' ? LABELS.storyPrompt : LABELS.drawPrompt} ${game.prompt}`}</p>
         ) : null}
         {reveal !== null ? (
           <p className="prompt-bar prompt-bar--reveal">
@@ -210,6 +220,11 @@ export function RoomScreen({
           <EnlargedDrawing
             imageData={enlarged.imageData}
             sender={enlarged.sender}
+            caption={
+              storyKey !== null && enlarged.drawingId === storyPreviousId
+                ? LABELS.previousPanel
+                : null
+            }
             onClose={() => setEnlargedId(null)}
             {...(canVote || voted
               ? {

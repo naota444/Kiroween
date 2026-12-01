@@ -64,7 +64,7 @@ describe('BotService: ボットはゲームに加わらない(Property 16)', () 
     expect(game.order).toHaveLength(2);
     expect(game.order).not.toContain(playerKey(bot!.identity));
     expect(game.involved).not.toContain(playerKey(bot!.identity));
-    expect(game.panels).toHaveLength(2);
+    expect(game.panels).toHaveLength(4); // 2人でも4コマ(A, B, A, B)
   });
 
   it('playing の間、人の絵のあとに、ボットは何も送らない(予約もしない)', async () => {

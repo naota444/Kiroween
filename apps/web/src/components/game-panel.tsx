@@ -1,7 +1,7 @@
 import type { ClientMessage, GameView, ParticipantIdentity } from '@doodle-nearby/core';
 import type { Role } from '../game/role.js';
 import { useNow } from '../game/use-now.js';
-import { LABELS } from '../labels.js';
+import { LABELS, panelShort, panelTitle } from '../labels.js';
 import type { AppAction } from '../state/app-state.js';
 import { ANSWER_BAR_LABELS, AnswerBar } from './answer-bar.js';
 import { CanvasPad } from './canvas-pad.js';
@@ -86,6 +86,24 @@ export function GamePanel({
     );
   }
 
+  // story: お題と、今のコマ(例: Panel 3 of 4: Twist)を出す。前のコマの絵の拡大は、上の画面(RoomScreen)
+  const storyLabel =
+    game.mode === 'story' && game.phase === 'playing'
+      ? (game.panels[game.round - 1]?.label ?? null)
+      : null;
+  if (role === 'drawer' && game.mode === 'story') {
+    return (
+      <>
+        <div className="turn-bar turn-bar--story">
+          <span className="turn-bar__title">{LABELS.yourTurn}</span>
+          <span className="turn-bar__prompt">{`${LABELS.storyPrompt} ${game.prompt ?? ''}`}</span>
+          <span className="turn-bar__panel">{panelTitle(game.round, game.rounds, storyLabel)}</span>
+          {skip}
+        </div>
+        {pad}
+      </>
+    );
+  }
   if (role === 'drawer') {
     // 描いて投票のモードでは、全員に見せるお題があり、story では段階の名前が付く
     const panel = game.mode === 'story' ? game.panels[game.round - 1] : undefined;
@@ -139,6 +157,22 @@ export function GamePanel({
             <NameTag key={`${p.color}:${p.icon}`} identity={p} size={36} />
           ))}
           <span>{LABELS.isDrawing}</span>
+        </p>
+        {skip}
+      </div>
+    );
+  }
+  // story を待つ人と見ている人: だれがどのコマを描いているかと、お題
+  if ((role === 'waiting' || role === 'spectator') && game.mode === 'story') {
+    return (
+      <div className="status-panel status-panel--story">
+        {role === 'spectator' ? <p className="status-panel__text">{LABELS.watching}</p> : null}
+        <p className="status-panel__text">{`${LABELS.storyPrompt} ${game.prompt ?? ''}`}</p>
+        <p className="status-panel__drawing">
+          {game.actors.map((p) => (
+            <NameTag key={`${p.color}:${p.icon}`} identity={p} size={36} />
+          ))}
+          <span>{`${LABELS.isDrawingPanel} ${panelShort(game.round, storyLabel)}`}</span>
         </p>
         {skip}
       </div>
