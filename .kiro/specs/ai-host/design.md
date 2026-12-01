@@ -463,6 +463,15 @@ const { roomService, botService } = createBotRoomServices({
 - `handler.ts`: イベントごとに `createPorts` が変わる既存の仕組みはそのまま。`createBotRoomServices` をイベントごとに呼び(`ports`、`store` は共有、`aiHost` と `preparedDrawings` は共有インスタンス)、`$default` で `botService.handleMessageWithBot`、`$disconnect` で `botService.handleDisconnectWithBot` を呼ぶ。`log` には既存のハンドラーのログ関数(許可された項目だけ)を渡す。
 - **タイムアウトとの関係**: ボットの絵の送信は、`scheduleDelay`(1〜5秒後)で実行されるが、Lambda は応答を返すと実行が止まる。そのため **Lambda では `scheduleDelay` を、ハンドラーの応答を返す前に待つ実装に差し替える**(`ai/inline-schedule.ts`: `scheduleDelay = (fn, ms) => { pending.push(sleep(ms).then(fn)) }` を用意し、ハンドラーの最後で、既存の `pending`(送信の完了待ち)と同様に `await Promise.allSettled(pending)` する)。順序は、①人の接続状態を保存、②一覧の再送(`flusher.flush()`)、③`pending` を待つ(ボットの絵の送信と配布を含む)。ボットの絵による一覧の変化(参加者数)は、`RoomService` が `roomsChanged` を記録するので、③の後にもう一度 `flush()` する。Lambda の実行時間は、ボットのいる部屋の絵の送信1回につき、最大で約5秒(1〜5秒の乱数と、Bedrock の呼び出し時間の大きいほう)になる。タイムアウト(15秒)に収まる。画面側は自分の絵の `drawing_added` を受け取った時点で送信完了とするので、体感の遅延にはならない。
 
+### 9. 画面でのコメントの表示(`apps/web`)
+
+- `app-state.ts`: `RoomView` に `comment: string | null` を足す(部屋に入った時点は `null`)。`handleServerMessage` に `case 'ai_comment'` を足し、`state.room === null` または `msg.roomId !== state.room.roomId` なら `state` をそのまま返す。そうでなければ `room.comment` を `msg.text` に置き換える(最新の1件だけ持つ)。`room` を `null` にする既存の遷移(`left_room`、`room_left`、`reset_connection`)で `comment` も消える。`room_created`、`room_joined` で作る `RoomView` は `comment: null` で始める。
+- `components/ai-comment.tsx`(新規): `comment` が `null` なら何も描画しない。あるときは `<p className="ai-comment" role="status">` に、小さい印 `<span className="ai-comment__mark">AI</span>`(`aria-label` は `LABELS.aiHost`)と、本文 `<span className="ai-comment__text">{comment}</span>` を描画する。本文は React のテキストとして描画し、`dangerouslySetInnerHTML` は使わない。
+- `room-screen.tsx`: 上画面の `.room-screen__board` の中で、`SharedBoard` の上に `AiComment` を置く。`RoomScreen` に `comment: string | null` の props を足し、`App` から渡す。
+- CSS(`styles/board.css`): `.ai-comment` は `flex-shrink: 0; min-width: 0`、1行(`white-space: nowrap; overflow: hidden; text-overflow: ellipsis`)。印は小さい枠付きの文字。`.shared-board` は `flex: 1; min-height: 0` のままなので、コメントの行の高さの分だけ盤面が縮み、画面全体の高さは変わらない。`.app` の幅は変えない。
+- `labels.ts`: `aiHost: 'AI host'`(印の `aria-label`)。
+- 注意: 要件 4 の間隔(部屋ごとに 20 秒に 1 回)があるため、すべての絵にコメントが付くわけではない。画面は、届いた最新の1件を出すだけで、自分ではコメントを作らない。
+
 ---
 
 ## Data Models
@@ -776,6 +785,7 @@ aws-deploy のステージのスロットリング(20 req/秒、バースト 40)
 | 18 | AI に送る画像は、PNG で縦横 512px 以下のものだけにする(`isAcceptableForAi`)。満たさない絵は `claimAiSlot` も `AiHost` も呼ばず、配布だけ行う。1回あたりの入力トークンを約 1,300 に抑え、費用の見積もりを保つため |
 | 19 | 人の絵が受理されたかの判定に、`listDrawings` を使わない(50枚で最大約 1.5MB の読み取りになるため)。メッセージの `imageData` と `getRoomById`(送信者が参加者か)で判定する。厳密でなくても、`claimAiSlot` が回数を守る |
 | 20 | 悪意のある飽和した攻撃では、日次上限があっても月 20 USD を守れない(Bedrock 以外の費用が支配的)。Bedrock の分は約 $6.64 以下に固定される。残りは aws-deploy のスロットリングと支出上限が最終的な歯止めで、接続元ごとの制限は範囲外とする(所有者に確認する) |
+| 21 | `apps/web` は `ai_comment` を、現在の部屋の最新の1件だけ、上画面の盤面の上に1行で出す。別の部屋の `roomId` は無視する。AI の動きを審査員が画面で確認できるようにするため(要件 9) |
 
 ## 要件との対応表
 
@@ -789,6 +799,8 @@ aws-deploy のステージのスロットリング(20 req/秒、バースト 40)
 | 6 | Components 2、Error Handling、決定事項 4、「キルスイッチの運用」 |
 | 7 | Testing Strategy、Property 5、8、10 |
 | 8 | Components 3、5、設計判断 10、Property 8、9、12、費用の見積もり、決定事項 12〜14 |
+| 9 | Components 9、決定事項 21 |
+| 9 | Components 9、決定事項 21 |
 
 ## 未解決の確認事項(ユーザーへ)
 

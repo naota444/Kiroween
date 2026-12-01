@@ -23,7 +23,7 @@ The URL is free to use and stays available through the judging period. It works 
 
 You can try the app alone. When you are the first person in a room, a bot joins it automatically. It looks like any other participant: it has a color and an icon, and it counts in the number of people in the room. After you send a drawing, the bot answers with one picture from a small set that the team drew by hand, after about 1 to 5 seconds. When the last person leaves, the bot leaves too.
 
-An AI model (Amazon Bedrock) also looks at the drawings and writes a short comment in easy English for the room. To keep the cost fixed, the AI is asked at most about once every 20 seconds in a room, and at most 2,000 times per day for all rooms together, so some drawings get no comment. The server sends the comment to the room, but the screen of the app does not show comments yet.
+An AI model (Amazon Bedrock) also looks at the drawings and writes a short comment in easy English for the room. To keep the cost fixed, the AI is asked at most about once every 20 seconds in a room, and at most 2,000 times per day for all rooms together, so some drawings get no comment. The latest comment appears on one line at the top of the upper screen, above the shared board, with a small "AI" mark. A newer comment replaces the old one, and the comment disappears when you leave the room.
 
 ## Try it with two devices or two browser tabs
 

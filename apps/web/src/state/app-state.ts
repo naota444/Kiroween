@@ -29,6 +29,7 @@ export type RoomView = {
   you: ParticipantIdentity | null; // null just after room_created, filled by room_joined
   participants: ParticipantIdentity[];
   drawings: BoardDrawing[]; // sorted by seq, deduplicated by drawingId
+  comment: string | null; // latest AI host comment of this room (null = none yet)
 };
 
 // ---------------------------------------------------------------------------
@@ -206,6 +207,7 @@ function handleServerMessage(state: AppState, message: ServerMessage): AppState 
           you: null,
           participants: [],
           drawings: [],
+          comment: null,
         },
       };
 
@@ -223,6 +225,7 @@ function handleServerMessage(state: AppState, message: ServerMessage): AppState 
             you: message.you,
             participants: message.participants,
             drawings: [],
+            comment: null,
           },
         };
       }
@@ -239,6 +242,10 @@ function handleServerMessage(state: AppState, message: ServerMessage): AppState 
         },
       };
 
+    case 'ai_comment':
+      // Ignore comments of other rooms, and comments received on the Entry screen
+      if (state.room === null || state.room.roomId !== message.roomId) return state;
+      return { ...state, room: { ...state.room, comment: message.text } };
     case 'room_left':
       return { ...state, room: null, send: { status: 'idle' } };
 
