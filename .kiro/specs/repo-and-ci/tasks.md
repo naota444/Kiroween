@@ -142,7 +142,7 @@
     - **Property 7: 除外対象は無視され、例外は無視されない**
     - **Validates: Requirements 3.1, 3.2, 3.4, 3.7, 3.8**
 
-- [ ] 8. 【トラック C】GitHub Actions の CI / CD
+- [x] 8. 【トラック C】GitHub Actions の CI / CD
   - [x] 8.1 CI ワークフロー `.github/workflows/ci.yml` を作る
     - トリガーは `pull_request`（`branches: [main]`、`types: [opened, synchronize, reopened]`）、`permissions: contents: read`、`defaults.run.shell: bash`、`concurrency`
     - `lint`、`typecheck`、`test`、`synth` の4ジョブ。`needs` を持たず並列、`timeout-minutes: 15`。準備ステップは `actions/cache`（キーは `hashFiles('package-lock.json')`）で、キャッシュがなければ `npm ci`
