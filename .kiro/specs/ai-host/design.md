@@ -325,6 +325,13 @@ export class BotService {
    `submitBotDrawing` は、部屋を読み直し(期限切れ・退出していたら何もしない)、`pickBotDrawing(subject, preparedDrawings, random)`(日次上限などで AI を呼ばなかったときの `subject` は `null` なのでランダム。要件 8.4)で絵を選び、`roomService.handleMessage(botState(roomId), { type: 'drawing_submit', roomId, imageData: asset.imageData, imageKey: null })` を呼ぶ。ボットの絵の受理でも手順 3 と同じく `claimAiSlot` を試す(直前の呼び出しから20秒経っていなければ `room_window` で拒否され、何もしない。ボットはこの先さらに絵を返さない。要件 2.6)。
 5. **ボットの退出(要件 1.6)**: `message.type === 'leave'` の処理後、部屋を読み直し、人の参加者が0人(ボットだけが残っている)なら、`roomService.handleMessage(botState(roomId), { type: 'leave', roomId })` を呼ぶ。`handleDisconnectWithBot` も同様に、人の切断後に同じ判定を行う。
 
+**ゲーム中の停止(要件 3.8、3.9、7.8。Spec「room-modes」のゲームが `playing` の間)**:
+
+- `askAiHost`(手順 1〜3 の AI 司会者を呼ぶ処理)の最初で、`store.getRoomById` で部屋を読み、`game?.phase === 'playing'` なら、`isAcceptableForAi` も `claimAiSlot` も `aiHost.comment` も行わず、`null`(主題なし)を返す。人の絵でもボットの絵でも同じである。`ai_comment` は送らず、枠も使わない。
+- `sendAiComment` は、送る直前に部屋を読み直し、`playing` なら送らずに捨てる(呼び出しの途中でゲームが始まった場合。すでに使った枠は戻さない)。
+- `lobby`、`finished`、`game` のない古い部屋では、今までどおりに動く(部屋ごとの 20 秒と1日の上限もそのまま)。
+- ゲーム中のボットの扱い(絵も票も答えも送らない。複数のボットは使わない)は、この Spec では扱わない。Spec「room-modes」の design の「8. ボット」に従う。
+
 `BotService` 全体は**例外を投げない**(`try/catch` で各ステップを囲む。ボット関連の失敗が、人のメッセージ処理の結果を変えないようにする)。`BotService` は内部に1本の直列キューを持ち、`handleMessageWithBot`、`handleDisconnectWithBot`、`submitBotDrawing` の `roomService` 呼び出しを直列にする(`local-server` は全体のキューも持つが、タイマー経由のボットの絵もこのキューに通す)。
 
 ### 4. `pickBotDrawing` と `BOT_DRAWINGS`
