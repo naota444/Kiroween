@@ -174,7 +174,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 2.6, 2.7, 3.2, 3.7, 13.4_
 
-  - [ ] 2.4 ゲーム中は AI 司会者を止める(ボットはゲームに加わらない)
+  - [x] 2.4 ゲーム中は AI 司会者を止める(ボットはゲームに加わらない)
     - 触るファイル: `packages/core/src/bot-service.ts`、`bot-service.ai-host.test.ts`(新規)、`bot-service.game.test.ts`(新規)
     - **ゲーム中の AI 司会者の停止**(要件 11.6、ai-host の要件 3.8、3.9): AI 司会者を呼ぶ唯一の場所 `askAiHost` の最初で、`store.getRoomById` で部屋を読み、`game?.phase === 'playing'` なら、PNG の検査も `claimAiSlot` も `aiHost.comment` も行わず、`null`(主題なし)を返す。`sendAiComment` は、送る直前に読み直した部屋が `playing` なら、送らずに捨てる(呼び出しの途中でゲームが始まった場合。使った枠は戻さない)。`lobby`、`finished`、`game` のない古い部屋は、今までどおり(部屋ごとの 20 秒と1日の上限もそのまま)
     - **ボットはゲーム中に何もしない**(要件 11.3): `playing` の間は、人の絵にボットが返さない(`afterHumanDrawing` が、`playing` なら何もしない)。`game_start` のために、ボットを足さない(`ensureBotsAtLeast` は呼ばない)。`game_start` は、`BotService` を素通りして `RoomService` に渡る。`lobby` と `finished` は、今までどおり(人の絵に、ボットが1枚返す)
