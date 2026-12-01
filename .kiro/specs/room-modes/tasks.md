@@ -284,7 +284,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 7.2, 7.3_
 
-  - [ ] 5.2 `picture_chain` の規則
+  - [x] 5.2 `picture_chain` の規則
     - 触るファイル(新規): `packages/core/src/game/picture-chain.ts`、`game/picture-chain.test.ts`
     - design の 4.4 の表のとおり。1人目は何でも描く。以降は、前の絵の言葉を答えてから、次の絵を描く。最後に、1人目が最後の絵の言葉を答える。言葉は、最初の言葉以外、`hint` で始まらなければならない(`invalid_word`。もう一度送れる)。スキップは、言葉を `'-'`、`hint` をなしにする。言葉は状態に保存する(`comment_added` は送らない)
     - テスト: 例示(2人で最後まで進む、4人、全員の言葉、`invalid_word`、スキップ、退出)、Property 9 の受け付けた言葉の部分

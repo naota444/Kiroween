@@ -8,6 +8,14 @@ import {
   type DrawAndVotePlaying,
 } from './draw-and-vote.js';
 import {
+  pictureChainComment,
+  pictureChainDrawing,
+  pictureChainLeft,
+  pictureChainSkip,
+  pictureChainStart,
+  type PictureChainPlaying,
+} from './picture-chain.js';
+import {
   whatsThisComment,
   whatsThisDrawing,
   whatsThisLeft,
@@ -33,8 +41,8 @@ export function decideStartMode(ctx: GameContext): RoomMode {
   return pickRoomMode(ctx.random, ctx.enabledModes);
 }
 /**
- * モードごとの最初の状態。story、描いて投票の2つ(theme_contest、find_the_one)、whats_this が規則を持つ。
- * picture_chain は、段階5で規則を足すまでの仮の最初の状態で、ENABLED_MODES に入るまで本番では選ばれない
+ * モードごとの最初の状態。5つのモードすべてが規則を持つ。ただし、
+ * ENABLED_MODES に入るまで、本番では選ばれない
  */
 function modeStart(mode: RoomMode, order: readonly PlayerKey[], ctx: GameContext): ModeState {
   switch (mode) {
@@ -46,7 +54,7 @@ function modeStart(mode: RoomMode, order: readonly PlayerKey[], ctx: GameContext
     case 'whats_this':
       return whatsThisStart(order, ctx);
     case 'picture_chain':
-      return { mode, cursor: 0, step: 'draw', hint: null, drawings: [], words: [] };
+      return pictureChainStart();
   }
 }
 
@@ -100,6 +108,12 @@ function isWhatsThis(state: Extract<GameData, { phase: 'playing' }>): state is W
   return state.mode === 'whats_this';
 }
 
+function isPictureChain(
+  state: Extract<GameData, { phase: 'playing' }>,
+): state is PictureChainPlaying {
+  return state.mode === 'picture_chain';
+}
+
 function isStory(state: Extract<GameData, { phase: 'playing' }>): state is StoryPlaying {
   return state.mode === 'story';
 }
@@ -126,25 +140,28 @@ export function reduceGame(state: GameData, event: GameEvent, ctx: GameContext):
       if (isStory(state)) return storyLeft(state, event.who, ctx);
       if (isDrawAndVote(state)) return drawAndVoteLeft(state, event.who, ctx);
       if (isWhatsThis(state)) return whatsThisLeft(state, event.who, ctx);
+      if (isPictureChain(state)) return pictureChainLeft(state, event.who, ctx);
       return { ok: true, effects: [], state };
     case 'skip':
       if (ctx.now - state.stepStartedAt < SKIP_AFTER_MS) return { ok: false, error: 'wrong_phase' };
       if (isStory(state)) return storySkip(state, ctx);
       if (isDrawAndVote(state)) return drawAndVoteSkip(state, ctx);
       if (isWhatsThis(state)) return whatsThisSkip(state, ctx);
+      if (isPictureChain(state)) return pictureChainSkip(state, ctx);
       return { ok: false, error: 'wrong_phase' };
     case 'drawing':
       if (isStory(state)) return storyDrawing(state, event.by, event.drawingId, ctx);
       if (isDrawAndVote(state)) return drawAndVoteDrawing(state, event.by, event.drawingId, ctx);
       if (isWhatsThis(state)) return whatsThisDrawing(state, event.by, event.drawingId, ctx);
+      if (isPictureChain(state)) return pictureChainDrawing(state, event.by, event.drawingId, ctx);
       return { ok: false, error: 'wrong_phase' };
     case 'vote':
       return isDrawAndVote(state)
         ? drawAndVoteVote(state, event.by, event.drawingId, ctx)
         : { ok: false, error: 'wrong_phase' };
     case 'comment':
-      return isWhatsThis(state)
-        ? whatsThisComment(state, event.by, event.text, ctx)
-        : { ok: false, error: 'wrong_phase' };
+      if (isWhatsThis(state)) return whatsThisComment(state, event.by, event.text, ctx);
+      if (isPictureChain(state)) return pictureChainComment(state, event.by, event.text, ctx);
+      return { ok: false, error: 'wrong_phase' };
   }
 }
