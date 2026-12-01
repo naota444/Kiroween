@@ -51,7 +51,7 @@ function finish(state: DrawAndVotePlaying): Reduced {
       mode: state.mode,
       version: state.version + 1,
       involved: state.involved,
-      result: { winners, scores: null, tally, panels: null, words: null },
+      result: { winners, scores: null, tally, panels: null, words: null, links: null },
     },
   };
 }

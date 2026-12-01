@@ -306,7 +306,8 @@ describe('GameService: Comment の制限(要件 8)', () => {
 });
 
 describe('GameService: picture_chain の言葉', () => {
-  async function chainUntilLastWord() {
+  /** 番の人(order[cursor % 人数])の接続 */
+  async function setupChain() {
     const env = await setup('picture_chain', 2);
     const view = async () => {
       const g = await env.game();
@@ -314,81 +315,77 @@ describe('GameService: picture_chain の言葉', () => {
     };
     const who = async (): Promise<Client> => {
       const g = (await view())!;
-      const answerer =
-        g.step === 'word' ? g.order[(g.cursor + 1) % g.order.length] : g.order[g.cursor];
+      const actor = g.order[g.cursor % g.order.length];
       const room = await env.store.getRoomById(ROOM_ID);
-      const p = room?.participants.find((x) => playerKey(x.identity) === answerer);
+      const p = room?.participants.find((x) => playerKey(x.identity) === actor);
       return env.clients.find((c) => c.state.connectionId === p?.connectionId)!;
     };
-    await env.draw(await who()); // 1人目の絵
-    env.clock.advance(COMMENT_INTERVAL_MS);
-    await env.say(await who(), 'りんご'); // 2人目が、1枚目の言葉を答える(最初の言葉は何でもよい)
-    await env.draw(await who()); // 2人目の絵
-    return { ...env, who, view };
+    /** 1 Turn: 言葉を送って、絵を描く */
+    const turn = async (word: string) => {
+      const me = await who();
+      env.clock.advance(COMMENT_INTERVAL_MS);
+      await env.say(me, word);
+      await env.draw(me);
+    };
+    return { ...env, who, view, turn };
   }
-
-  it('2人で最後まで進む。言葉は game_state の panels で配られ、comment_added は送られない', async () => {
-    const env = await chainUntilLastWord();
-    const last = await env.who();
-    env.clock.advance(COMMENT_INTERVAL_MS);
+  it('2人で最後まで進む(4 Turn)。つながりは finished の結果で配られ、comment_added は送られない', async () => {
+    const env = await setupChain();
+    await env.turn('りんご');
+    await env.turn('ごりら');
+    await env.turn('らっぱ');
     env.ports.clear();
-    await env.say(last, 'ごりら');
+    await env.turn('ぱん');
     const final = await env.game();
     expect(final.phase).toBe('finished');
-    expect(final.phase === 'finished' && final.result.words).toEqual(['りんご', 'ごりら']);
+    expect(final.phase === 'finished' && final.result.words).toEqual([
+      'りんご',
+      'ごりら',
+      'らっぱ',
+      'ぱん',
+    ]);
+    expect(final.phase === 'finished' && final.result.links).toEqual([true, true, true]);
     const view = env.ports
       .messagesTo('c1')
       .flatMap((m) => (m.type === 'game_state' ? [m.view] : []))
       .at(-1);
-    expect(view?.panels.map((p) => p.word)).toEqual(['りんご', 'ごりら']);
+    expect(view?.panels.map((p) => p.word)).toEqual(['りんご', 'ごりら', 'らっぱ', 'ぱん']);
     expect(added(env.ports.sent.map((s) => s.message))).toEqual([]);
   });
-
-  it('受け付けた言葉は、全員の game_state(panels[].word)に同じ内容で届く', async () => {
-    const env = await chainUntilLastWord();
-    for (const c of env.clients) {
-      const view = env.ports
-        .messagesTo(c.state.connectionId)
-        .flatMap((m) => (m.type === 'game_state' ? [m.view] : []))
-        .at(-1);
-      expect(view?.panels.map((p) => p.word)).toEqual(['りんご', null]);
-      expect(view?.hint).toBe('ご');
-    }
-  });
-  it('ヒントと合わない言葉は invalid_word で、状態は変わらず、もう一度送れる', async () => {
-    const env = await chainUntilLastWord();
-    const last = await env.who();
-    const before = await env.game();
-    env.clock.advance(COMMENT_INTERVAL_MS);
+  it('つながっていない言葉も受け付ける(invalid_word を返さない)', async () => {
+    const env = await setupChain();
+    await env.turn('りんご');
     env.ports.clear();
-    await env.say(last, 'ばなな');
-    expect(errors(env.ports.messagesTo(last.state.connectionId))).toEqual(['invalid_word']);
-    expect(await env.game()).toEqual(before);
-    env.clock.advance(COMMENT_INTERVAL_MS);
-    await env.say(last, 'ごりら');
-    expect((await env.game()).phase).toBe('finished');
+    await env.turn('ばなな');
+    expect(errors(env.ports.sent.map((s) => s.message))).toEqual([]);
+    const g = await env.view();
+    expect(g).toMatchObject({ cursor: 2, step: 'word', words: ['りんご', 'ばなな'] });
   });
-
   it('言葉にも、同じ長さ・連投・禁止語の制限が効く', async () => {
-    const env = await chainUntilLastWord();
-    const last = await env.who();
+    const env = await setupChain();
+    const me = await env.who();
     env.clock.advance(COMMENT_INTERVAL_MS);
     env.ports.clear();
-    await env.say(last, 'ご'.repeat(21));
-    await env.say(last, `ご${BANNED_WORDS[0]}`);
-    expect(errors(env.ports.messagesTo(last.state.connectionId))).toEqual([
+    await env.say(me, 'ご'.repeat(21));
+    await env.say(me, `ご${BANNED_WORDS[0]}`);
+    expect(errors(env.ports.messagesTo(me.state.connectionId))).toEqual([
       'invalid_field',
       'comment_blocked',
     ]);
-    expect((await env.game()).phase).toBe('playing');
+    expect(await env.view()).toMatchObject({ step: 'word', words: [] });
   });
-
-  it('答える人でない人の言葉は wrong_phase', async () => {
-    const env = await setup('picture_chain', 2);
-    const g = (await env.game()) as Extract<GameData, { phase: 'playing'; mode: 'picture_chain' }>;
-    expect(g.step).toBe('draw');
+  it('番でない人の言葉は wrong_phase。絵の場面の言葉も wrong_phase', async () => {
+    const env = await setupChain();
+    const me = await env.who();
+    const other = env.clients.find((c) => c !== me)!;
+    env.clock.advance(COMMENT_INTERVAL_MS);
     env.ports.clear();
-    await env.say(env.clients[0]!, 'りんご');
-    expect(errors(env.ports.messagesTo('c1'))).toEqual(['wrong_phase']);
+    await env.say(other, 'りんご');
+    expect(errors(env.ports.messagesTo(other.state.connectionId))).toEqual(['wrong_phase']);
+    await env.say(me, 'りんご');
+    env.clock.advance(COMMENT_INTERVAL_MS);
+    env.ports.clear();
+    await env.say(me, 'ごりら');
+    expect(errors(env.ports.messagesTo(me.state.connectionId))).toEqual(['wrong_phase']);
   });
 });

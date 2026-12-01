@@ -21,7 +21,7 @@ const finishedStory: GameData = {
   mode: 'story',
   version: 3,
   involved: keys(4),
-  result: { winners: [], scores: null, tally: null, panels: [], words: null },
+  result: { winners: [], scores: null, tally: null, panels: [], words: null, links: null },
 };
 
 describe('reduceGame: start', () => {

@@ -21,7 +21,7 @@ function fillAndAdvance(state: StoryPlaying, drawingId: string | null, ctx: Game
         mode: 'story',
         version: state.version + 1,
         involved: state.involved,
-        result: { winners: [], scores: null, tally: null, panels, words: null },
+        result: { winners: [], scores: null, tally: null, panels, words: null, links: null },
       },
     };
   }

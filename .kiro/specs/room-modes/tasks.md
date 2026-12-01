@@ -313,13 +313,14 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
   - [ ] 5.6 チェックポイント(段階5)
     - ※ 確認コマンド(lint、typecheck、test、build、synth)は、すべて通った(1171 件)。画面での確認(2つのタブでしりとりを1周)は、所有者が行う。
     - 5つの確認コマンドが通ること。ローカルで、2つのタブでしりとりを1周できること。`main` を取り込み、確認をやり直す
-  - [ ] 5.7 【しりとりの作り直し】規則: `game/picture-chain.ts`
+  - [x] 5.7 【しりとりの作り直し】規則: `game/picture-chain.ts`
     - 背景: 実機で遊ぶと、答えた言葉から必ずつながるので、「絵で伝わったか」のおもしろさがなかった。要件 7 と design の 4.4 を、新しい遊び方に直した(別のコミット)。このタスクから 5.10 までは、`ENABLED_MODES` から `picture_chain` を外したまま進める
     - 触るファイル: `packages/core/src/game/picture-chain.ts`、`picture-chain.test.ts`、`types.ts`(`picture_chain` の状態と `GameResult.links`)、`view.ts`(`playing` の間は言葉を出さない)、`index.ts`(`left` に残りの人数を渡す)、`parser.ts`(`result.links`)と、`GameResult` を作る他のモードの `links: null`
     - 遊び方: Turn の数は `max(人数, 4)`。同じ人が `word` → `draw` の順に行う。番の人は前の絵だけを見る。つながっていない言葉も受け付ける(`invalid_word` を使わない)。`skip` は Turn ごと飛ばす(言葉 `'-'`、絵 `null`)。番の人が抜けたら `skip` と同じ。残りが 2 人未満なら、そこまでで `finished`
     - 結果に `links`(boolean の配列。`words.length - 1` 個)を持つ。`links[i]` は `startsWithHint(words[i + 1], hintChar(words[i]))`。どちらかが `'-'` なら偽
     - テスト: 例示(2人で4 Turn、描くのが4回、言葉が4回、つながり3つ。つながる / 切れる、`-`、飛ばし、退出、2人未満)。プロパティ(任意の言葉の列で `links` が規則と一致する、`playing` の `GameView` に言葉が入らない、Turn の数と番の人)
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build`
+    - ※ 画面は 5.9 で直すので、`apps/web` の `chain-flow.test.tsx` は、5.9 まで `describe.skip` にしてある。`GameService` の `picture_chain` のテスト(`game-service.comment.test.ts`)は、このタスクで新しい遊び方に直した
     - _Requirements: 7.1, 7.2, 7.3, 7.5, 7.6, 7.7, 7.9, 14.1_
   - [ ] 5.8 【しりとりの作り直し】`GameService` と local-server
     - 触るファイル: `packages/core/src/game-service.ts`、`game-service.comment.test.ts`、`apps/local-server/src/server.game.test.ts`(または同じ形のテスト)
