@@ -9,7 +9,7 @@
 | モード(内部名)                | 遊び方                                                                                                                       | 判定                                         |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
 | お題で競う(`theme_contest`)    | 全員が同じお題を描く。誰がお題に沿って一番うまく描けたかを決める                                                             | 参加者の投票                                 |
-| 絵しりとり(`picture_chain`)    | 順番に、前の絵の言葉を文字で答えて、その言葉の最後の文字で始まる言葉の絵を描く。つながった言葉と絵を、最後にまとめて見る    | 言葉の最初の文字の規則(サーバーが検査)       |
+| 絵しりとり(`picture_chain`)    | 順番の人は、前の絵だけを見て、「たぶんこれ」と思う言葉の最後の文字で始まる自分の言葉を決め(自分にだけ見える)、その絵を描く。最後に、全員の絵と言葉を並べて、つながったか(✓/✗)を見る | なし(最後に、つながった数を見せる。勝者はいない) |
 | このやつなんでしょう(`whats_this`) | 出題者が、秘密の言葉を絵に描く。ほかの人は答えを文字で送る。答えは絵の上を流れる。順番に出題者が交代する                     | サーバーが、決めておいた答えと自動で照合する |
 | 物語(`story`)                  | お題(物語の出だし)を見て、4コマ(人が4人より多いときは人数分。最大8)を、順番を繰り返しながら1コマずつ描き、1つの物語にする。起承転結を意識する。文字はない | なし(完成すると終わり)                       |
 | 条件に当てはまる人(`find_the_one`) | 全員が、同じ「条件」(例: 丸いもの)に当てはまる絵を描く。条件に一番当てはまった人を決める                                     | 参加者の投票                                 |
@@ -56,7 +56,7 @@
 - **Prompt**: `theme_contest` のお題(例: a cat)、または `find_the_one` の条件(例: something round)。英語の固定の一覧から、ゲームの開始時に1つ選ぶ。全員に見せる
 - **Secret_Word**: `whats_this` の出題者だけが知る答え。サーバーが一覧から選ぶ
 - **Alias**: Secret_Word と同じと認める別の表記(例: cat に対する kitty、ねこ、猫)
-- **Comment**: 参加者が文字で送る短いテキスト。`whats_this` では答え(Guess)、`picture_chain` では絵の言葉(Word)
+- **Comment**: 参加者が文字で送る短いテキスト。`whats_this` では答え(Guess)、`picture_chain` では自分の絵の言葉(Word。ゲーム中は本人しか見えない)
 - **Comment_Overlay**: 拡大した絵の上に、Comment を右から左へ流す表示
 - **Comment_Max_Chars**: Comment の最大文字数。20(Unicode のコードポイント)
 - **Comment_Interval**: 同じ接続が Comment を送れる最短の間隔。2秒
@@ -64,7 +64,9 @@
 - **Panel**: `story` の1コマ。人が順番に1コマずつ描く(人が4人未満のときは、順番を繰り返して、同じ人が2コマ以上描く)
 - **Story_Prompt**: `story` のお題。物語の出だしを表す、英語の短い文(例: "A cat goes on an adventure")。英語の固定の一覧から、ゲームの開始時に1つ選び、全員に見せる
 - **Panel_Label**: Panel に付く、物語の段階の名前。Beginning、Middle、Twist、Ending(起承転結)
-- **Hint_Char**: `picture_chain` で、次の言葉が始まらなければならない文字。直前の言葉の最後の文字
+- **Hint_Char**: `picture_chain` の結果で、つながりを判定するための文字。前の言葉の最後の文字(最後の「ー」を除き、小さい仮名は大きくする)。ゲーム中は、誰にも見せない
+- **Turn**: `picture_chain` の1番。同じ人が、言葉(`word` の場面)と絵(`draw` の場面)をこの順に行う
+- **Link**: `picture_chain` の結果で、隣どうしの言葉がしりとりの規則でつながっていること(✓)。切れていれば ✗
 - **Skip_After**: `game_skip` が使えるようになるまでの待ち。その場面の開始から45秒
 - **Game_State**: サーバーが保存する、ゲームの全状態(秘密を含む)
 - **Game_View**: Game_State から秘密を除いた、全員に見せてよい部分。`game_state` メッセージで配る
@@ -173,28 +175,30 @@
 
 ### Requirement 7: 絵しりとり(picture_chain)
 
-**User Story:** As a participant, I want to answer what the previous picture is and draw the next word, so that we build a chain of words and pictures.
+**User Story:** As a participant, I want to guess a word from the previous picture only, pick the next word, and draw it, so that we find out at the end how well our pictures were understood.
 
 #### Acceptance Criteria
 
-1. WHEN a `picture_chain` Game starts, THE Game_Service SHALL ask the first participant in the Turn_Order to draw anything; each following participant SHALL first send a Comment as the Word for the previous drawing, and THEN draw the next picture; AFTER the last participant has drawn, the first participant SHALL send the Word for the last drawing, and the Game SHALL be `finished`. With two Human_Participants, the first draws, the second sends the Word and draws, and the first sends the Word for the last drawing, so the Game can be played to the end.
-2. THE Game_Service SHALL define the Hint_Char as the last character of the previous Word, after normalization, taking the character before a trailing long-vowel mark "ー" and turning a small kana into its normal size.
-3. THE Game_Service SHALL require every Word, except the first, to start with the Hint_Char after normalization, and SHALL reject another Word with `invalid_word`, and the participant SHALL be able to send another Word.
-4. THE Web_App SHALL show the participant who must draw the Hint_Char as an English instruction such as "Draw something that starts with X" (when there is one).
-5. WHEN a participant sends `game_skip` as in Requirement 3, THE Game_Service SHALL give the skipped Word the value "-" and SHALL set the next Hint_Char to none.
-6. WHEN the Game is `finished`, THE Web_App SHALL show the drawings in order, each with its Word.
-
+1. WHEN a `picture_chain` Game starts, THE Game_Service SHALL set the number of Turns to max(number of Human_Participants, 4) (at most 8), and SHALL give the Turns to the Human_Participants in the Turn_Order, repeating the Turn_Order when there are fewer than 4 participants (with two participants: A, B, A, B). In every Turn, the same participant SHALL do two steps in this order: first the `word` step (send a Word with `comment_submit`), then the `draw` step (draw the picture of that Word).
+2. THE participant of a Turn SHALL see only the previous Turn's drawing (the first participant sees none and may choose any Word). THE Web_App SHALL NOT show the previous Word or any Hint_Char. The participant is expected to guess what the previous drawing is, and to choose a Word that starts with the last character of that guess.
+3. THE Game_Service SHALL NOT reject a Word because it does not continue the chain (it SHALL NOT use `invalid_word` for this); the limits of Requirement 8 (length, rate, Banned_Words) still apply.
+4. WHILE the Game is `playing`, THE Game_Service SHALL NOT send any Word to anyone: the Game_View, `game_state`, `comment_added`, `room_joined` and every other message SHALL NOT contain a Word. The server keeps the Words in the Game_State. THE Web_App SHALL remember the Word that its own participant sent, and SHALL show "You are drawing: <word>" in the `draw` step. That the Word was accepted is shown by the step changing to `draw`; IF the Word is rejected, THEN the Web_App SHALL forget it.
+5. WHEN a participant sends `game_skip` as in Requirement 3, THE Game_Service SHALL skip the whole current Turn: the Word becomes "-" and the drawing becomes empty (null), and the next Turn begins at its `word` step. A link next to a skipped Turn SHALL count as broken.
+6. WHEN the participant of the current Turn leaves, THE Game_Service SHALL skip that Turn as in criterion 5 (without waiting). WHEN fewer than 2 Human_Participants are left, THE Game_Service SHALL set the Game to `finished` with what has been recorded so far.
+7. WHEN the Game is `finished`, THE Game_Service SHALL publish all drawings and all Words in order, and a list `links` (one boolean between each two neighboring Turns). THE `links` entry between two neighboring Words is true only when the next Word starts with the last character of the previous Word, after normalization, taking the character before a trailing long-vowel mark "ー" and turning a small kana into its normal size (the Hint_Char rule); it is false when either Word is "-". There SHALL be no winner.
+8. WHEN the Game is `finished`, THE Web_App SHALL show the drawings and Words in order, a ✓ (linked) or ✗ (broken) between neighbors, and the count such as "Links: 2 / 3".
+9. With two Human_Participants, the Game has 4 Turns: 4 drawings, 4 Words and 3 links, so it can be played to the end.
 ### Requirement 8: Comment の制限と安全
 
 **User Story:** As a participant and as the owner of a public demo, I want text to be short and rate-limited and bad words to be blocked, so that the room stays friendly.
 
 #### Acceptance Criteria
 
-1. THE Game_Service SHALL accept a Comment only through `comment_submit`, only in a Room whose Room_Mode is `whats_this` or `picture_chain`, and only in a step that asks for text; otherwise it SHALL reject it with `wrong_phase`.
+1. THE Game_Service SHALL accept a Comment only through `comment_submit`, only in a Room whose Room_Mode is `whats_this` or `picture_chain`, and only in a step that asks for text (for `picture_chain`, the `word` step); otherwise it SHALL reject it with `wrong_phase`.
 2. THE Game_Service SHALL remove control characters (including line breaks) from a Comment, collapse repeated spaces, and trim it; IF the result is empty or longer than Comment_Max_Chars, THEN THE Game_Service SHALL reject it with `invalid_field` and SHALL NOT shorten it silently.
 3. THE Game_Service SHALL reject a Comment sent by a connection less than Comment_Interval after that connection's last accepted Comment, with `rate_limited`.
 4. IF the normalized Comment contains a Banned_Word, THEN THE Game_Service SHALL reject it with `comment_blocked`, and SHALL NOT deliver, store, or log it.
-5. THE system SHALL NOT log the text of any Comment, and SHALL NOT store a `whats_this` Comment after it has been delivered; the Words of a `picture_chain` Game SHALL be kept in the Game_State until the Room expires, because the result shows them.
+5. THE system SHALL NOT log the text of any Comment, and SHALL NOT store a `whats_this` Comment after it has been delivered; the Words of a `picture_chain` Game SHALL be kept in the Game_State until the Room expires, because the result shows them; WHILE the Game is `playing`, no Word SHALL be sent to anyone (requirement 7.4), and the Words SHALL be published only when the Game is `finished`.
 6. THE `comment_added` message SHALL show the sender by Participant_Identity, and SHALL NOT include a connection ID.
 7. THE Web_App SHALL show Comment text only as plain text, and SHALL NOT interpret it as HTML.
 8. THE Web_App SHALL show a text input only for the participant who must send a Comment, only in `whats_this` and `picture_chain`; it SHALL NOT use `textarea` or `contenteditable` in any mode.
@@ -252,6 +256,7 @@
 4. THE Game_View SHALL NOT contain any participant's `connectionId`.
 5. WHILE the Game is in the Voting_Phase, THE system SHALL NOT reveal who voted for which drawing, to anyone, until the Game is `finished`; after that, only the vote counts SHALL be shown.
 6. WHILE the Game is `playing`, THE system SHALL NOT let the AI host comment on any drawing, so that the answer of a drawing cannot be read from an `ai_comment` (requirement 11.6).
+7. WHILE a `picture_chain` Game is `playing`, THE system SHALL NOT send any Word to anyone (the server does not even send it back to the participant who wrote it): the Game_View, `game_state`, `comment_added`, `room_joined`, `ai_comment`, error messages and logs SHALL NOT contain any Word. The Words are published in the Game_View when the Game is `finished`.
 
 ### Requirement 13: 契約・保存・実行環境
 
@@ -285,7 +290,7 @@
 7. THE project SHALL have a check that the source of the Web_App does not use `dangerouslySetInnerHTML`.
 8. THE project SHALL have tests for the choice of the Room_Mode with a fixed random number generator: for every value of the generator one of the 5 modes is chosen, moving the generator evenly from 0 to 1 chooses each mode the same number of times, and the chosen Room_Mode does not change until the Room expires. THE project SHALL also have tests for `game_start`: with one human participant (a bot in the Room is not counted) it is refused with `not_enough_players` and the Game does not change; with two or more it is accepted.
 9. THE project SHALL have tests for the AI host while the Game is `playing`: a drawing of a human or of a bot causes no call to the AI host (a spy on Mock_Ai_Host and on a fake Bedrock client both see 0 calls), no Ai_Slot claim, and no `ai_comment`; a result that returns after the Game became `playing` is discarded; in `lobby`, in `finished` and in a Room without a Game, the AI host works as before.
-10. THE project SHALL have tests that each mode can be played to the end by two human participants (`story` with 4 Panels, A, B, A, B, a vote that ends in a tie of both, `whats_this` with 2 rounds, `picture_chain` with 2 drawings and 2 Words), and that the Panel_Label rule of requirement 4.2 holds for every N from 4 to 8.
+10. THE project SHALL have tests that each mode can be played to the end by two human participants (`story` with 4 Panels, A, B, A, B, a vote that ends in a tie of both, `whats_this` with 2 rounds, `picture_chain` with 4 Turns: 4 drawings, 4 Words and 3 links), and that the Panel_Label rule of requirement 4.2 holds for every N from 4 to 8.
 
 ### Requirement 15: 方針と文書の更新
 

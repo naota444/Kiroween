@@ -119,7 +119,7 @@ stateDiagram-v2
 | 4   | 絵の受付の順番                                       | ① `GameService` が `drawingId` を決めて CAS で状態を進める → ② `appendDrawing`(同じ `drawingId`)→ ③ 配信                                           | 門番を原子的にするため。②が失敗しても、ゲームは進み、その絵は「空き」として結果に出る。絵だけが先に見えて、ゲームが進まない状態を作らない                       |
 | 5   | 時間で進めない                                       | すべての進行は、メッセージで進む。止まったときは `game_skip`(その場面の開始から 45 秒後に、人なら誰でも)                                           | Lambda には常駐のタイマーがない(ai-host と同じ制約)。サーバーが `stepStartedAt` と時計で、45 秒たったかを判断する                                              |
 | 6   | 連投制限の置き場所                                   | `ConnectionState.lastCommentAt`                                                                                                                       | 接続ごとの状態は、すでに毎メッセージで保存される。部屋の項目への書き込みを増やさず、CAS の衝突も増えない                                                       |
-| 7   | Comment の保存                                       | `whats_this` は保存しない(配って終わり)。`picture_chain` の言葉は、結果に出すので、状態に持つ                                                       | 流れて消えるコメントを保存する必要がない。書き込みと費用が減る                                                                                                 |
+| 7   | Comment の保存                                       | `whats_this` は保存しない(配って終わり)。`picture_chain` の言葉は、結果に出すので、状態に持つ(`playing` の間は誰にも送らず、`finished` で公開する)                                                       | 流れて消えるコメントを保存する必要がない。書き込みと費用が減る                                                                                                 |
 | 8   | 正解の判定                                           | サーバーが、正規化した答えを、秘密の言葉と Alias と照合する(出題者の判定ではなく)                                                                  | 利用者が決めたとおり。言語の違いは Alias の一覧(英語と日本語)で吸収する。一覧にない言葉は不正解になるので、一覧を大きめに作る                                 |
 | 9   | 秘密の言葉の送り方                                   | `game_secret` を出題者の接続だけへ送る。`game_state`、`room_joined`、ログには出さない                                                               | 要件 12。途中参加の人にも渡さない                                                                                                                              |
 | 10  | 投票の判定                                           | `theme_contest` と `find_the_one` は同じ「描いて投票」の仕組み。違いは、お題の一覧と、投票の問いの文言だけ                                          | 実装が1つで済む。判定は参加者の投票(利用者が決めたとおり)                                                                                                      |
@@ -229,7 +229,7 @@ export type GameView = {
   actors: ParticipantIdentity[]; // 今、何かをするはずの人
   round: number; // 1 から。whats_this は何ラウンド目、story と picture_chain は何コマ目
   rounds: number;
-  hint: string | null; // picture_chain の Hint_Char
+  hint: string | null; // 常に null(作り直す前の絵しりとりが使っていた。今は使わない。契約を変えないために残す)
   panels: { drawingId: string | null; label: (typeof PANEL_LABELS)[number] | null; word: string | null }[];
   votes: { cast: number; needed: number } | null; // 誰が誰に入れたかは含めない
   scores: { identity: ParticipantIdentity; points: number }[] | null;
@@ -281,11 +281,10 @@ type ModeState =
     }
   | {
       mode: 'picture_chain';
-      cursor: number;
-      step: 'draw' | 'word';
-      hint: string | null;
-      drawings: (string | null)[];
-      words: (string | null)[];
+      cursor: number; // 何番目の Turn か(0 から)。Turn の数は max(人数, 4)。番の人は order[cursor % order.length]
+      step: 'word' | 'draw'; // 同じ人が word -> draw の順に行う
+      drawings: (string | null)[]; // 描いた Turn の絵の drawingId。飛ばした Turn は null
+      words: (string | null)[]; // 送った言葉。飛ばした Turn は '-'。playing の間は誰にも送らない
     };
 ```
 
@@ -297,7 +296,8 @@ export type GameResult = {
   scores: Record<PlayerKey, number> | null; // whats_this の点数
   tally: Record<string, number> | null; // 投票のモード: drawingId ごとの票数
   panels: (string | null)[] | null; // story / picture_chain: 絵の drawingId を順番に。飛ばしたコマは null
-  words: (string | null)[] | null; // picture_chain の言葉
+  words: (string | null)[] | null; // picture_chain の言葉(finished のときだけ公開する)
+  links: boolean[] | null; // picture_chain: 隣どうしの言葉がつながったか(words.length - 1 個。画面で計算しない)
 };
 ```
 
@@ -383,24 +383,27 @@ export function reduceGame(state: GameData, event: GameEvent, ctx: GameContext):
 
 #### 4.4 picture_chain
 
-| 出来事     | 条件                                              | 次の状態                                                                                                                                    |
-| ---------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `start`    | lobby                                             | `cursor = 0`、`step = 'draw'`、`hint = null`。1人目は何を描いてもよい                                                                       |
-| `drawing`  | `step = 'draw'`、`by = order[cursor]`             | `drawings[cursor]`。次は、`order[cursor + 1]` が前の絵の言葉を答える(`step = 'word'`)。最後の人が描いたあとは、1人目が最後の絵の言葉を答える |
-| `comment`  | `step = 'word'`、答える人、言葉の最初の文字が `hint` と合う(最初の言葉は何でもよい) | `words[...]`。`hint` を、この言葉の最後の文字にする。次は `step = 'draw'`(答えた人が描く)。最後の言葉なら `finished`                       |
-| `comment`  | 上で、最初の文字が合わない                        | `invalid_word`(状態は変えず、もう一度送れる)                                                                                              |
-| `skip`     | 45 秒以上                                         | 今の場面を飛ばす。言葉は `'-'`、`hint = null`                                                                                               |
-| `left`     | 今の人が抜けた                                    | `skip` と同じ(45 秒を待たない)                                                                                                            |
+Turn の数は `max(人数, 4)`(最大 8)。番の人は `order[cursor % 人数]`(2人なら A, B, A, B)。同じ人が、`word`(自分の言葉を送る)→ `draw`(その絵を描く)の順に行う。番の人は、前の Turn の絵だけを見る。前の言葉もヒントの文字も、誰にも見せない。
 
-- 言葉は `picture_chain` では**状態に保存する**(結果に出すため)。`comment_added` は送らず、`game_state`(`panels[].word`)で配る
+| 出来事    | 条件                    | 次の状態                                                                                                                           |
+| --------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `start`   | lobby                   | `cursor = 0`、`step = 'word'`、`drawings = []`、`words = []`。1人目は何を送ってもよい                                              |
+| `comment` | `step = 'word'`、番の人 | `words[cursor]` に保存(つながっていなくても受け付ける)。`step = 'draw'`。`comment_added` は送らない                                |
+| `drawing` | `step = 'draw'`、番の人 | `drawings[cursor]`。最後の Turn なら `finished`。そうでなければ `cursor + 1`、`step = 'word'`                                      |
+| `skip`    | 45 秒以上               | 今の Turn を飛ばす。`words[cursor] = '-'`、`drawings[cursor] = null`。最後の Turn なら `finished`。そうでなければ次の Turn の `word` |
+| `left`    | 番の人が抜けた          | `skip` と同じ(45 秒を待たない)                                                                                                     |
+| `left`    | 残りの人が 2 人未満     | そこまでの絵と言葉で `finished`(人が 0 人のときも)                                                                                 |
+
+- 言葉は**状態に保存する**(結果に出すため)。`playing` の間は、`GameView`、`game_state`、`comment_added`、`room_joined`、`ai_comment`、ログのどれにも入れない。`finished` のときだけ、`result.words` と `result.links` で公開する。画面は、自分が送った言葉を手元に覚えておき、`draw` の場面で「You are drawing: <word>」と出す(通ったことは、場面が `draw` に進んだことで分かる。拒否されたら、覚えた言葉を捨てる)
+- つながりの判定は、結果を作るときにサーバー(`packages/core`)が行う。`links[i]` は、`startsWithHint(words[i + 1], hintChar(words[i]))` が真のとき、真。どちらかが `'-'`(または空)なら偽。画面では計算しない
 - `hintChar(word)`: 整形したあと、末尾の「ー」を除き、小さい仮名を大きい仮名にして、最後の1文字を返す。英語は最後の1文字
-
+- `invalid_word` は、しりとりでは使わない(エラーコードは契約に残す)
 #### 人が2人のとき(4つの規則の確認)
 
 - `story`: コマは4つ。A, B, A, B の順に描き、Beginning、Middle、Twist、Ending になる。どちらかが抜けると、残りが 1 人になるので、そこまでのコマで `finished` になる。飛ばしたコマは空のまま、ほかのコマは残る
 - 描いて投票: 絵が2枚そろえば、投票に進む。2人は互いに相手の絵にしか入れられないので、1票ずつの同点になり、両方が勝者になる(意図した結果)。1人が絵を出さなければ、絵が1枚だけなので、勝者なしで `finished`
 - `whats_this`: ラウンドは2つ。出題者でない人は、どちらのラウンドも相手の1人だけで、その人が答える。2人が揃って正解を送る競争は起きない
-- `picture_chain`: 1人目が描く → 2人目が言葉を答えて描く → 1人目が最後の絵の言葉を答える、で `finished` になる(描くのが2回、言葉が2回)
+- `picture_chain`: Turn は 4 つ(A, B, A, B)。各 Turn で言葉を送って描くので、描くのが4回、言葉が4回、つながりが3つで `finished` になる
 
 #### 4.5 共通の部品(`game/text.ts`)
 
@@ -541,7 +544,7 @@ export const botConnectionId = (roomId: string, n = 1): string => ...;
 | `components/answer-bar.tsx`(新規)       | `<input type="text">`(`maxLength` は 20、`font-size: 16px`)と送信ボタン。送ったあと、2秒は送信ボタンを無効にする。`textarea` と `contenteditable` は使わない                 |
 | `components/enlarged-drawing.tsx`(新規) | 絵の拡大表示。閉じるボタン。投票のボタン(`voter` のとき)。`CommentOverlay` を重ねる                                                                                      |
 | `components/comment-overlay.tsx`(新規)  | コメントを右から左へ流す。4つのレーン、同時に6つまで、約6秒。`pointer-events: none`。`prefers-reduced-motion` では、静止した一覧にする。本文は、必ずテキストとして出す     |
-| `components/result-view.tsx`(新規)      | `story` は、コマを順番に並べて、段階の名前を付ける。`picture_chain` は、絵と言葉を交互に並べる。投票のモードは、勝者の名札と票数。`whats_this` は、点数                    |
+| `components/result-view.tsx`(新規)      | `story` は、コマを順番に並べて、段階の名前を付ける。`picture_chain` は、絵と言葉を順に並べ、間に ✓/✗ と「Links: n / m」を出す(勝者はいない)。投票のモードは、勝者の名札と票数。`whats_this` は、点数                    |
 | `components/shared-board.tsx`             | 絵をタップすると拡大する。ゲーム中は、今の絵を自動で拡大する                                                                                                               |
 | `error-messages.ts`、`labels.ts`          | 新しいエラーコード4つの英語の文言。モード名、説明、ボタンの文言                                                                                                           |
 | `index.html`                              | `viewport` の `interactive-widget=resizes-content` を試す(実機で確かめる)                                                                                                 |
@@ -623,7 +626,7 @@ export const botConnectionId = (roomId: string, n = 1): string => ...;
 
 ### Property 9: しりとりの文字の規則
 
-*For any* 言葉と `hint` で、`startsWithHint(word, hint)` は、`word` を整形した最初の文字が `hint` と等しいときだけ真。`hintChar` は、末尾の「ー」を除き、小さい仮名を大きくしたあとの最後の1文字。受け付けた言葉(最初以外)は、必ず `hint` で始まる。
+*For any* 言葉と `hint` で、`startsWithHint(word, hint)` は、`word` を整形した最初の文字が `hint` と等しいときだけ真。`hintChar` は、末尾の「ー」を除き、小さい仮名を大きくしたあとの最後の1文字。結果の `links[i]` は、`startsWithHint(words[i + 1], hintChar(words[i]))` と等しく、どちらかが `-` なら偽。サーバーは、つながっていない言葉を拒否しない。
 
 **Validates: 要件 7.2、7.3**
 
@@ -689,7 +692,7 @@ export const botConnectionId = (roomId: string, n = 1): string => ...;
 
 ### Property 20: 人が2人でも最後まで進む
 
-*For any* 人の参加者が 2 人の `story`、描いて投票、`whats_this`、`picture_chain` で、出来事を規則どおりに並べると、必ず `finished` になる。投票のモードは、1票ずつの同点で、両方が勝者になる。
+*For any* 人の参加者が 2 人の `story`、描いて投票、`whats_this`、`picture_chain`(Turn は 4 つ。描くのが4回、言葉が4回)で、出来事を規則どおりに並べると、必ず `finished` になる。投票のモードは、1票ずつの同点で、両方が勝者になる。
 
 **Validates: 要件 4.1、5.5、6.1、7.1、14.10**
 
@@ -704,7 +707,7 @@ export const botConnectionId = (roomId: string, n = 1): string => ...;
 | Comment が空、または 20 文字超                                               | `invalid_field`    | 短くして受け付けない                                             |
 | 2 秒以内の連続した Comment                                                   | `rate_limited`     | 記録を更新しない                                                 |
 | 禁止語を含む Comment                                                         | `comment_blocked`  | 配信しない、保存しない、ログに出さない                           |
-| しりとりで、最初の文字が `hint` と合わない                                   | `invalid_word`     | もう一度送れる                                                   |
+| (しりとりで、つながっていない言葉)                                           | 拒否しない         | 結果の `links` を偽にするだけ(`invalid_word` は使わない)         |
 | `game_skip` が、45 秒より前                                                  | `wrong_phase`      |                                                                  |
 | `game_start` を、人が 2 人未満で送った(ボットは数えない) | `not_enough_players` | 状態は変えない。画面は、Start を押せなくして案内を出す |
 | CAS が3回続けて衝突した                                                      | `internal_error`   | 状態は変えない                                                   |

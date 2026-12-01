@@ -3,7 +3,7 @@ import type { Role } from '../game/role.js';
 import { useNow } from '../game/use-now.js';
 import { LABELS, panelShort, panelTitle } from '../labels.js';
 import type { AppAction } from '../state/app-state.js';
-import { AnswerBar } from './answer-bar.js';
+import { ANSWER_BAR_LABELS, AnswerBar } from './answer-bar.js';
 import { CanvasPad } from './canvas-pad.js';
 import { NameTag } from './name-tag.js';
 
@@ -21,6 +21,10 @@ type Props = {
   secretWord?: string | null;
   /** 答えの送信で返ったエラーの文言 */
   answerError?: string | null;
+  /** picture_chain: 自分が送った言葉(手元に覚えておいたもの)。draw の場面で「You are drawing: …」と出す */
+  sentWord?: string | null;
+  /** picture_chain: 言葉を送ったときに呼ぶ(画面が手元に覚える) */
+  onWordSent?: (text: string) => void;
 };
 
 /** 下の画面: 役割ごとに、描く・Start・待つ、を切り替える */
@@ -34,6 +38,8 @@ export function GamePanel({
   now,
   secretWord = null,
   answerError = null,
+  sentWord = null,
+  onWordSent,
 }: Props) {
   const current = useNow(now);
   const pad = (
@@ -104,8 +110,10 @@ export function GamePanel({
     const detail =
       secretWord !== null && game.mode === 'whats_this'
         ? `${LABELS.drawPrompt} ${secretWord}`
-        : game.mode === 'picture_chain' && game.hint !== null
-          ? `${LABELS.drawStartsWith} ${game.hint}`
+        : game.mode === 'picture_chain'
+          ? sentWord !== null
+            ? `${LABELS.youAreDrawing} ${sentWord}`
+            : `${game.round}/${game.rounds}`
           : game.prompt !== null
             ? `${LABELS.drawPrompt} ${game.prompt}`
             : `${game.round}/${game.rounds}${panel?.label ? ` ${panel.label}` : ''}`;
@@ -123,13 +131,33 @@ export function GamePanel({
 
   if (role === 'answerer') {
     // 答える人の下の画面は、キャンバスの代わりに入力欄だけにする(キーボードで画面が縮むため)
+    const isChain = game.mode === 'picture_chain';
     return (
       <div className="answer-panel">
         <AnswerBar
-          hint={game.hint}
+          caption={isChain ? ANSWER_BAR_LABELS.chainCaption : null}
+          placeholder={isChain ? ANSWER_BAR_LABELS.chainPlaceholder : ANSWER_BAR_LABELS.placeholder}
           error={answerError}
-          onSubmit={(text) => onSendMessage({ type: 'comment_submit', roomId, text })}
+          onSubmit={(text) => {
+            // しりとりの言葉は、ほかの人に見せない。送った言葉を手元に覚えて、draw の場面で出す
+            if (isChain) onWordSent?.(text);
+            onSendMessage({ type: 'comment_submit', roomId, text });
+          }}
         />
+        {skip}
+      </div>
+    );
+  }
+  // しりとりでほかの人の番: 「<名札> is drawing…」だけを出す(言葉は、誰にも見せない)
+  if (game.mode === 'picture_chain' && (role === 'waiting' || role === 'spectator')) {
+    return (
+      <div className="status-panel">
+        <p className="status-panel__text status-panel__text--turn">
+          {game.actors.map((p) => (
+            <NameTag key={`${p.color}:${p.icon}`} identity={p} size={36} />
+          ))}
+          <span>{LABELS.isDrawing}</span>
+        </p>
         {skip}
       </div>
     );

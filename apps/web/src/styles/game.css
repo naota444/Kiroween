@@ -159,7 +159,7 @@
   font: 700 13px/1.3 var(--font-mono);
 }
 
-.answer-bar__hint,
+.answer-bar__caption,
 .answer-bar__error {
   margin: 0;
 }
@@ -379,6 +379,23 @@
   font-style: italic;
 }
 
+/* しりとりの結果: 隣どうしのつながり(✓ / ✗)と、つながった数 */
+.chain-result__summary {
+  margin: 0;
+  font-size: 15px;
+}
+.chain-result__link {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1;
+  text-align: center;
+}
+.chain-result__link--yes {
+  color: var(--lcd-ink);
+}
+.chain-result__link--no {
+  color: var(--danger);
+}
 /* ---- story(お題と、今のコマ) ---- */
 .turn-bar--story {
   flex-direction: column;

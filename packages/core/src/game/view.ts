@@ -1,5 +1,6 @@
 import type { GamePanelView, GameStep, GameView, ParticipantIdentity } from '../messages.js';
 import { PANEL_LABELS, SKIP_AFTER_MS, panelLabelIndex, type RoomMode } from '../room-modes.js';
+import { chainActor, chainTurns, type PictureChainPlaying } from './picture-chain.js';
 import {
   identityFromKey,
   type GameData,
@@ -121,20 +122,20 @@ function modeView(state: Playing): ModeView {
       };
     }
     case 'picture_chain': {
-      const answerer = s.step === 'word' ? order[(s.cursor + 1) % n] : order[s.cursor];
+      // 言葉は playing の間、誰にも見せない(panels の word は常に null。finished の結果で公開する)
+      const actor = chainActor(s as PictureChainPlaying);
+      const turns = chainTurns(n);
       return {
         ...base,
         step: s.step === 'draw' ? 'drawing' : 'word',
-        actors: identities(answerer === undefined ? [] : [answerer]),
-        round: Math.min(s.cursor + 1, n),
-        rounds: n,
-        hint: s.hint,
-        panels: plainPanels(s.drawings, s.words),
+        actors: identities(actor === null ? [] : [actor]),
+        round: Math.min(s.cursor + 1, turns),
+        rounds: turns,
+        panels: plainPanels(s.drawings, []),
       };
     }
   }
 }
-
 function scoreList(
   scores: Record<PlayerKey, number>,
   keys: readonly PlayerKey[],

@@ -56,11 +56,10 @@ export type ModeState =
     }
   | {
       mode: 'picture_chain';
-      cursor: number;
-      step: 'draw' | 'word';
-      hint: string | null;
-      drawings: (string | null)[];
-      words: (string | null)[];
+      cursor: number; // 何番目の Turn か(0 から)。番の人は order[cursor % order.length]
+      step: 'word' | 'draw'; // 同じ人が word → draw の順に行う
+      drawings: (string | null)[]; // 描いた Turn の絵。飛ばした Turn は null
+      words: (string | null)[]; // 送った言葉(playing の間は誰にも送らない)。飛ばした Turn は '-'
     };
 
 export type GameResult = {
@@ -68,7 +67,8 @@ export type GameResult = {
   scores: Record<PlayerKey, number> | null; // whats_this の点数
   tally: Record<string, number> | null; // 投票のモード: drawingId ごとの票数
   panels: (string | null)[] | null; // story / picture_chain: 絵の drawingId を順番に。飛ばしたコマは null
-  words: (string | null)[] | null; // picture_chain の言葉
+  words: (string | null)[] | null; // picture_chain の言葉(finished のときだけ公開する)
+  links: boolean[] | null; // picture_chain: 隣どうしの言葉がつながったか(words.length - 1 個)
 };
 
 export type GameData =

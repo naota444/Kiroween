@@ -150,7 +150,7 @@ describe('RoomService: モードは Start で決まる(作成時には決まら�
       version: 2,
       involved: ['red:cat'],
       mode: 'whats_this',
-      result: { winners: [], scores: null, tally: null, panels: null, words: null },
+      result: { winners: [], scores: null, tally: null, panels: null, words: null, links: null },
     };
     expect((await store.updateGame(roomId, 1, finished)).ok).toBe(true);
     ports.clear();

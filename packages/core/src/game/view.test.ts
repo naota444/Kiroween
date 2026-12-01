@@ -63,7 +63,6 @@ function chain(n: number): GameData {
     mode: 'picture_chain',
     cursor: n - 1,
     step: 'word',
-    hint: 'ね',
     drawings: order.map((_, i) => uuid(i)),
     words: order.map((_, i) => (i < n - 1 ? 'あ'.repeat(40) : null)),
   };
@@ -97,6 +96,7 @@ const finished: GameData = {
     tally: null,
     panels: null,
     words: null,
+    links: null,
   },
 };
 
@@ -164,6 +164,7 @@ describe('toGameView', () => {
         tally: null,
         panels: [uuid(0), null, null, null],
         words: null,
+        links: null,
       },
     };
     expect(toGameView(done, 2).prompt).toBe('A robot learns to cook');
@@ -235,12 +236,14 @@ describe('toGameView', () => {
     expect(view.step).toBeNull();
   });
 
-  it('picture_chain: word の段階では、描いた人の次の人が答える', () => {
+  it('picture_chain: word の段階の番の人は order[cursor % 人数]。言葉と hint は出ない', () => {
     const view = toGameView(chain(4), 4);
     expect(view.step).toBe('word');
-    expect(view.actors).toEqual([identityFromKey(keys(4)[0] as string)]);
-    expect(view.hint).toBe('ね');
+    expect(view.actors).toEqual([identityFromKey(keys(4)[3] as string)]);
+    expect(view.hint).toBeNull();
     expect(view.panels).toHaveLength(4);
+    expect(view.panels.every((p) => p.word === null)).toBe(true);
+    expect(JSON.stringify(view)).not.toContain('あああ');
   });
 
   it('humans は、渡した人の参加者数がそのまま入る(どの状態でも)', () => {

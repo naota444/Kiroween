@@ -47,7 +47,7 @@ function finish(state: StoryPlaying, panels: (string | null)[]): Reduced {
       version: state.version + 1,
       involved: state.involved,
       prompt: state.prompt,
-      result: { winners: [], scores: null, tally: null, panels, words: null },
+      result: { winners: [], scores: null, tally: null, panels, words: null, links: null },
     },
   };
 }

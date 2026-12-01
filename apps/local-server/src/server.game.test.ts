@@ -1,4 +1,4 @@
-import type { ServerMessage } from '@doodle-nearby/core';
+import { createManualClock, type ServerMessage } from '@doodle-nearby/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { createLocalServer, type LocalServer } from './server.js';
@@ -144,5 +144,73 @@ describe('createLocalServer: 人2人で遊ぶゲーム', () => {
     // 終わったあとは、今までどおり: AI のコメントが届く
     const comment = await a.waitFor('ai_comment');
     expect(comment.text.length).toBeGreaterThan(0);
+  });
+  it('2人が picture_chain を最後まで遊べる。ゲーム中は言葉がどの接続にも届かず、最後に words と links が届く', async () => {
+    // 乱数 0 で、順番の並べ替えと、ボットの待ちを決める。モードは enabledModes で picture_chain に固定する
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const clock = createManualClock(Date.now());
+    server = await createLocalServer({
+      port: 0,
+      host: '127.0.0.1',
+      clock,
+      enabledModes: ['picture_chain'],
+    });
+    const first = await connect(server.port);
+    const a = collect(first);
+    first.send(JSON.stringify({ type: 'create_room', geohash: null }));
+    const created = await a.waitFor('room_created');
+    const joinedA = await a.waitFor('room_joined');
+    const second = await connect(server.port);
+    const b = collect(second);
+    second.send(JSON.stringify({ type: 'join_by_code', roomCode: created.roomCode }));
+    const joinedB = await b.waitFor('room_joined');
+    await a.waitFor('game_state', (m) => m.view.humans === 2);
+    first.send(JSON.stringify({ type: 'game_start', roomId: created.roomId }));
+    const playing = await a.waitFor('game_state', (m) => m.view.phase === 'playing');
+    await b.waitFor('game_state', (m) => m.view.phase === 'playing');
+    expect(playing.view).toMatchObject({ mode: 'picture_chain', step: 'word', rounds: 4 });
+    expect(playing.view.order).toHaveLength(2);
+    const players = [
+      { socket: first, you: joinedA.you },
+      { socket: second, you: joinedB.you },
+    ];
+    // つながる言葉の列(つながり3つ)。ほかのメッセージに出ない綴りにして、漏れを探せるようにする
+    const words = ['zzcat', 'tzzr', 'rzzt', 'tzzend'];
+    const leaked = (): boolean => {
+      const all = JSON.stringify([...a.messages, ...b.messages]);
+      return words.some((w) => all.includes(w));
+    };
+    for (const [i, word] of words.entries()) {
+      const mover = players.find((p) => sameIdentity(p.you, playing.view.order[i % 2] as Identity));
+      clock.advance(2_100); // 同じ接続の連投制限(2 秒)をこえる
+      mover?.socket.send(
+        JSON.stringify({ type: 'comment_submit', roomId: created.roomId, text: word }),
+      );
+      await a.waitFor('game_state', (m) => m.view.round === i + 1 && m.view.step === 'drawing');
+      await b.waitFor('game_state', (m) => m.view.round === i + 1 && m.view.step === 'drawing');
+      if (i === words.length - 1) expect(leaked()).toBe(false); // 4つ送ったあと、まだ playing
+      mover?.socket.send(
+        JSON.stringify({
+          type: 'drawing_submit',
+          roomId: created.roomId,
+          imageData: TINY_PNG,
+          imageKey: null,
+        }),
+      );
+      await a.waitFor('drawing_added', (m) => m.seq === i + 1);
+      if (i < words.length - 1) {
+        await a.waitFor('game_state', (m) => m.view.round === i + 2 && m.view.step === 'word');
+        expect(leaked()).toBe(false);
+      }
+    }
+    for (const c of [a, b]) {
+      const finished = await c.waitFor('game_state', (m) => m.view.phase === 'finished');
+      expect(finished.view.mode).toBe('picture_chain');
+      expect(finished.view.result?.words).toEqual(words);
+      expect(finished.view.result?.links).toEqual([true, true, true]);
+      expect(finished.view.panels.map((p) => p.word)).toEqual(words);
+    }
+    expect(a.ofType('comment_added')).toEqual([]);
+    expect(a.ofType('error')).toEqual([]);
   });
 });

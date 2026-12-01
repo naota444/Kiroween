@@ -507,10 +507,19 @@ function checkNullableTextList(v: unknown, name: string): Check<(string | null)[
     ? { ok: true, value: null }
     : checkList(v, name, (x) => checkNullableViewText(x, name));
 }
+function checkNullableBoolList(v: unknown, name: string): Check<boolean[] | null> {
+  return v === null
+    ? { ok: true, value: null }
+    : checkList(v, name, (x): Check<boolean> => {
+        return typeof x === 'boolean'
+          ? { ok: true, value: x }
+          : fail('invalid_field', `${name} entries must be booleans`);
+      });
+}
 function checkGameResult(v: unknown): Check<GameResult | null> {
   if (v === null) return { ok: true, value: null };
   if (!isObject(v)) return fail('invalid_field', 'view.result must be an object or null');
-  const missing = requireFields(v, ['winners', 'scores', 'tally', 'panels', 'words']);
+  const missing = requireFields(v, ['winners', 'scores', 'tally', 'panels', 'words', 'links']);
   if (missing) return missing;
   const winners = checkList(v.winners, 'result.winners', (x) => checkViewText(x, 'winner'));
   if (!winners.ok) return winners;
@@ -522,6 +531,8 @@ function checkGameResult(v: unknown): Check<GameResult | null> {
   if (!panels.ok) return panels;
   const words = checkNullableTextList(v.words, 'result.words');
   if (!words.ok) return words;
+  const links = checkNullableBoolList(v.links, 'result.links');
+  if (!links.ok) return links;
   return {
     ok: true,
     value: {
@@ -530,6 +541,7 @@ function checkGameResult(v: unknown): Check<GameResult | null> {
       tally: tally.value,
       panels: panels.value,
       words: words.value,
+      links: links.value,
     },
   };
 }
