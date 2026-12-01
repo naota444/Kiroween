@@ -71,8 +71,8 @@ export class GameService {
   }
 
   /**
-   * game_start / game_skip を処理する。エラーは送信者へ ErrorMessage で送り、例外にしない。
-   * comment_submit と vote_submit は、段階3〜4で足すまで wrong_phase。新しい接続状態を返す
+   * game_start / game_skip / vote_submit を処理する。エラーは送信者へ ErrorMessage で送り、例外にしない。
+   * vote_submit は、描いて投票のモードの投票。comment_submit は、段階4で足すまで wrong_phase。新しい接続状態を返す
    */
   async handle(state: ConnectionState, message: GameClientMessage): Promise<ConnectionState> {
     try {
@@ -156,8 +156,18 @@ export class GameService {
         if (applied.changed) await this.publish(applied.room, applied.state, applied.effects);
         return null;
       }
+      case 'vote_submit': {
+        if (state.roomId !== message.roomId) return 'invalid_field';
+        const applied = await this.apply(message.roomId, (room) => {
+          const by = this.keyOf(room, state.connectionId);
+          if (by === null) return 'invalid_field';
+          return { type: 'vote', by, drawingId: message.drawingId };
+        });
+        if (!applied.ok) return applied.error;
+        if (applied.changed) await this.publish(applied.room, applied.state, applied.effects);
+        return null;
+      }
       case 'comment_submit':
-      case 'vote_submit':
         return 'wrong_phase';
     }
   }

@@ -211,7 +211,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6_
 
-  - [ ] 3.2 `GameService` の投票
+  - [x] 3.2 `GameService` の投票
     - 触るファイル: `packages/core/src/game-service.ts`(`vote_submit`)、`game-service.test.ts`
     - `vote_submit` を処理する(投票する人は、人の参加者だけ)
     - テスト: 投票の `wrong_phase` と `invalid_field`、2人が互いに票を入れて両方が勝者になる、3人以上の投票が完了して `finished` になる
