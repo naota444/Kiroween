@@ -336,9 +336,9 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
 - [x] 12. 【web】`ai_comment` を画面に出す
   - [x] 12.1 `apps/web` が最新のコメントを上画面に出す
     - 前提: タスク 6.1(local-server が `ai_comment` を送る)
-    - 触るファイル: `apps/web/src/state/app-state.ts`、`apps/web/src/state/app-state.test.ts`、`apps/web/src/components/ai-comment.tsx`(新規)、`apps/web/src/components/ai-comment.test.tsx`(新規)、`apps/web/src/components/room-screen.tsx`、`apps/web/src/App.tsx`、`apps/web/src/App.test.tsx`、`apps/web/src/labels.ts`、`apps/web/src/styles/board.css`、`apps/web/src/styles.test.ts`(CSS の規則を確認する場合)、`docs/judges.md`
+    - 触るファイル: `apps/web/src/state/app-state.ts`、`apps/web/src/state/app-state.test.ts`、`apps/web/src/components/ai-comment.tsx`(新規)、`apps/web/src/components/room-screen.tsx`、`apps/web/src/components/room-screen.test.tsx`、`apps/web/src/App.tsx`、`apps/web/src/labels.ts`、`apps/web/src/styles/board.css`、`docs/judges.md`
     - 設計の「9. 画面でのコメントの表示」のとおりに実装する。`RoomView.comment` を足し、`ai_comment` は現在の部屋の `roomId` のときだけ受け取って最新の1件に置き換える。部屋を出る、サーバーに出される、接続のリセットで消える。上画面の盤面の上に、小さい「AI」の印と本文を1行で出す(長いときは省略記号)。本文は React のテキストで出す
-    - テスト: `app-state.test.ts` に、受け取る、新しいコメントで置き換わる、別の部屋の `roomId` は無視する、部屋に入っていないときは無視する、`left_room`・`room_left`・`reset_connection` で消える、を足す。`ai-comment.test.tsx` と `App.test.tsx` に、コメントが画面に出る、`<b>` のような HTML が文字のまま出る、コメントがないときは何も出ない、を足す
+    - テスト: `app-state.test.ts` に、受け取る、新しいコメントで置き換わる、別の部屋の `roomId` は無視する、部屋に入っていないときは無視する、`left_room`・`room_left`・`reset_connection` で消える、を足す。`room-screen.test.tsx` に、コメントが画面に出る、`<b>` のような HTML が文字のまま出る、コメントがないときは何も出ない、を足す
     - 文書: `docs/judges.md` の「画面はまだコメントを出さない」という文を消し、コメントが上画面の盤面の上に「AI」の印付きで出ることを書く
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd run build`、`npm.cmd test`。手元で `local-server` と `apps/web` を起動して、絵を送ったあとにコメントが出ることを見る
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8_
