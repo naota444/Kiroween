@@ -55,7 +55,8 @@ export type ErrorCode =
   | 'rate_limited'
   | 'comment_blocked'
   | 'wrong_phase'
-  | 'invalid_word';
+  | 'invalid_word'
+  | 'not_enough_players';
 
 // ---- Client → Server ----
 export type Join = {
@@ -156,6 +157,7 @@ export type GamePanelView = {
 // 全員に見せてよい、ゲーム状況の要約(秘密の言葉、票の中身、接続 ID は含めない)
 export type GameView = {
   mode: RoomMode | null; // lobby では null(Start で決まる)。playing と finished では決まったモード
+  humans: number; // 人の参加者数(ボットは数えない)。0 以上の整数。lobby の Start の可否に使う
   phase: 'lobby' | 'playing' | 'finished';
   version: number; // 0 以上の整数
   step: GameStep | null;

@@ -13,7 +13,8 @@ import {
 import { parseClientMessage, parseServerMessage } from './parser.js';
 
 const sender = { color: 'red', icon: 'cat' } as const;
-const lobbyView = (version = 0): GameView => toGameView({ phase: 'lobby', version, involved: [] });
+const lobbyView = (version = 0): GameView =>
+  toGameView({ phase: 'lobby', version, involved: [] }, 1);
 
 const validClient: Record<string, unknown>[] = [
   { type: 'game_start', roomId: 'r1' },
@@ -60,6 +61,13 @@ describe('ゲーム用メッセージ(例)', () => {
     expect(noMode.ok === false && noMode.error.code).toBe('missing_field');
     const noView = parseServerMessage(JSON.stringify({ type: 'game_state', roomId: 'r1' }));
     expect(noView.ok === false && noView.error.code).toBe('missing_field');
+    const noHumans = Object.fromEntries(
+      Object.entries(lobbyView()).filter(([key]) => key !== 'humans'),
+    );
+    const noHumansMessage = parseServerMessage(
+      JSON.stringify({ type: 'game_state', roomId: 'r1', view: noHumans }),
+    );
+    expect(noHumansMessage.ok === false && noHumansMessage.error.code).toBe('missing_field');
   });
 
   it('不正な値は invalid_field', () => {
@@ -76,6 +84,9 @@ describe('ゲーム用メッセージ(例)', () => {
       ['server', { type: 'game_state', roomId: 'r1', view: { ...lobbyView(), mode: 'unknown' } }],
       ['server', { type: 'game_state', roomId: 'r1', view: { ...lobbyView(), phase: 'x' } }],
       ['server', { type: 'game_state', roomId: 'r1', view: lobbyView(-1) }],
+      ['server', { type: 'game_state', roomId: 'r1', view: { ...lobbyView(), humans: -1 } }],
+      ['server', { type: 'game_state', roomId: 'r1', view: { ...lobbyView(), humans: 1.5 } }],
+      ['server', { type: 'game_state', roomId: 'r1', view: { ...lobbyView(), humans: '2' } }],
       ['server', { type: 'game_secret', roomId: 'r1', round: 0, word: 'ねこ' }],
       [
         'server',
@@ -135,7 +146,13 @@ describe('ゲーム用メッセージ(例)', () => {
   });
 
   it('新しいエラーコードを error メッセージで受理する', () => {
-    for (const code of ['rate_limited', 'comment_blocked', 'wrong_phase', 'invalid_word']) {
+    for (const code of [
+      'rate_limited',
+      'comment_blocked',
+      'wrong_phase',
+      'invalid_word',
+      'not_enough_players',
+    ]) {
       const r = parseServerMessage(JSON.stringify({ type: 'error', code, message: 'x' }));
       expect(r.ok, code).toBe(true);
     }

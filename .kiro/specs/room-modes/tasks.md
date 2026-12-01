@@ -137,7 +137,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - この段階の PR を出す前に、`main` を取り込み、上の確認をやり直す
 
 - [ ] 2. 【段階2】モードの決定の修正、`GameService`、Start、`story`、ゲーム中の AI 司会者の停止
-  - [ ] 2.0 モードの決定を、部屋の作成時から Start のときへ移す(段階1の実装の修正。契約の変更。3人のレビュー対象)
+  - [x] 2.0 モードの決定を、部屋の作成時から Start のときへ移す(段階1の実装の修正。契約の変更。3人のレビュー対象)
     - 前提: 段階1が `main` にあること。段階2の最初に行う(2.1 以降が、この形を前提にする)
     - 経緯: 最初の実装(`59881d3`)は、モードごとの必要人数(`whats_this` だけ 2)と `playableModes(humans)` を持つ形だった。ゲームを人だけで遊ぶ方針(要件 1、2、11)に変えたので、次の形へ直す(別のコミット)
     - 触るファイル: `packages/core/src/room-modes.ts`、`room-modes.test.ts`、`messages.ts`、`parser.ts`、`packages/core/README.md`(メッセージの表)、`game/view.ts`、`game/view.test.ts`、`room-types.ts`、`room-store.ts`、`memory-room-store.ts`、`testing/room-store-contract.ts`、`room-service.ts`、`room-service.mode.test.ts` ほかの既存テスト、`backend/lambdas/src/dynamo-keys.ts`、`dynamodb-room-store.ts`、それぞれのテスト、`apps/web/src`(型の追従と、`error-messages.ts` の文言)

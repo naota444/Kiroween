@@ -214,7 +214,7 @@ describe('error handling', () => {
 // ---------------------------------------------------------------------------
 describe('room modes', () => {
   const lobbyView = (version: number): GameView =>
-    toGameView({ phase: 'lobby', version, involved: [] });
+    toGameView({ phase: 'lobby', version, involved: [] }, 1);
   const msg = (message: ServerMessage): AppAction => ({ type: 'server_message', message });
   const created = msg({ type: 'room_created', roomId: 'r1', roomCode: '1234', mode: 'story' });
 
@@ -316,7 +316,7 @@ describe('ai_comment', () => {
       message: {
         type: 'game_state',
         roomId: 'r1',
-        view: toGameView({ phase: 'lobby', version: 1, involved: [] }),
+        view: toGameView({ phase: 'lobby', version: 1, involved: [] }, 1),
       },
     },
   ]);
@@ -336,7 +336,7 @@ describe('ai_comment', () => {
     expect(s.room?.game?.version).toBe(1);
   });
   it('game_state を受け取ってもコメントは残る', () => {
-    const view = toGameView({ phase: 'lobby', version: 2, involved: [] });
+    const view = toGameView({ phase: 'lobby', version: 2, involved: [] }, 1);
     const s = apply(
       [
         comment('r1', 'hi'),

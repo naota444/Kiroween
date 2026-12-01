@@ -89,7 +89,7 @@ describe('RoomService: モードは Start で決まる(作成時には決まら�
     expect(first.roomId).toBe(roomId);
   });
 
-  it('入室した人だけに、mode が null の lobby の game_state が届く', async () => {
+  it('入室した人に、mode が null の lobby の game_state が届き、ほかの人には humans が変わった game_state が届く', async () => {
     const { ports, service } = setup();
     await service.handleMessage(conn(1), { type: 'create_room', geohash: null });
     const created = find(ports.messagesTo('c1'), 'room_created');
@@ -107,7 +107,11 @@ describe('RoomService: モードは Start で決まる(作成時には決まら�
       mode: null,
       phase: 'lobby',
     });
-    expect(find(ports.messagesTo('c1'), 'game_state')).toBeUndefined();
+    // ほかの参加者には、人の数が変わった game_state が届く(要件 13.10)
+    expect(find(ports.messagesTo('c1'), 'game_state')?.view).toMatchObject({
+      mode: null,
+      humans: 2,
+    });
   });
 
   it('playing と finished の部屋に入ると、room_joined と game_state が、決まったモードを持つ', async () => {
@@ -179,6 +183,133 @@ describe('RoomService: モードは Start で決まる(作成時には決まら�
     const types = ports.messagesTo('c2').map((m) => m.type);
     expect(types.indexOf('room_joined')).toBeLessThan(types.indexOf('drawing_added'));
     expect(types.indexOf('drawing_added')).toBeLessThan(types.indexOf('game_state'));
+  });
+});
+describe('RoomService: 人の数 humans(ボットは数えない)', () => {
+  const bot = (roomId: string): ConnectionState => ({
+    connectionId: `bot:${roomId}`,
+    geohash: null,
+    roomId: null,
+  });
+  const states = (ports: ReturnType<typeof setup>['ports'], id: string) =>
+    ports
+      .messagesTo(id)
+      .filter((m): m is Extract<ServerMessage, { type: 'game_state' }> => m.type === 'game_state');
+
+  async function lobbyOf(
+    service: ReturnType<typeof setup>['service'],
+    ports: ReturnType<typeof setup>['ports'],
+  ) {
+    await service.handleMessage(conn(1), { type: 'create_room', geohash: null });
+    const roomId = find(ports.messagesTo('c1'), 'room_created')?.roomId ?? '';
+    return roomId;
+  }
+
+  it('入室時の game_state の humans は、人の数(1人なら 1)', async () => {
+    const { ports, service } = setup();
+    await lobbyOf(service, ports);
+    expect(states(ports, 'c1').map((s) => s.view.humans)).toEqual([1]);
+  });
+
+  it('ボットが入室しても、humans は変わらず、人には game_state が再送されない', async () => {
+    const { ports, service } = setup();
+    const roomId = await lobbyOf(service, ports);
+    ports.clear();
+    await service.handleMessage(bot(roomId), {
+      type: 'join',
+      roomId,
+      geohash: 'xn76cy',
+      roomCode: null,
+    });
+    expect(states(ports, 'c1')).toEqual([]);
+    // 後から入る人の game_state は、ボットを数えない(人1 + ボット1 + 自分 = 人2)
+    await service.handleMessage(conn(2), {
+      type: 'join',
+      roomId,
+      geohash: 'xn76cy',
+      roomCode: null,
+    });
+    expect(states(ports, 'c2').map((s) => s.view.humans)).toEqual([2]);
+  });
+
+  it('人が入室すると、ほかの参加者に humans が増えた game_state が届き、入室した人には1通だけ届く', async () => {
+    const { ports, service } = setup();
+    const roomId = await lobbyOf(service, ports);
+    await service.handleMessage(bot(roomId), {
+      type: 'join',
+      roomId,
+      geohash: 'xn76cy',
+      roomCode: null,
+    });
+    ports.clear();
+    await service.handleMessage(conn(2), {
+      type: 'join',
+      roomId,
+      geohash: 'xn76cy',
+      roomCode: null,
+    });
+    expect(states(ports, 'c1').map((s) => s.view.humans)).toEqual([2]);
+    expect(states(ports, 'c2').map((s) => s.view.humans)).toEqual([2]);
+    expect(states(ports, 'bot:' + roomId)).toEqual([]);
+  });
+
+  it('人が退出すると、残った人に humans が減った game_state が届く(ボットは数えない)', async () => {
+    const { ports, service } = setup();
+    const roomId = await lobbyOf(service, ports);
+    await service.handleMessage(bot(roomId), {
+      type: 'join',
+      roomId,
+      geohash: 'xn76cy',
+      roomCode: null,
+    });
+    const second = await service.handleMessage(conn(2), {
+      type: 'join',
+      roomId,
+      geohash: 'xn76cy',
+      roomCode: null,
+    });
+    ports.clear();
+    await service.handleMessage(second, { type: 'leave', roomId });
+    expect(states(ports, 'c1').map((s) => s.view.humans)).toEqual([1]);
+  });
+
+  it('ボットが退出しても、game_state は再送されない', async () => {
+    const { ports, service } = setup();
+    const roomId = await lobbyOf(service, ports);
+    const botState = await service.handleMessage(bot(roomId), {
+      type: 'join',
+      roomId,
+      geohash: 'xn76cy',
+      roomCode: null,
+    });
+    ports.clear();
+    await service.handleMessage(botState, { type: 'leave', roomId });
+    expect(states(ports, 'c1')).toEqual([]);
+  });
+
+  it('playing の間は、人の出入りで game_state を再送しない(ゲームの状態が変わらないため)', async () => {
+    const { store, ports, service } = setup();
+    const roomId = await lobbyOf(service, ports);
+    const playing: GameData = {
+      phase: 'playing',
+      version: 1,
+      involved: ['red:cat'],
+      stepStartedAt: START,
+      order: ['red:cat'],
+      mode: 'story',
+      cursor: 0,
+      panels: [null],
+    };
+    expect((await store.updateGame(roomId, 0, playing)).ok).toBe(true);
+    ports.clear();
+    await service.handleMessage(conn(2), {
+      type: 'join',
+      roomId,
+      geohash: 'xn76cy',
+      roomCode: null,
+    });
+    expect(states(ports, 'c1')).toEqual([]);
+    expect(states(ports, 'c2')).toHaveLength(1);
   });
 });
 describe('RoomService: 古い部屋(game がない)', () => {

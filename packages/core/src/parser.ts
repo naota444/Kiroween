@@ -41,6 +41,7 @@ const ERROR_CODES: readonly ErrorCode[] = [
   'comment_blocked',
   'wrong_phase',
   'invalid_word',
+  'not_enough_players',
 ];
 
 const CLIENT_TYPES = [
@@ -536,6 +537,7 @@ function checkGameView(v: unknown): Check<GameView> {
   if (!isObject(v)) return fail('invalid_field', 'view must be an object');
   const missing = requireFields(v, [
     'mode',
+    'humans',
     'phase',
     'version',
     'step',
@@ -555,6 +557,8 @@ function checkGameView(v: unknown): Check<GameView> {
   if (missing) return missing;
   const mode = checkRoomMode(v, 'mode');
   if (!mode.ok) return mode;
+  const humans = checkInt(v.humans, 'view.humans', 0);
+  if (!humans.ok) return humans;
   const phase = v.phase;
   if (phase !== 'lobby' && phase !== 'playing' && phase !== 'finished') {
     return fail('invalid_field', 'view.phase must be lobby, playing or finished');
@@ -646,6 +650,7 @@ function checkGameView(v: unknown): Check<GameView> {
     ok: true,
     value: {
       mode: mode.value,
+      humans: humans.value,
       phase,
       version: version.value,
       step: step as GameView['step'],

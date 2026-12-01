@@ -111,9 +111,10 @@ describe('playerKey / identityFromKey', () => {
 
 describe('toGameView', () => {
   it('lobby は、モードがなく(null)、version だけで、空の項目を持つ', () => {
-    const view = toGameView(lobby);
+    const view = toGameView(lobby, 4);
     expect(view).toMatchObject({
       mode: null,
+      humans: 4,
       phase: 'lobby',
       version: 0,
       order: [],
@@ -125,11 +126,11 @@ describe('toGameView', () => {
   });
 
   it('skipAvailableAt は stepStartedAt + SKIP_AFTER_MS', () => {
-    expect(toGameView(story(4)).skipAvailableAt).toBe(4_000 + SKIP_AFTER_MS);
+    expect(toGameView(story(4), 4).skipAvailableAt).toBe(4_000 + SKIP_AFTER_MS);
   });
 
   it('story: 今のコマの人が actors で、段階の名前が付く', () => {
-    const view = toGameView(story(5));
+    const view = toGameView(story(5), 4);
     expect(view.step).toBe('turn');
     expect(view.actors).toEqual([identityFromKey(keys(5)[1] as string)]);
     expect(view.round).toBe(2);
@@ -147,7 +148,7 @@ describe('toGameView', () => {
   it('Property 6: 投票中の votes は cast と needed だけ', () => {
     fc.assert(
       fc.property(fc.integer({ min: 2, max: MAX_PARTICIPANTS }), (n) => {
-        const view = toGameView(voting(n));
+        const view = toGameView(voting(n), 4);
         expect(view.votes).toEqual({ cast: 2, needed: n });
         expect(Object.keys(view.votes ?? {}).sort()).toEqual(['cast', 'needed']);
         // 票の drawingId の対応は、どこにも出ない。まだ票を入れていない人が actors になる
@@ -158,18 +159,18 @@ describe('toGameView', () => {
 
   it('whats_this: 秘密の言葉と Alias は JSON のどこにも含まれない', () => {
     for (const state of [whatsThis(), whatsThis('drawing')]) {
-      const json = JSON.stringify(toGameView(state));
+      const json = JSON.stringify(toGameView(state, 4));
       expect(json).not.toContain('ひみつのねこ');
       expect(json).not.toContain('himitsunoneko');
       expect(json).not.toContain('secretcat');
       expect(json).not.toContain('secretWord');
       expect(json).not.toContain('aliases');
-      expect(toGameView(state).prompt).toBeNull();
+      expect(toGameView(state, 4).prompt).toBeNull();
     }
   });
 
   it('whats_this: reveal のとき答えと勝者が入る。出題者以外が actors', () => {
-    const view = toGameView(whatsThis());
+    const view = toGameView(whatsThis(), 4);
     expect(view.reveal).toEqual({ word: 'いぬ', winner: identityFromKey(keys(4)[2] as string) });
     expect(view.actors).toHaveLength(3);
     expect(view.actors).not.toContainEqual(identityFromKey(keys(4)[1] as string));
@@ -179,14 +180,14 @@ describe('toGameView', () => {
   it('connectionId と involved は JSON に含まれない', () => {
     const states = [lobby, voting(4), whatsThis(), chain(4), story(4), finished];
     for (const state of states) {
-      const json = JSON.stringify(toGameView(state));
+      const json = JSON.stringify(toGameView(state, 4));
       expect(json).not.toContain('connectionId');
       expect(json).not.toContain('involved');
     }
   });
 
   it('finished: result を載せ、点数を並べる', () => {
-    const view = toGameView(finished);
+    const view = toGameView(finished, 4);
     expect(view.phase).toBe('finished');
     expect(view.result?.winners).toHaveLength(1);
     expect(view.scores).toEqual([{ identity: identityFromKey(keys(4)[1] as string), points: 3 }]);
@@ -194,19 +195,27 @@ describe('toGameView', () => {
   });
 
   it('picture_chain: word の段階では、描いた人の次の人が答える', () => {
-    const view = toGameView(chain(4));
+    const view = toGameView(chain(4), 4);
     expect(view.step).toBe('word');
     expect(view.actors).toEqual([identityFromKey(keys(4)[0] as string)]);
     expect(view.hint).toBe('ね');
     expect(view.panels).toHaveLength(4);
   });
 
+  it('humans は、渡した人の参加者数がそのまま入る(どの状態でも)', () => {
+    for (const humans of [0, 1, 2, 8]) {
+      for (const state of [lobby, story(4), voting(4), whatsThis(), chain(4), finished]) {
+        expect(toGameView(state, humans).humans).toBe(humans);
+      }
+    }
+  });
+
   it('playing と finished の View は、状態の mode を持つ', () => {
-    expect(toGameView(story(4)).mode).toBe('story');
-    expect(toGameView(voting(4)).mode).toBe('theme_contest');
-    expect(toGameView(whatsThis()).mode).toBe('whats_this');
-    expect(toGameView(chain(4)).mode).toBe('picture_chain');
-    expect(toGameView(finished).mode).toBe('whats_this');
+    expect(toGameView(story(4), 4).mode).toBe('story');
+    expect(toGameView(voting(4), 4).mode).toBe('theme_contest');
+    expect(toGameView(whatsThis(), 4).mode).toBe('whats_this');
+    expect(toGameView(chain(4), 4).mode).toBe('picture_chain');
+    expect(toGameView(finished, 4).mode).toBe('whats_this');
   });
 
   it('どの View も、parseServerMessage を通って同じ形で戻る', () => {
@@ -215,7 +224,7 @@ describe('toGameView', () => {
       const message: GameStateMessage = {
         type: 'game_state',
         roomId: 'r1',
-        view: toGameView(state),
+        view: toGameView(state, 4),
       };
       expect(parseServerMessage(JSON.stringify(message))).toEqual({ ok: true, value: message });
     }
@@ -225,7 +234,7 @@ describe('toGameView', () => {
     const message: GameStateMessage = {
       type: 'game_state',
       roomId: uuid(0),
-      view: toGameView(chain(MAX_PARTICIPANTS)),
+      view: toGameView(chain(MAX_PARTICIPANTS), 4),
     };
     const bytes = new TextEncoder().encode(JSON.stringify(message)).length;
     expect(bytes).toBeLessThan(MAX_MESSAGE_BYTES);
