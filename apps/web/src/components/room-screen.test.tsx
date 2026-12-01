@@ -1,5 +1,7 @@
+import type { GameView } from '@doodle-nearby/core';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { finishedStoryView, lobbyView, storyView } from '../game/test-support.js';
 import { RoomScreen } from './room-screen.js';
 
 const noop = vi.fn();
@@ -7,7 +9,7 @@ const noop = vi.fn();
 const baseProps = {
   roomId: 'r1',
   roomCode: '1234',
-  mode: null,
+  game: null as GameView | null,
   you: { color: 'red' as const, icon: 'cat' as const },
   participants: [{ color: 'red' as const, icon: 'cat' as const }],
   drawings: [],
@@ -36,17 +38,31 @@ describe('RoomScreen', () => {
     expect(html).not.toContain('contenteditable');
   });
 
-  it('モード付きの部屋ではバナーを出し、モードなしの部屋では出さない', () => {
-    const withMode = renderToString(<RoomScreen {...baseProps} mode="story" />);
-    expect(withMode).toContain('mode-banner');
-    expect(withMode).toContain('Story Time');
+  it('game がある部屋ではバナーを出し、game がない古い部屋では出さない', () => {
+    const withGame = renderToString(<RoomScreen {...baseProps} game={storyView(3, 0)} />);
+    expect(withGame).toContain('mode-banner');
+    expect(withGame).toContain('Story Time');
     expect(renderToString(<RoomScreen {...baseProps} />)).not.toContain('mode-banner');
   });
+  it('lobby では、モード名ではなく、Start でゲームが決まる案内が出る', () => {
+    const html = renderToString(<RoomScreen {...baseProps} game={lobbyView(1)} />);
+    expect(html).toContain('The game is chosen when someone presses Start.');
+    expect(html).not.toContain('Story Time');
+    expect(html).toContain('start-bar__button');
+  });
   it('バナーは上画面のヘッダーの下、共有ボードの上にある', () => {
-    const html = renderToString(<RoomScreen {...baseProps} mode="story" />);
+    const html = renderToString(<RoomScreen {...baseProps} game={storyView(3, 0)} />);
     expect(html.indexOf('</header>')).toBeLessThan(html.indexOf('mode-banner'));
     expect(html.indexOf('mode-banner')).toBeLessThan(html.indexOf('room-screen__board'));
     expect(html.indexOf('mode-banner')).toBeLessThan(html.indexOf('hinge'));
+  });
+  it('story が終わると、上画面に結果(段階の名前つきのコマ)が出る', () => {
+    const html = renderToString(
+      <RoomScreen {...baseProps} game={finishedStoryView(['d1', 'd2'])} />,
+    );
+    expect(html).toContain('story-result');
+    expect(html).toContain('1. Beginning');
+    expect(html).toContain('2. Ending');
   });
   it('Leave ボタンが表示される', () => {
     const html = renderToString(<RoomScreen {...baseProps} />);

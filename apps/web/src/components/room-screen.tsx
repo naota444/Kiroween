@@ -1,16 +1,18 @@
-import type { ClientMessage, ParticipantIdentity, RoomMode } from '@doodle-nearby/core';
+import type { ClientMessage, GameView, ParticipantIdentity } from '@doodle-nearby/core';
 import { MAX_PARTICIPANTS } from '@doodle-nearby/core';
 import { LABELS } from '../labels.js';
 import type { AppAction, BoardDrawing } from '../state/app-state.js';
 import { AiComment } from './ai-comment.js';
-import { CanvasPad } from './canvas-pad.js';
+import { roleOf } from '../game/role.js';
+import { GamePanel } from './game-panel.js';
 import { ModeBanner } from './mode-banner.js';
 import { SharedBoard } from './shared-board.js';
+import { StoryResult } from './story-result.js';
 
 type Props = {
   roomId: string;
   roomCode: string;
-  mode: RoomMode | null;
+  game: GameView | null; // null = game がない古い部屋(バナーなし、今までどおり)
   you: ParticipantIdentity | null;
   participants: ParticipantIdentity[];
   drawings: BoardDrawing[];
@@ -23,7 +25,7 @@ type Props = {
 export function RoomScreen({
   roomId,
   roomCode,
-  mode,
+  game,
   you,
   participants,
   drawings,
@@ -45,10 +47,14 @@ export function RoomScreen({
             {LABELS.leave}
           </button>
         </header>
-        <ModeBanner mode={mode} />
+        <ModeBanner game={game} />
         <div className="room-screen__board">
           <AiComment comment={comment} />
-          <SharedBoard drawings={drawings} you={you} />
+          {game !== null && game.phase === 'finished' && game.mode === 'story' ? (
+            <StoryResult game={game} drawings={drawings} />
+          ) : (
+            <SharedBoard drawings={drawings} you={you} />
+          )}
         </div>
       </section>
 
@@ -57,8 +63,11 @@ export function RoomScreen({
 
       {/* 下画面: 額縁つきのキャンバスとツールバー */}
       <section className="screen screen--bottom">
-        <CanvasPad
+        <GamePanel
+          game={game}
+          role={roleOf(game, you)}
           roomId={roomId}
+          you={you}
           sendStatus={sendStatus}
           onAction={onAction}
           onSendMessage={onSendMessage}

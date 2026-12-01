@@ -308,3 +308,104 @@
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* ---- ゲーム: lobby の Start、自分の番、待ち、story の結果 ---- */
+.mode-banner--lobby {
+  --tile: var(--lcd);
+}
+.start-bar,
+.turn-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 8px;
+}
+.start-bar__button {
+  min-width: 96px;
+}
+.start-bar__hint {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.25;
+  color: var(--ink);
+}
+.turn-bar {
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.turn-bar__title {
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.status-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px;
+  text-align: center;
+  color: var(--ink);
+}
+.status-panel__text {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+.status-panel__tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.story-result {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px 8px;
+  color: var(--lcd-ink);
+}
+.story-result__title {
+  margin: 0 0 6px;
+  font-size: 14px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.story-result__panels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.story-result__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.story-result__img,
+.story-result__blank {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: var(--lcd-hi);
+  border: 2px solid var(--lcd-ink);
+}
+.story-result__blank {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 400;
+  opacity: 0.6;
+}

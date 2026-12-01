@@ -190,7 +190,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`、`npm.cmd run synth -w infra`
     - _Requirements: 1.2, 1.6, 2.8, 3.6, 11.6, 13.6, 14.9_
 
-  - [ ] 2.6 画面: Start、役割ごとの下の画面、`story` の進行と結果
+  - [x] 2.6 画面: Start、役割ごとの下の画面、`story` の進行と結果
     - 触るファイル: `apps/web/src/game/role.ts`(新規)、`role.test.ts`、`apps/web/src/components/game-panel.tsx`(新規)、`story-result.tsx`(新規)、`mode-banner.tsx`、`mode-banner.test.tsx`、`room-screen.tsx`、`apps/web/src/state/app-state.ts`、`labels.ts`、`styles/room.css`、各テスト
     - `ModeBanner`(1.6 で作ったもの)を直す(要件 1.7、1.8): `game` が lobby のときは、「The game is chosen when someone presses Start」(英語。モード名は出さない)。`playing` と `finished` のときは、`game.mode` のモード名と一行の説明(英語)。`game` がない古い部屋では出さない。モードは `game.mode` を正とし、`room.mode` は使わない(`game_state` が届く前は、バナーを出さない)。バナーを足しても、上下の画面の比(各 45〜55%)は変えない
     - `roleOf(view, you)`(`drawer` / `answerer` / `voter` / `waiting` / `spectator` / `lobby` / `finished`)。`GamePanel`: lobby は、キャンバスと Start ボタン(`view.humans` が 2 未満のときは、押せなくして、英語で「Need 2 or more players. Open this room in another tab or device.」を出す。2 以上のときは、押せて、案内は出さない)。`drawer` は、既存のキャンバスとツールバー(コマの段階の名前を出す)。`waiting` と `spectator` は、状況の表示(待っている人の名札)。スキップは `skipAvailableAt` 以降だけ出す。`finished` は、キャンバス(自由な描画)と、結果(コマを順番に並べ、段階の名前を付ける。飛ばしたコマは空き)

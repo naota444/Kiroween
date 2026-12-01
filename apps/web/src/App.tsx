@@ -104,7 +104,7 @@ export function App() {
       <RoomScreen
         roomId={state.room.roomId}
         roomCode={state.room.roomCode}
-        mode={state.room.mode}
+        game={state.room.game}
         you={state.room.you}
         participants={state.room.participants}
         drawings={state.room.drawings}
