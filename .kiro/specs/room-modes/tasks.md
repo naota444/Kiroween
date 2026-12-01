@@ -242,7 +242,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 6.2, 6.5_
 
-  - [ ] 4.3 `whats_this` の規則
+  - [x] 4.3 `whats_this` の規則
     - 触るファイル(新規): `packages/core/src/game/whats-this.ts`、`game/whats-this.test.ts`
     - design の 4.3 の表のとおり。ラウンド数 = 人の数(2人なら2ラウンドで、答える人は、どちらも相手の1人)。出題者が順番に交代。正解は、最初の1通だけが勝つ。正解者と出題者に +1。スキップと退出の扱い
     - テスト: 例示(2人で2ラウンド最後まで、正解、不正解、出題者の Comment は `wrong_phase`、絵の前の Comment は `wrong_phase`、スキップ、全ラウンド後の `finished` と得点)、Property 7(最初の正解だけが勝つ。出題者は各ラウンドで高々 +1)
