@@ -96,6 +96,7 @@ describe('createLocalServer: 人2人で遊ぶゲーム', () => {
     await b.waitFor('game_state', (m) => m.view.phase === 'playing');
     expect(playingA.view.mode).toBe('story');
     expect(playingA.view.order).toHaveLength(2);
+    expect(playingA.view.prompt).toEqual(expect.any(String));
     const bot = a.ofType('participant_joined')[0]?.participant as Identity;
     expect(playingA.view.order.some((o) => sameIdentity(o, bot))).toBe(false);
 
@@ -104,7 +105,9 @@ describe('createLocalServer: 人2人で遊ぶゲーム', () => {
       { socket: first, you: joinedA.you },
       { socket: second, you: joinedB.you },
     ];
-    for (const [i, expected] of playingA.view.order.entries()) {
+    // 2人でも4コマ: A, B, A, B の順
+    for (let i = 0; i < 4; i += 1) {
+      const expected = playingA.view.order[i % 2] as Identity;
       const mover = sockets2.find((s) => sameIdentity(s.you, expected));
       mover?.socket.send(
         JSON.stringify({
@@ -125,8 +128,17 @@ describe('createLocalServer: 人2人で遊ぶゲーム', () => {
     }
     const finished = await a.waitFor('game_state', (m) => m.view.phase === 'finished');
     expect(finished.view.mode).toBe('story');
-    expect(finished.view.panels).toHaveLength(2);
-    expect(finished.view.panels.map((p) => p.label)).toEqual(['Beginning', 'Ending']);
+    expect(finished.view.panels).toHaveLength(4);
+    expect(finished.view.panels.map((p) => p.label)).toEqual([
+      'Beginning',
+      'Middle',
+      'Twist',
+      'Ending',
+    ]);
+    // お題は、始まったときから終わったあとまで、同じものが全員に見える
+    expect(playingA.view.prompt).toEqual(expect.any(String));
+    expect(playingA.view.prompt).not.toBe('');
+    expect(finished.view.prompt).toBe(playingA.view.prompt);
     expect(a.ofType('error').map((e) => e.code)).toEqual(['not_enough_players']);
 
     // 終わったあとは、今までどおり: AI のコメントが届く

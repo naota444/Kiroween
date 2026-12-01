@@ -62,8 +62,32 @@ export const CONDITION_PROMPTS: readonly string[] = [
   'something you can hold with one hand',
 ];
 
-/** モードごとのお題の一覧。投票で競う2つのモードだけが持つ */
+/** story のお題(物語の出だし。英語の短い文。子ども向けで、誰でも描ける内容)。Start のときに1つ選ぶ */
+export const STORY_PROMPTS: readonly string[] = [
+  'A cat goes on an adventure',
+  'A robot learns to cook',
+  'A rainy day at school',
+  'A dog finds a treasure map',
+  'A little boat sails across the sea',
+  'A rabbit visits the moon',
+  'A snowman comes to life',
+  'A day at the zoo',
+  'A bird builds a new nest',
+  'A birthday party for a penguin',
+  'A dragon who is afraid of fire',
+  'A trip on a big train',
+  'A garden full of surprises',
+  'A fish who wants to fly',
+  'A picnic in the mountains',
+  'A friendly ghost moves in next door',
+  'A space trip to find a new friend',
+  'A bear wakes up early from winter sleep',
+  'A magic umbrella takes us away',
+  'The best summer day ever',
+];
+/** モードごとのお題の一覧。投票で競う2つのモードと、story が持つ */
 export function promptsFor(mode: RoomMode): readonly string[] {
+  if (mode === 'story') return STORY_PROMPTS;
   return mode === 'find_the_one' ? CONDITION_PROMPTS : THEME_PROMPTS;
 }
 

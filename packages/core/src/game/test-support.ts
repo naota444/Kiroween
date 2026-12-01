@@ -37,5 +37,5 @@ export function randomStartingWith(first: number, rest = 0.5): () => number {
 /** story の playing の状態で、今のコマを描く人 */
 export function storyActor(state: GameData): PlayerKey {
   if (state.phase !== 'playing' || state.mode !== 'story') throw new Error('not a story game');
-  return state.order[state.cursor] as PlayerKey;
+  return state.order[state.turn] as PlayerKey;
 }

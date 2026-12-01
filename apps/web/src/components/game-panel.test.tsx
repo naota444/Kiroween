@@ -52,15 +52,27 @@ describe('GamePanel', () => {
     const html = render(storyView(4, 2), KEYS[2], 0);
     expect(html).toContain('<canvas');
     expect(html).toContain('Your turn');
-    expect(html).toContain('3/4');
-    expect(html).toContain('Twist');
+    expect(html).toContain('Story: A cat goes on an adventure');
+    expect(html).toContain('Panel 3 of 4: Twist');
+  });
+  it('2人の story も、4コマの案内(Panel 1 of 4: Beginning)が出る', () => {
+    const html = render(storyView(2, 0), KEYS[0], 0);
+    expect(html).toContain('Panel 1 of 4: Beginning');
+    expect(render(storyView(2, 3), KEYS[1], 0)).toContain('Panel 4 of 4: Ending');
+  });
+  it('順番を繰り返すコマでは、turn の人が描く人になる(2人の3コマ目は1人目)', () => {
+    const view = storyView(2, 2);
+    expect(render(view, KEYS[0], 0)).toContain('Your turn');
+    expect(render(view, KEYS[1], 0)).not.toContain('Your turn');
   });
 
   it('待っている人には、いま描く人の名札が出て、キャンバスは出ない', () => {
     const html = render(storyView(3, 1), KEYS[0], 0);
     expect(html).not.toContain('<canvas');
-    expect(html).toContain('Waiting for');
     expect(html).toContain('aria-label="blue dog"');
+    expect(html).toContain('Story: A cat goes on an adventure');
+    expect(html).toContain('is drawing panel 2: Middle');
+    expect(html).not.toContain('Your turn');
   });
 
   it('途中参加の人(Spectator)には、見ているだけの案内が出る。スキップは出ない', () => {

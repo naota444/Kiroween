@@ -36,7 +36,7 @@ async function actor(h: Harness, roomId: string, clients: TestClient[]): Promise
   const room = await h.store.getRoomById(roomId);
   const game = room?.game;
   if (game?.phase !== 'playing' || game.mode !== 'story') throw new Error('not a story game');
-  const key = game.order[game.cursor];
+  const key = game.order[game.turn];
   const p = room?.participants.find((x) => playerKey(x.identity) === key);
   const found = clients.find((c) => c.id === p?.connectionId);
   if (found === undefined) throw new Error('actor not found');
@@ -95,7 +95,7 @@ describe('BotService: ゲーム中は AI 司会者を止める(Property 19)', ()
     await a.send({ type: 'game_start', roomId });
     h.scheduled.length = 0;
     h.clock.advance(60_000);
-    for (let i = 0; i < 2; i += 1) {
+    for (let i = 0; i < 4; i += 1) {
       const drawer = await actor(h, roomId, [a, b]);
       await drawer.send(drawing(roomId));
     }

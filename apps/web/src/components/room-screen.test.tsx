@@ -1,7 +1,8 @@
 import type { GameView } from '@doodle-nearby/core';
 import { renderToString } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
-import { finishedStoryView, lobbyView, storyView } from '../game/test-support.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { KEYS, finishedStoryView, lobbyView, storyView, who } from '../game/test-support.js';
+import { click, mount } from './dom-test-utils.js';
 import { RoomScreen } from './room-screen.js';
 
 const noop = vi.fn();
@@ -19,7 +20,23 @@ const baseProps = {
   onSendMessage: noop,
 };
 
+// jsdom には canvas の描画がない。mount するテストだけ、何もしない 2D コンテキストを返す
+const stubContext = new Proxy({} as Record<string, unknown>, {
+  get: (target, key: string) => (key in target ? target[key] : () => undefined),
+  set: (target, key: string, value) => {
+    target[key] = value;
+    return true;
+  },
+});
+
 describe('RoomScreen', () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+      stubContext as unknown as CanvasRenderingContext2D,
+    );
+  });
+  afterEach(() => vi.restoreAllMocks());
+
   it('ヘッダーに部屋番号が表示される', () => {
     const html = renderToString(<RoomScreen {...baseProps} />);
     expect(html).toContain('1234');
@@ -58,12 +75,49 @@ describe('RoomScreen', () => {
   });
   it('story が終わると、上画面に結果(段階の名前つきのコマ)が出る', () => {
     const html = renderToString(
-      <RoomScreen {...baseProps} game={finishedStoryView(['d1', 'd2'])} />,
+      <RoomScreen {...baseProps} game={finishedStoryView(['d1', 'd2', 'd3', 'd4'])} />,
     );
     expect(html).toContain('story-result');
+    expect(html).toContain('A cat goes on an adventure');
     expect(html).toContain('1. Beginning');
-    expect(html).toContain('2. Ending');
+    expect(html).toContain('2. Middle');
+    expect(html).toContain('4. Ending');
   });
+  it('story の間は、上画面にお題(Story: ...)が出る', () => {
+    const html = renderToString(<RoomScreen {...baseProps} game={storyView(3, 0)} />);
+    expect(html).toContain('Story: A cat goes on an adventure');
+  });
+
+  it('story の描く人には、前のコマの絵が自動で拡大され(Previous panel)、閉じられる', () => {
+    const base = storyView(3, 1);
+    const game: GameView = {
+      ...base,
+      panels: base.panels.map((p, i) => (i === 0 ? { ...p, drawingId: 'd1' } : p)),
+    };
+    const you = who(KEYS[1]);
+    const sender = { color: 'red' as const, icon: 'cat' as const };
+    const view = mount(
+      <RoomScreen
+        {...baseProps}
+        game={game}
+        you={you}
+        drawings={[{ drawingId: 'd1', seq: 1, sender, imageData: 'AAAA' }]}
+      />,
+    );
+    const dialog = view.container.querySelector('.enlarged');
+    expect(dialog?.textContent).toContain('Previous panel');
+    expect(dialog?.querySelector('img')?.getAttribute('src')).toBe('data:image/png;base64,AAAA');
+    click(view.container.querySelector('.enlarged__close') as Element);
+    expect(view.container.querySelector('.enlarged')).toBeNull();
+    view.unmount();
+  });
+
+  it('story の最初のコマでは、前のコマがないので、拡大は出ない', () => {
+    const view = mount(<RoomScreen {...baseProps} game={storyView(3, 0)} you={who(KEYS[0])} />);
+    expect(view.container.querySelector('.enlarged')).toBeNull();
+    view.unmount();
+  });
+
   it('Leave ボタンが表示される', () => {
     const html = renderToString(<RoomScreen {...baseProps} />);
     expect(html).toContain('Leave');

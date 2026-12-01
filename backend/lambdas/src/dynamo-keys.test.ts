@@ -98,7 +98,10 @@ const gameArb: fc.Arbitrary<GameData> = fc.oneof(
     stepStartedAt: 1_700_000_000_000,
     order: ['red:cat', 'blue:owl'],
     mode: 'story',
+    prompt: 'A cat goes on an adventure',
     cursor: 1,
+    turn: 1,
+    left: [],
     panels: ['d1', null],
   })),
 );
@@ -769,7 +772,10 @@ describe('ゲームの状態の項目と式', () => {
       stepStartedAt: 5,
       order: ['red:cat'],
       mode: 'story',
+      prompt: 'A cat goes on an adventure',
       cursor: 0,
+      turn: 0,
+      left: [],
       panels: [null],
     };
     const item = roomToItem({ ...room, game: playing }, 0);

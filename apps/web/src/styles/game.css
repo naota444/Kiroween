@@ -46,6 +46,15 @@
   border: var(--bevel) solid var(--ink);
 }
 
+.enlarged__caption {
+  margin: 0;
+  padding: 2px 8px;
+  font: 700 13px/1.3 var(--font-mono);
+  color: #fff;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
 .enlarged__sender {
   position: absolute;
   left: 4px;
@@ -368,4 +377,38 @@
 .chain-result__word--skipped {
   opacity: 0.6;
   font-style: italic;
+}
+
+/* ---- story(お題と、今のコマ) ---- */
+.turn-bar--story {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.turn-bar__prompt,
+.turn-bar__panel {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.turn-bar__panel {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.status-panel--story .status-panel__drawing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 700;
+}
+
+.story-result__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
