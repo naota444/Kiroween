@@ -1,4 +1,5 @@
-import { ROOM_MODES, COMMENT_MAX_CHARS, type RoomMode } from './room-modes.js';
+import type { GameResult } from './game/types.js';
+import { ROOM_MODES, COMMENT_MAX_CHARS, PANEL_LABELS, type RoomMode } from './room-modes.js';
 import {
   GEOHASH_ALPHABET,
   GEOHASH_LENGTH,
@@ -12,7 +13,10 @@ import {
   PARTICIPANT_COLORS,
   PARTICIPANT_ICONS,
   type ClientMessage,
+  GAME_STEPS,
   type ErrorCode,
+  type GamePanelView,
+  type GameView,
   type ParticipantIdentity,
   type ServerMessage,
 } from './messages.js';
@@ -448,35 +452,228 @@ function parseDrawingAdded(o: Obj): ParseResult<ServerMessage> {
   return fail('invalid_field', 'exactly one of imageData or imageKey must be non-null');
 }
 
+const MAX_VIEW_LIST = 64; // GameView 内の配列の長さの上限
+const MAX_VIEW_TEXT = 100; // GameView 内の文字列の長さの上限(コードポイント)
+
+function checkInt(v: unknown, name: string, min: number): Check<number> {
+  return typeof v === 'number' && Number.isInteger(v) && v >= min
+    ? { ok: true, value: v }
+    : fail('invalid_field', `${name} must be an integer of ${min} or greater`);
+}
+function checkViewText(v: unknown, name: string): Check<string> {
+  return typeof v === 'string' && codePointLength(v) <= MAX_VIEW_TEXT
+    ? { ok: true, value: v }
+    : fail('invalid_field', `${name} must be a string`);
+}
+function checkNullableViewText(v: unknown, name: string): Check<string | null> {
+  return v === null ? { ok: true, value: null } : checkViewText(v, name);
+}
+function checkList<T>(
+  v: unknown,
+  name: string,
+  item: (x: unknown, i: number) => Check<T>,
+): Check<T[]> {
+  if (!Array.isArray(v)) return fail('invalid_field', `${name} must be an array`);
+  if (v.length > MAX_VIEW_LIST) return fail('invalid_field', `${name} is too long`);
+  const out: T[] = [];
+  for (const [i, x] of (v as unknown[]).entries()) {
+    const r = item(x, i);
+    if (!r.ok) return r;
+    out.push(r.value);
+  }
+  return { ok: true, value: out };
+}
+function identityItem(x: unknown): Check<ParticipantIdentity> {
+  return checkIdentity({ x }, 'x');
+}
+function checkNumberMap(v: unknown, name: string): Check<Record<string, number>> {
+  if (!isObject(v)) return fail('invalid_field', `${name} must be an object`);
+  const keys = Object.keys(v);
+  if (keys.length > MAX_VIEW_LIST) return fail('invalid_field', `${name} is too long`);
+  const out: Record<string, number> = {};
+  for (const key of keys) {
+    const n = checkInt(v[key], name, 0);
+    if (!n.ok) return n;
+    out[key] = n.value;
+  }
+  return { ok: true, value: out };
+}
+function checkNullableMap(v: unknown, name: string): Check<Record<string, number> | null> {
+  return v === null ? { ok: true, value: null } : checkNumberMap(v, name);
+}
+function checkNullableTextList(v: unknown, name: string): Check<(string | null)[] | null> {
+  return v === null
+    ? { ok: true, value: null }
+    : checkList(v, name, (x) => checkNullableViewText(x, name));
+}
+function checkGameResult(v: unknown): Check<GameResult | null> {
+  if (v === null) return { ok: true, value: null };
+  if (!isObject(v)) return fail('invalid_field', 'view.result must be an object or null');
+  const missing = requireFields(v, ['winners', 'scores', 'tally', 'panels', 'words']);
+  if (missing) return missing;
+  const winners = checkList(v.winners, 'result.winners', (x) => checkViewText(x, 'winner'));
+  if (!winners.ok) return winners;
+  const scores = checkNullableMap(v.scores, 'result.scores');
+  if (!scores.ok) return scores;
+  const tally = checkNullableMap(v.tally, 'result.tally');
+  if (!tally.ok) return tally;
+  const panels = checkNullableTextList(v.panels, 'result.panels');
+  if (!panels.ok) return panels;
+  const words = checkNullableTextList(v.words, 'result.words');
+  if (!words.ok) return words;
+  return {
+    ok: true,
+    value: {
+      winners: winners.value,
+      scores: scores.value,
+      tally: tally.value,
+      panels: panels.value,
+      words: words.value,
+    },
+  };
+}
+function checkGameView(v: unknown): Check<GameView> {
+  if (!isObject(v)) return fail('invalid_field', 'view must be an object');
+  const missing = requireFields(v, [
+    'mode',
+    'phase',
+    'version',
+    'step',
+    'prompt',
+    'order',
+    'actors',
+    'round',
+    'rounds',
+    'hint',
+    'panels',
+    'votes',
+    'scores',
+    'reveal',
+    'skipAvailableAt',
+    'result',
+  ]);
+  if (missing) return missing;
+  const mode = checkRoomMode(v, 'mode');
+  if (!mode.ok || mode.value === null) {
+    return fail('invalid_field', 'view.mode must be a known room mode');
+  }
+  const phase = v.phase;
+  if (phase !== 'lobby' && phase !== 'playing' && phase !== 'finished') {
+    return fail('invalid_field', 'view.phase must be lobby, playing or finished');
+  }
+  const version = checkInt(v.version, 'view.version', 0);
+  if (!version.ok) return version;
+  const step = v.step;
+  if (step !== null && !(GAME_STEPS as readonly unknown[]).includes(step)) {
+    return fail('invalid_field', 'view.step must be a known step or null');
+  }
+  const prompt = checkNullableViewText(v.prompt, 'view.prompt');
+  if (!prompt.ok) return prompt;
+  const order = checkList(v.order, 'view.order', identityItem);
+  if (!order.ok) return order;
+  const actors = checkList(v.actors, 'view.actors', identityItem);
+  if (!actors.ok) return actors;
+  const round = checkInt(v.round, 'view.round', 0);
+  if (!round.ok) return round;
+  const rounds = checkInt(v.rounds, 'view.rounds', 0);
+  if (!rounds.ok) return rounds;
+  const hint = checkNullableViewText(v.hint, 'view.hint');
+  if (!hint.ok) return hint;
+  const panels = checkList(v.panels, 'view.panels', (x): Check<GamePanelView> => {
+    if (!isObject(x)) return fail('invalid_field', 'view.panels entries must be objects');
+    const m = requireFields(x, ['drawingId', 'label', 'word']);
+    if (m) return m;
+    const drawingId = checkNullableViewText(x.drawingId, 'panel.drawingId');
+    if (!drawingId.ok) return drawingId;
+    const label = x.label;
+    if (label !== null && !(PANEL_LABELS as readonly unknown[]).includes(label)) {
+      return fail('invalid_field', 'panel.label must be a known label or null');
+    }
+    const word = checkNullableViewText(x.word, 'panel.word');
+    if (!word.ok) return word;
+    return {
+      ok: true,
+      value: {
+        drawingId: drawingId.value,
+        label: label as GamePanelView['label'],
+        word: word.value,
+      },
+    };
+  });
+  if (!panels.ok) return panels;
+  let votes: GameView['votes'] = null;
+  if (v.votes !== null) {
+    if (!isObject(v.votes)) return fail('invalid_field', 'view.votes must be an object or null');
+    const cast = checkInt(v.votes.cast, 'votes.cast', 0);
+    if (!cast.ok) return cast;
+    const needed = checkInt(v.votes.needed, 'votes.needed', 0);
+    if (!needed.ok) return needed;
+    votes = { cast: cast.value, needed: needed.value };
+  }
+  let scores: GameView['scores'] = null;
+  if (v.scores !== null) {
+    const list = checkList(v.scores, 'view.scores', (x) => {
+      if (!isObject(x)) return fail('invalid_field', 'view.scores entries must be objects');
+      const identity = checkIdentity(x, 'identity');
+      if (!identity.ok) return identity;
+      const points = checkInt(x.points, 'points', 0);
+      if (!points.ok) return points;
+      return { ok: true as const, value: { identity: identity.value, points: points.value } };
+    });
+    if (!list.ok) return list;
+    scores = list.value;
+  }
+  let reveal: GameView['reveal'] = null;
+  if (v.reveal !== null) {
+    if (!isObject(v.reveal)) return fail('invalid_field', 'view.reveal must be an object or null');
+    const word = checkViewText(v.reveal.word, 'reveal.word');
+    if (!word.ok) return word;
+    let winner: ParticipantIdentity | null = null;
+    if (v.reveal.winner !== null) {
+      const w = checkIdentity(v.reveal, 'winner');
+      if (!w.ok) return w;
+      winner = w.value;
+    }
+    reveal = { word: word.value, winner };
+  }
+  let skipAvailableAt: number | null = null;
+  if (v.skipAvailableAt !== null) {
+    const at = checkInt(v.skipAvailableAt, 'view.skipAvailableAt', 0);
+    if (!at.ok) return at;
+    skipAvailableAt = at.value;
+  }
+  const result = checkGameResult(v.result);
+  if (!result.ok) return result;
+  return {
+    ok: true,
+    value: {
+      mode: mode.value,
+      phase,
+      version: version.value,
+      step: step as GameView['step'],
+      prompt: prompt.value,
+      order: order.value,
+      actors: actors.value,
+      round: round.value,
+      rounds: rounds.value,
+      hint: hint.value,
+      panels: panels.value,
+      votes,
+      scores,
+      reveal,
+      skipAvailableAt,
+      result: result.value,
+    },
+  };
+}
 function parseGameState(o: Obj): ParseResult<ServerMessage> {
   const missing = requireFields(o, ['roomId', 'view']);
   if (missing) return missing;
   const roomId = checkString(o, 'roomId');
   if (!roomId.ok) return roomId;
-  const view = o.view;
-  if (!isObject(view)) return fail('invalid_field', 'view must be an object');
-  const viewMissing = requireFields(view, ['mode', 'phase', 'version']);
-  if (viewMissing) return viewMissing;
-  const mode = checkRoomMode(view, 'mode');
-  if (!mode.ok || mode.value === null) {
-    return fail('invalid_field', 'view.mode must be a known room mode');
-  }
-  const phase = view.phase;
-  if (phase !== 'lobby' && phase !== 'playing' && phase !== 'finished') {
-    return fail('invalid_field', 'view.phase must be lobby, playing or finished');
-  }
-  const version = view.version;
-  if (typeof version !== 'number' || !Number.isInteger(version) || version < 0) {
-    return fail('invalid_field', 'view.version must be an integer of 0 or greater');
-  }
-  return {
-    ok: true,
-    value: {
-      type: 'game_state',
-      roomId: roomId.value,
-      view: { mode: mode.value, phase, version },
-    },
-  };
+  const view = checkGameView(o.view);
+  if (!view.ok) return view;
+  return { ok: true, value: { type: 'game_state', roomId: roomId.value, view: view.value } };
 }
 function parseGameSecret(o: Obj): ParseResult<ServerMessage> {
   const missing = requireFields(o, ['roomId', 'round', 'word']);

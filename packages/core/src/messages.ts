@@ -1,4 +1,5 @@
-import type { RoomMode } from './room-modes.js';
+import type { GameResult } from './game/types.js';
+import type { PANEL_LABELS, RoomMode } from './room-modes.js';
 export const MAX_MESSAGE_BYTES = 32_768;
 export const MAX_ROOMS = 50;
 export const GEOHASH_ALPHABET = '0123456789bcdefghjkmnpqrstuvwxyz'; // a, i, l, o を含まない
@@ -145,11 +146,31 @@ type DrawingAddedBase = {
 export type DrawingAdded = DrawingAddedBase &
   ({ imageData: string; imageKey: null } | { imageData: null; imageKey: string }); // DrawingSubmit と同じ「どちらか一方」の形
 
-// 全員に見せてよい、ゲーム状況の要約。1.3 で項目を広げる
+export const GAME_STEPS = ['drawing', 'voting', 'guessing', 'word', 'turn'] as const;
+export type GameStep = (typeof GAME_STEPS)[number];
+export type GamePanelView = {
+  drawingId: string | null;
+  label: (typeof PANEL_LABELS)[number] | null;
+  word: string | null;
+};
+// 全員に見せてよい、ゲーム状況の要約(秘密の言葉、票の中身、接続 ID は含めない)
 export type GameView = {
   mode: RoomMode;
   phase: 'lobby' | 'playing' | 'finished';
   version: number; // 0 以上の整数
+  step: GameStep | null;
+  prompt: string | null; // お題または条件。whats_this では常に null(秘密)
+  order: ParticipantIdentity[]; // 順番。lobby では空
+  actors: ParticipantIdentity[]; // 今、何かをするはずの人
+  round: number; // 1 から。whats_this は何ラウンド目、story と picture_chain は何コマ目。lobby は 0
+  rounds: number; // lobby は 0
+  hint: string | null; // picture_chain の Hint_Char
+  panels: GamePanelView[];
+  votes: { cast: number; needed: number } | null; // 誰が誰に入れたかは含まない
+  scores: { identity: ParticipantIdentity; points: number }[] | null;
+  reveal: { word: string; winner: ParticipantIdentity | null } | null; // ラウンドの終わりだけ
+  skipAvailableAt: number | null; // epoch ミリ秒。この時刻以降に game_skip が使える
+  result: GameResult | null; // finished のとき
 };
 export type GameState = { type: 'game_state'; roomId: string; view: GameView };
 export type GameSecret = { type: 'game_secret'; roomId: string; round: number; word: string };

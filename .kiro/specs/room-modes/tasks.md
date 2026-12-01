@@ -79,7 +79,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 13.1, 13.2, 13.7_
 
-  - [ ] 1.3 ゲームの状態の型と、見せる形を作る
+  - [x] 1.3 ゲームの状態の型と、見せる形を作る
     - 触るファイル(新規): `packages/core/src/game/types.ts`、`packages/core/src/game/view.ts`、`packages/core/src/game/view.test.ts`。`packages/core/src/messages.ts`(`GameView` を広げる)
     - `PlayerKey`、`GameState`(lobby / playing / finished と、4つのモードの状態)、`GameResult`、`GameEvent`、`GameEffect`、`Reduced`。`toGameView(state, identityOf, now)`: 秘密(`secretWord`、`aliases`)、`connectionId`、票の中身を含まない公開用の形にする。`GameView` の型は、design の概形に合わせて広げる
     - テスト: Property 6(`votes` は `cast` と `needed` だけ)、秘密の言葉と Alias が JSON に含まれないこと、`connectionId` が含まれないこと、`game_state` が `MAX_MESSAGE_BYTES` に収まること(最大人数の `picture_chain`)

@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { COMMENT_MAX_CHARS, ROOM_MODES } from './room-modes.js';
+import { toGameView } from './game/view.js';
+import { COMMENT_MAX_CHARS, ROOM_MODES, type RoomMode } from './room-modes.js';
 import {
   MAX_COMMENT_SUBMIT_CHARS,
   PARTICIPANT_COLORS,
@@ -11,6 +12,8 @@ import {
 import { parseClientMessage, parseServerMessage } from './parser.js';
 
 const sender = { color: 'red', icon: 'cat' } as const;
+const lobbyView = (mode: RoomMode = 'story', version = 0) =>
+  toGameView({ phase: 'lobby', version, involved: [] }, mode);
 
 const validClient: Record<string, unknown>[] = [
   { type: 'game_start', roomId: 'r1' },
@@ -20,7 +23,7 @@ const validClient: Record<string, unknown>[] = [
 ];
 
 const validServer: Record<string, unknown>[] = [
-  { type: 'game_state', roomId: 'r1', view: { mode: 'story', phase: 'lobby', version: 0 } },
+  { type: 'game_state', roomId: 'r1', view: lobbyView() },
   { type: 'game_secret', roomId: 'r1', round: 1, word: 'ねこ' },
   {
     type: 'comment_added',
@@ -70,18 +73,9 @@ describe('ゲーム用メッセージ(例)', () => {
       ['client', { type: 'vote_submit', roomId: 'r1', drawingId: 1 }],
       ['client', { type: 'game_start', roomId: 1 }],
       ['server', { type: 'room_created', roomId: 'r1', roomCode: '0427', mode: 'unknown' }],
-      [
-        'server',
-        { type: 'game_state', roomId: 'r1', view: { mode: null, phase: 'lobby', version: 0 } },
-      ],
-      [
-        'server',
-        { type: 'game_state', roomId: 'r1', view: { mode: 'story', phase: 'x', version: 0 } },
-      ],
-      [
-        'server',
-        { type: 'game_state', roomId: 'r1', view: { mode: 'story', phase: 'lobby', version: -1 } },
-      ],
+      ['server', { type: 'game_state', roomId: 'r1', view: { ...lobbyView(), mode: null } }],
+      ['server', { type: 'game_state', roomId: 'r1', view: { ...lobbyView(), phase: 'x' } }],
+      ['server', { type: 'game_state', roomId: 'r1', view: lobbyView('story', -1) }],
       ['server', { type: 'game_secret', roomId: 'r1', round: 0, word: 'ねこ' }],
       [
         'server',
@@ -125,7 +119,7 @@ describe('ゲーム用メッセージ(例)', () => {
         type: 'game_state',
         roomId: 'r1',
         extra: 1,
-        view: { mode: 'story', phase: 'playing', version: 3, secret: 'x' },
+        view: { ...lobbyView('story', 3), secret: 'x', secretWord: 'ねこ' },
       }),
     );
     expect(r).toEqual({
@@ -133,7 +127,7 @@ describe('ゲーム用メッセージ(例)', () => {
       value: {
         type: 'game_state',
         roomId: 'r1',
-        view: { mode: 'story', phase: 'playing', version: 3 },
+        view: lobbyView('story', 3),
       },
     });
     const c = parseClientMessage(JSON.stringify({ type: 'game_start', roomId: 'r1', extra: 1 }));
@@ -178,11 +172,9 @@ describe('Property 17: ゲーム用メッセージのラウンドトリップ', 
       fc.record({
         type: fc.constant('game_state' as const),
         roomId: id,
-        view: fc.record({
-          mode: fc.constantFrom(...ROOM_MODES),
-          phase: fc.constantFrom('lobby' as const, 'playing' as const, 'finished' as const),
-          version: fc.integer({ min: 0, max: 1_000_000 }),
-        }),
+        view: fc
+          .tuple(fc.constantFrom(...ROOM_MODES), fc.integer({ min: 0, max: 1_000_000 }))
+          .map(([mode, version]) => lobbyView(mode, version)),
       }),
     ],
     [

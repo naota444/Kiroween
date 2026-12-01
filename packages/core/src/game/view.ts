@@ -1,0 +1,200 @@
+import type { GamePanelView, GameStep, GameView, ParticipantIdentity } from '../messages.js';
+import { PANEL_LABELS, SKIP_AFTER_MS, panelLabelIndex, type RoomMode } from '../room-modes.js';
+import {
+  identityFromKey,
+  type GameData,
+  type GameResult,
+  type ModeState,
+  type PlayerKey,
+} from './types.js';
+
+type Playing = Extract<GameData, { phase: 'playing' }>;
+
+function identities(keys: readonly PlayerKey[]): ParticipantIdentity[] {
+  const out: ParticipantIdentity[] = [];
+  for (const key of keys) {
+    const identity = identityFromKey(key);
+    if (identity !== null) out.push(identity);
+  }
+  return out;
+}
+
+function storyPanels(drawingIds: readonly (string | null)[]): GamePanelView[] {
+  const n = drawingIds.length;
+  return drawingIds.map((drawingId, i) => ({
+    drawingId,
+    label: PANEL_LABELS[panelLabelIndex(i, n)] ?? null,
+    word: null,
+  }));
+}
+
+function plainPanels(
+  drawingIds: readonly (string | null)[],
+  words: readonly (string | null)[],
+): GamePanelView[] {
+  return drawingIds.map((drawingId, i) => ({ drawingId, label: null, word: words[i] ?? null }));
+}
+
+type ModeView = Pick<
+  GameView,
+  | 'step'
+  | 'prompt'
+  | 'actors'
+  | 'round'
+  | 'rounds'
+  | 'hint'
+  | 'panels'
+  | 'votes'
+  | 'scores'
+  | 'reveal'
+>;
+
+function modeView(state: Playing): ModeView {
+  const order = state.order;
+  const n = order.length;
+  const base: ModeView = {
+    step: null,
+    prompt: null,
+    actors: [],
+    round: 1,
+    rounds: 1,
+    hint: null,
+    panels: [],
+    votes: null,
+    scores: null,
+    reveal: null,
+  };
+  const s: ModeState = state;
+  switch (s.mode) {
+    case 'story':
+      return {
+        ...base,
+        step: 'turn',
+        actors: identities(order.slice(s.cursor, s.cursor + 1)),
+        round: Math.min(s.cursor + 1, n),
+        rounds: n,
+        panels: storyPanels(s.panels),
+      };
+    case 'theme_contest':
+    case 'find_the_one': {
+      const submitted = Object.keys(s.drawings);
+      const view: ModeView = { ...base, step: s.step, prompt: s.prompt };
+      if (s.step === 'drawing') {
+        return { ...view, actors: identities(order.filter((k) => !(k in s.drawings))) };
+      }
+      return {
+        ...view,
+        actors: identities(submitted.filter((k) => !(k in s.votes))),
+        panels: Object.values(s.drawings).map((drawingId) => ({
+          drawingId,
+          label: null,
+          word: null,
+        })),
+        // 票の数だけ。誰が誰に入れたかは含めない
+        votes: { cast: Object.keys(s.votes).length, needed: submitted.length },
+      };
+    }
+    case 'whats_this': {
+      const drawer = order[s.round - 1];
+      const step: GameStep = s.step;
+      const actorKeys =
+        s.step === 'drawing'
+          ? order.slice(s.round - 1, s.round)
+          : order.filter((k) => k !== drawer);
+      const winner = s.reveal?.winner ?? null;
+      return {
+        ...base,
+        step,
+        actors: identities(actorKeys),
+        round: s.round,
+        rounds: n,
+        panels: s.roundDrawingId === null ? [] : plainPanels([s.roundDrawingId], []),
+        scores: scoreList(s.scores, order),
+        reveal:
+          s.reveal === null
+            ? null
+            : {
+                word: s.reveal.word,
+                winner: winner === null ? null : identityFromKey(winner),
+              },
+      };
+    }
+    case 'picture_chain': {
+      const answerer = s.step === 'word' ? order[(s.cursor + 1) % n] : order[s.cursor];
+      return {
+        ...base,
+        step: s.step === 'draw' ? 'drawing' : 'word',
+        actors: identities(answerer === undefined ? [] : [answerer]),
+        round: Math.min(s.cursor + 1, n),
+        rounds: n,
+        hint: s.hint,
+        panels: plainPanels(s.drawings, s.words),
+      };
+    }
+  }
+}
+
+function scoreList(
+  scores: Record<PlayerKey, number>,
+  keys: readonly PlayerKey[],
+): { identity: ParticipantIdentity; points: number }[] {
+  const out: { identity: ParticipantIdentity; points: number }[] = [];
+  for (const key of keys) {
+    const identity = identityFromKey(key);
+    if (identity !== null) out.push({ identity, points: scores[key] ?? 0 });
+  }
+  return out;
+}
+
+function finishedView(result: GameResult, mode: RoomMode): Pick<GameView, 'panels' | 'scores'> {
+  const ids = result.panels ?? [];
+  const panels = mode === 'story' ? storyPanels(ids) : plainPanels(ids, result.words ?? []);
+  const scores =
+    result.scores === null ? null : scoreList(result.scores, Object.keys(result.scores));
+  return { panels, scores };
+}
+
+/**
+ * ゲームの状態を、全員に見せてよい形にする。
+ * 秘密の言葉(secretWord)と Alias、票の中身(誰が誰に)、参加者の記録(involved)は含めない。
+ * lobby の状態には mode がないので、部屋の roomMode を受け取る。
+ */
+export function toGameView(state: GameData, roomMode: RoomMode): GameView {
+  const empty: GameView = {
+    mode: roomMode,
+    phase: state.phase,
+    version: state.version,
+    step: null,
+    prompt: null,
+    order: [],
+    actors: [],
+    round: 0,
+    rounds: 0,
+    hint: null,
+    panels: [],
+    votes: null,
+    scores: null,
+    reveal: null,
+    skipAvailableAt: null,
+    result: null,
+  };
+  switch (state.phase) {
+    case 'lobby':
+      return empty;
+    case 'finished':
+      return {
+        ...empty,
+        mode: state.mode,
+        ...finishedView(state.result, state.mode),
+        result: state.result,
+      };
+    case 'playing':
+      return {
+        ...empty,
+        mode: state.mode,
+        order: identities(state.order),
+        skipAvailableAt: state.stepStartedAt + SKIP_AFTER_MS,
+        ...modeView(state),
+      };
+  }
+}
