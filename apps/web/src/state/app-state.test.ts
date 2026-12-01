@@ -1,3 +1,5 @@
+import { toGameView } from '@doodle-nearby/core';
+import type { GameView, RoomMode, ServerMessage } from '@doodle-nearby/core';
 import type { AppAction, AppState } from './app-state.js';
 import { INITIAL_STATE, reducer } from './app-state.js';
 import { describe, expect, it } from 'vitest';
@@ -99,6 +101,8 @@ describe('drawing_added', () => {
     room: {
       roomId: 'r1',
       roomCode: '1234',
+      mode: null,
+      game: null,
       you: { color: 'red', icon: 'cat' },
       participants: [{ color: 'red', icon: 'cat' }],
       drawings: [],
@@ -201,5 +205,98 @@ describe('error handling', () => {
       },
     });
     expect(s.send.status).toBe('failed');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Room modes
+// ---------------------------------------------------------------------------
+describe('room modes', () => {
+  const lobbyView = (version: number, mode: RoomMode = 'story'): GameView =>
+    toGameView({ phase: 'lobby', version, involved: [] }, mode);
+  const msg = (message: ServerMessage): AppAction => ({ type: 'server_message', message });
+  const created = msg({ type: 'room_created', roomId: 'r1', roomCode: '1234', mode: 'story' });
+
+  it('room_created stores the mode', () => {
+    expect(apply([created]).room?.mode).toBe('story');
+    expect(apply([created]).room?.game).toBeNull();
+  });
+
+  it('room_joined without a prior room_created stores the mode', () => {
+    const s = apply([
+      msg({
+        type: 'room_joined',
+        roomId: 'r1',
+        roomCode: '1234',
+        mode: 'whats_this',
+        you: { color: 'red', icon: 'cat' },
+        participants: [{ color: 'red', icon: 'cat' }],
+      }),
+    ]);
+    expect(s.room?.mode).toBe('whats_this');
+  });
+
+  it('room_joined after room_created updates the mode', () => {
+    const s = apply([
+      created,
+      msg({
+        type: 'room_joined',
+        roomId: 'r1',
+        roomCode: '1234',
+        mode: 'story',
+        you: { color: 'red', icon: 'cat' },
+        participants: [{ color: 'red', icon: 'cat' }],
+      }),
+    ]);
+    expect(s.room?.mode).toBe('story');
+  });
+
+  it('a room without a mode keeps mode null and does not break', () => {
+    const s = apply([msg({ type: 'room_created', roomId: 'r1', roomCode: '1234', mode: null })]);
+    expect(s.room?.mode).toBeNull();
+  });
+
+  it('game_state is stored for the current room', () => {
+    const s = apply([created, msg({ type: 'game_state', roomId: 'r1', view: lobbyView(0) })]);
+    expect(s.room?.game).toEqual(lobbyView(0));
+  });
+
+  it('game_state for another room is ignored', () => {
+    const s = apply([created, msg({ type: 'game_state', roomId: 'other', view: lobbyView(0) })]);
+    expect(s.room?.game).toBeNull();
+  });
+
+  it('game_state with an older version is ignored, a newer one replaces', () => {
+    const s1 = apply([created, msg({ type: 'game_state', roomId: 'r1', view: lobbyView(3) })]);
+    const older = reducer(s1, msg({ type: 'game_state', roomId: 'r1', view: lobbyView(2) }));
+    expect(older.room?.game?.version).toBe(3);
+    const newer = reducer(s1, msg({ type: 'game_state', roomId: 'r1', view: lobbyView(4) }));
+    expect(newer.room?.game?.version).toBe(4);
+  });
+
+  it('game_state outside a room is ignored', () => {
+    const s = apply([msg({ type: 'game_state', roomId: 'r1', view: lobbyView(0) })]);
+    expect(s.room).toBeNull();
+  });
+
+  it('game_secret and comment_added leave the state unchanged', () => {
+    const before = apply([created]);
+    const secret = reducer(
+      before,
+      msg({ type: 'game_secret', roomId: 'r1', round: 1, word: 'cat' }),
+    );
+    const comment = reducer(
+      before,
+      msg({
+        type: 'comment_added',
+        roomId: 'r1',
+        commentId: 'c1',
+        drawingId: 'd1',
+        sender: { color: 'red', icon: 'cat' },
+        text: 'hi',
+      }),
+    );
+    expect(secret).toBe(before);
+    expect(comment).toBe(before);
   });
 });

@@ -58,6 +58,27 @@
   font-weight: 700;
 }
 
+/* ---- モードのバナー(ヘッダーの下。名前と一行の説明) ---- */
+.mode-banner {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 3px 8px;
+  color: var(--lcd-ink);
+  background: var(--lcd);
+  border-bottom: 2px solid var(--lcd-lo);
+}
+.mode-banner__name {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+}
+.mode-banner__rule {
+  font-size: 12px;
+  line-height: 1.25;
+}
 .room-screen__board {
   flex: 1;
   min-height: 0;

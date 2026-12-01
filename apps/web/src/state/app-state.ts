@@ -1,4 +1,10 @@
-import type { ParticipantIdentity, RoomSummary, ServerMessage } from '@doodle-nearby/core';
+import type {
+  GameView,
+  ParticipantIdentity,
+  RoomMode,
+  RoomSummary,
+  ServerMessage,
+} from '@doodle-nearby/core';
 import { ERROR_MESSAGES } from '../error-messages.js';
 
 // ---------------------------------------------------------------------------
@@ -18,6 +24,8 @@ export type BoardDrawing = {
 export type RoomView = {
   roomId: string;
   roomCode: string;
+  mode: RoomMode | null; // null = room created before room modes existed (no banner)
+  game: GameView | null; // latest public game state; null until the first game_state
   you: ParticipantIdentity | null; // null just after room_created, filled by room_joined
   participants: ParticipantIdentity[];
   drawings: BoardDrawing[]; // sorted by seq, deduplicated by drawingId
@@ -193,6 +201,8 @@ function handleServerMessage(state: AppState, message: ServerMessage): AppState 
         room: {
           roomId: message.roomId,
           roomCode: message.roomCode,
+          mode: message.mode,
+          game: null,
           you: null,
           participants: [],
           drawings: [],
@@ -208,6 +218,8 @@ function handleServerMessage(state: AppState, message: ServerMessage): AppState 
           room: {
             roomId: message.roomId,
             roomCode: message.roomCode,
+            mode: message.mode,
+            game: null,
             you: message.you,
             participants: message.participants,
             drawings: [],
@@ -221,6 +233,7 @@ function handleServerMessage(state: AppState, message: ServerMessage): AppState 
           ...state.room,
           roomId: message.roomId,
           roomCode: message.roomCode,
+          mode: message.mode,
           you: message.you,
           participants: message.participants,
         },
@@ -280,6 +293,16 @@ function handleServerMessage(state: AppState, message: ServerMessage): AppState 
       };
     }
 
+    case 'game_state': {
+      if (state.room === null || state.room.roomId !== message.roomId) return state;
+      // 古い更新で新しい状態に戻らないようにする
+      if (state.room.game !== null && message.view.version < state.room.game.version) return state;
+      return { ...state, room: { ...state.room, game: message.view } };
+    }
+    // game_secret / comment_added は、ゲームの画面(段階2以降)で使う。今は受け取るだけ
+    case 'game_secret':
+    case 'comment_added':
+      return state;
     case 'error': {
       const text = ERROR_MESSAGES[message.code];
       // If sending, mark as failed

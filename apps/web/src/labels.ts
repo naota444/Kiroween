@@ -16,6 +16,29 @@ export const LABELS = {
   // Room screen
   leave: 'Leave',
 
+  // Room modes (banner under the room header)
+  modes: {
+    theme_contest: {
+      name: 'Theme Contest',
+      rule: 'Everyone draws the same topic. Vote for the best one.',
+    },
+    picture_chain: {
+      name: 'Picture Chain',
+      rule: 'Name the last picture, then draw a word that starts with its last letter.',
+    },
+    whats_this: {
+      name: "What's This?",
+      rule: 'One person draws a secret word. Everyone else guesses it.',
+    },
+    story: {
+      name: 'Story Time',
+      rule: 'Take turns drawing one panel each to tell a story.',
+    },
+    find_the_one: {
+      name: 'Find the One',
+      rule: 'Everyone draws something that fits the same clue. Vote for the best fit.',
+    },
+  },
   // Canvas / drawing
   send: 'Send',
   erase: 'Erase',

@@ -101,7 +101,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 1.1, 1.2, 1.3, 1.5, 2.1, 13.4_
 
-  - [ ] 1.6 画面: モードのバナーと、新しいメッセージの受け取り
+  - [x] 1.6 画面: モードのバナーと、新しいメッセージの受け取り
     - 触るファイル: `apps/web/src/state/app-state.ts`、`app-state.test.ts`、`apps/web/src/labels.ts`、`apps/web/src/components/mode-banner.tsx`(新規)、`mode-banner.test.tsx`(新規)、`room-screen.tsx`、`room-screen.test.tsx`、`apps/web/src/styles/room.css`
     - `room.mode`、`room.game`(`GameView | null`)を足し、`room_created`、`room_joined`、`game_state` を処理する。`ModeBanner`: 上の画面のヘッダーの下に、モード名と一行の説明(英語)を出す。`mode` が `null` の部屋では出さない。バナーを足しても、上下の画面の比(要件 1.1。各 45〜55%)は変えない
     - テスト: 5つのモードのそれぞれの表示、`null` で出ないこと、リデューサーが `mode` と `game_state` を取り込むこと、既存のテストが通ること
