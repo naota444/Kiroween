@@ -1,0 +1,62 @@
+/*
+ * ゲームの部品(拡大表示、投票の結果、答えの入力、流れるコメント、点数、しりとりの結果)。
+ * 色と線は theme.css のトークンを使う。
+ */
+
+/* ---- 拡大表示(EnlargedDrawing) ---- */
+/* 触れるのはボタンだけ。絵と背景はタッチを受けない(下の画面を触れる状態を保つ) */
+.enlarged {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px;
+  background: rgb(34 37 43 / 0.85);
+  pointer-events: none;
+}
+
+.enlarged__frame {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.enlarged__img {
+  max-width: 100%;
+  max-height: 100%;
+  background: var(--paper);
+  border: var(--bevel) solid var(--ink);
+  image-rendering: pixelated;
+}
+
+.enlarged__missing {
+  margin: 0;
+  padding: 12px;
+  font: 700 13px/1.4 var(--font-mono);
+  color: var(--lcd-ink);
+  background: var(--lcd);
+  border: var(--bevel) solid var(--ink);
+}
+
+.enlarged__sender {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+}
+
+.enlarged__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.enlarged__actions .btn {
+  pointer-events: auto;
+}
