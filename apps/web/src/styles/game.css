@@ -139,3 +139,47 @@
   align-items: center;
   gap: 6px;
 }
+
+/* ---- 答えの入力(AnswerBar) ---- */
+.answer-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  color: var(--lcd-ink);
+  font: 700 13px/1.3 var(--font-mono);
+}
+
+.answer-bar__hint,
+.answer-bar__error {
+  margin: 0;
+}
+
+.answer-bar__error {
+  color: var(--danger);
+}
+
+.answer-bar__row {
+  display: flex;
+  gap: 8px;
+}
+
+/* 16px 未満だと、iOS が入力のたびに画面を拡大する */
+.answer-bar__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0 10px;
+  font-family: var(--font-mono);
+  font-size: 16px;
+  line-height: 1.2;
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--bevel) solid var(--ink);
+  border-radius: 4px;
+}
+
+.answer-bar__input:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
