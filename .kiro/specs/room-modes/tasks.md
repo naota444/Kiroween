@@ -322,7 +322,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build`
     - ※ 画面は 5.9 で直すので、`apps/web` の `chain-flow.test.tsx` は、5.9 まで `describe.skip` にしてある。`GameService` の `picture_chain` のテスト(`game-service.comment.test.ts`)は、このタスクで新しい遊び方に直した
     - _Requirements: 7.1, 7.2, 7.3, 7.5, 7.6, 7.7, 7.9, 14.1_
-  - [ ] 5.8 【しりとりの作り直し】`GameService` と local-server
+  - [x] 5.8 【しりとりの作り直し】`GameService` と local-server
     - 触るファイル: `packages/core/src/game-service.ts`、`game-service.comment.test.ts`、`apps/local-server/src/server.game.test.ts`(または同じ形のテスト)
     - `playing` の間は、言葉をどのメッセージにも入れない(`comment_added`、`game_state`、`room_joined`、`ai_comment`)。`finished` の `game_state` で `result.words` と `result.links` を送る。言葉の本文をログに出さない
     - テスト: 言葉を送っても、全接続(途中参加者を含む)へのメッセージに言葉がないこと。`finished` で `words` と `links` が届くこと。`local-server` で、2人が `picture_chain` を最後まで遊ぶこと(`Math.random` を固定して、モードを選ぶ)

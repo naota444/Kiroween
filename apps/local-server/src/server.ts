@@ -13,6 +13,7 @@ import {
   type Clock,
   type ConnectionState,
   type ErrorCode,
+  type RoomMode,
   type ServerMessage,
 } from '@doodle-nearby/core';
 import { BOT_DRAWINGS } from '@doodle-nearby/core/bot-drawings';
@@ -35,6 +36,8 @@ export type LocalServerOptions = {
   sweepIntervalMs?: number;
   /** ping を送る間隔(テスト用)。既定 30 秒 */
   heartbeatIntervalMs?: number;
+  /** Start で選ぶモード(テスト用)。既定は ENABLED_MODES */
+  enabledModes?: readonly RoomMode[];
 };
 
 export type LocalServer = {
@@ -82,6 +85,7 @@ export async function createLocalServer(options: LocalServerOptions): Promise<Lo
     clock,
     aiHost: new MockAiHost(),
     preparedDrawings: BOT_DRAWINGS,
+    ...(options.enabledModes === undefined ? {} : { enabledModes: options.enabledModes }),
     ports: {
       send(connectionId, message) {
         const entry = registry.get(connectionId);

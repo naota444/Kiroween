@@ -388,4 +388,42 @@ describe('GameService: picture_chain の言葉', () => {
     await env.say(me, 'ごりら');
     expect(errors(env.ports.messagesTo(me.state.connectionId))).toEqual(['wrong_phase']);
   });
+  it('playing の間は、どの接続へのメッセージにも言葉がない。途中参加者の game_state にもない。finished で words と links が届く', async () => {
+    const env = await setupChain();
+    const words = ['ひみつりんご', 'ごりらひみつ', 'つらっぱ'];
+    for (const w of words) await env.turn(w);
+    const secretText = (text: string) => words.every((w) => !text.includes(w));
+    // 全員宛て・個別宛てを含む、ここまでに送ったすべてのメッセージ
+    expect(secretText(JSON.stringify(env.ports.sent.map((s) => s.message)))).toBe(true);
+    // 途中参加者に届く game_state
+    const room = await env.store.getRoomById(ROOM_ID);
+    env.ports.clear();
+    await env.service.sendViewTo('late-joiner', room!);
+    const lateView = env.ports.messagesTo('late-joiner');
+    expect(lateView.map((m) => m.type)).toEqual(['game_state']);
+    expect(secretText(JSON.stringify(lateView))).toBe(true);
+    // 最後の Turn を終えると、言葉と links が全員へ届く
+    env.ports.clear();
+    await env.turn('ぱんひみつ');
+    for (const c of env.clients) {
+      const view = env.ports
+        .messagesTo(c.state.connectionId)
+        .flatMap((m) => (m.type === 'game_state' ? [m.view] : []))
+        .at(-1);
+      expect(view?.phase).toBe('finished');
+      expect(view?.result?.words).toEqual([...words, 'ぱんひみつ']);
+      expect(view?.result?.links).toEqual([true, true, true]);
+    }
+  });
+  it('playing の間の game_state(全員宛て)にも言葉がない', async () => {
+    const env = await setupChain();
+    env.ports.clear();
+    await env.turn('ひみつのことば');
+    const states = env.ports.sent.flatMap((s) =>
+      s.message.type === 'game_state' ? [s.message] : [],
+    );
+    expect(states.length).toBeGreaterThan(0);
+    expect(JSON.stringify(states)).not.toContain('ひみつのことば');
+    expect(added(env.ports.sent.map((s) => s.message))).toEqual([]);
+  });
 });
