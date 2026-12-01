@@ -1,12 +1,21 @@
 // Lambda の入口。実物(DynamoDB・API Gateway 管理 API)を組み立てて handler を公開する。
-// 環境変数は TABLE_NAME だけ。Region は Lambda の実行環境から取る。
+// 環境変数: TABLE_NAME(必須)。AI_MODE、AI_MODEL_ID、AI_DAILY_CAP(AI 司会者。省略できる)。
+// AI_MODE が bedrock でなければ、AI 司会者は固定の仮コメント(Bedrock は呼ばない)。Region は Lambda の実行環境から取る。
 import {
   ApiGatewayManagementApiClient,
   PostToConnectionCommand,
 } from '@aws-sdk/client-apigatewaymanagementapi';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
-import { orderRoomSummaries, systemClock } from '@doodle-nearby/core';
+import {
+  AI_CALL_WINDOW_MS,
+  orderRoomSummaries,
+  parseAiDailyCap,
+  systemClock,
+} from '@doodle-nearby/core';
+import { BOT_DRAWINGS } from '@doodle-nearby/core/bot-drawings';
+import { createBedrockClient } from './ai/create-bedrock-client.js';
+import { selectAiHost } from './ai/select-ai-host.js';
 import { DynamoDbConnectionStore } from './connection-store.js';
 import { DynamoDbRoomStore } from './dynamodb-room-store.js';
 import { createWsHandler } from './handler.js';
@@ -39,11 +48,22 @@ const sender: ConnectionSender = (endpoint) => {
   };
 };
 
+const log = (line: string): void => console.log(line);
+// AI 司会者は、モジュールのスコープで1回だけ作る(ウォームな実行環境の間は使い回す)。
+// AI_MODE が bedrock のときだけ Bedrock のクライアントを作る。未設定・不正な値は MockAiHost
+const aiHost = selectAiHost(process.env, { createClient: createBedrockClient, log });
+const aiLimits = {
+  windowMs: AI_CALL_WINDOW_MS,
+  dailyCap: parseAiDailyCap(process.env['AI_DAILY_CAP']),
+};
 export const handler = createWsHandler({
   store,
   connections,
   sender,
   orderRooms: orderRoomSummaries,
   clock: systemClock,
-  log: (line) => console.log(line),
+  log,
+  aiHost,
+  preparedDrawings: BOT_DRAWINGS,
+  aiLimits,
 });

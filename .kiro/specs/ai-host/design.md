@@ -155,7 +155,7 @@ sequenceDiagram
 }
 ```
 
-`packages/core/assets/bot-drawings/` にソースの PNG と `manifest.json`(ファイル名とタグの対応)を置く。`packages/core/scripts/generate-bot-drawings.ts`(`npm run gen:bot-drawings -w packages/core`)がこれを読み、`src/bot-drawings/generated.ts` を書き出す。生成は手動で、生成物をコミットする(判断 6)。`bot-drawings.test.ts` が「PNG から再生成した結果が、コミット済みの `generated.ts` と一致する」ことを検査するので、PNG だけ直して生成を忘れるとテストが落ちる。
+`packages/core/assets/bot-drawings/` にソースの PNG と `manifest.json`(ファイル名とタグの対応)を置く。`packages/core/scripts/generate-bot-drawings.ts`(`npm run gen:bot-drawings -w packages/core`)がこれを読み、`src/bot-drawings/generated.ts` を書き出す。生成は手動で、生成物をコミットする(判断 6)。`packages/core/scripts/bot-drawings-generated.test.ts` が「PNG から再生成した結果が、コミット済みの `generated.ts` と一致する」ことを検査するので(`src` のテストから `scripts/` を import すると `rootDir: src` を超えて `tsc -b` が失敗するため、`scripts/` に置く)、PNG だけ直して生成を忘れるとテストが落ちる。
 
 絵を作る補助として、`packages/core/scripts/capture-bot-drawings.ts`(`npm run capture:bot-drawings -w packages/core`)を置く。local-server の部屋に部屋コードで参加し、アプリで描かれた絵(`drawing_added` の `imageData`)を `assets/bot-drawings/<連番>.png` に保存する。実行時のコードではなく、`manifest.json` は書き換えない(主題は人が書く)。ボットは配信上、人と区別できない(要件 1.8)ので、このスクリプトは送った人の識別ではなく、「`assets/` にある PNG と同じ中身か」でボットの絵を除く(ボットが送るのは事前の絵のコピーだけ)。識別が分かるときのために `--skip <color>:<icon>` も持つ。`scripts/` のテストが `npm test` で動くよう、`packages/core/vitest.config.ts` の `include` に `scripts/**/*.test.ts` を足す。
 
@@ -184,7 +184,7 @@ export type AiHostInput = {
 };
 
 export type AiHostSubject =
-  | 'cat' | 'dog' | 'house' | 'tree' | 'sun' | 'flower' | 'fish' | 'car' | 'star' | 'heart' | 'face' | 'other';
+  | 'cat' | 'dog' | 'house' | 'tree' | 'sun' | 'flower' | 'fish' | 'car' | 'star' | 'heart' | 'face' | 'umbrella' | 'balloon' | 'apple' | 'bird' | 'rocket' | 'other';
 
 export type AiHostResult =
   | { ok: true; unsafe: false; comment: string; subject: AiHostSubject }
@@ -244,7 +244,7 @@ export class BedrockAiHost implements AiHost {
   ```
   You are a friendly host for a drawing game where strangers draw pictures to each other.
   Look at the drawing. Reply with JSON only, no other text:
-  {"safe": boolean, "subject": one of [cat,dog,house,tree,sun,flower,fish,car,star,heart,face,other],
+  {"safe": boolean, "subject": one of [cat,dog,house,tree,sun,flower,fish,car,star,heart,face,umbrella,balloon,apple,bird,rocket,other],
    "comment": string}
   comment: easy English, 40 characters or fewer, kind and short.
   If the drawing is inappropriate (violent, sexual, hateful, or contains personal information such as
@@ -350,7 +350,7 @@ export function pickBotDrawing(
 export { BOT_DRAWINGS } from './generated.js';
 ```
 
-**事前の絵の仕様**(決定事項 10): チームが手描きした PNG。縦横 512px 以下、4色程度、1枚 `MAX_IMAGE_DATA_CHARS`(30,000 文字)以下の base64、最低8枚、タグは最低6種類(仮のタグ: cat、dog、house、tree、sun、flower、fish、car、star、heart、face)。
+**事前の絵の仕様**(決定事項 10): チームが手描きした PNG。縦横 512px 以下、8色まで(アプリのペンの色)、1枚 `MAX_IMAGE_DATA_CHARS`(30,000 文字)以下の base64、最低8枚、タグは最低6種類(仮のタグ: cat、dog、house、tree、sun、flower、fish、car、star、heart、face、umbrella、balloon、apple、bird、rocket)。
 
 **読み込み方**: 実行時にファイルを読まない。`generated.ts` の定数を `import { BOT_DRAWINGS } from '@doodle-nearby/core/bot-drawings'` で読む。`local-server`(Node)と Lambda(esbuild のバンドルに入る)だけが import する。`apps/web` は import しない。`packages/core/src/index.ts` と `apps/web/src` が `bot-drawings` を参照しないことは、`tests/repo/ai-host-boundaries.test.ts` が検査する(要件 7.7)。
 
@@ -725,7 +725,7 @@ aws-deploy のステージのスロットリング(20 req/秒、バースト 40)
 | `bot-service.test.ts` | 要件 1.1〜1.7、2.1、2.4〜2.6、4.8、8.4(日次上限のとき、`AiHost` が呼ばれず、ボットの絵が出て、`ai_comment` が出ない)。Property 1、2、3、11(`BotService` 側)。`MemoryRoomStore` + フェイク `AiHost` + 注入した `scheduleDelay` | 例示 + PBT |
 | `bot-services.test.ts` | Property 10(`createBotRoomServices` の操作列で、記録したポートに `bot:` 宛がないこと)、`guardBotPorts` の冪等性 | PBT + 例示 |
 | `bot-drawing-picker.test.ts` | `pickBotDrawing`、Property 4 | PBT |
-| `bot-drawings.test.ts` | `BOT_DRAWINGS` が最低8件・6タグ・各 `MAX_IMAGE_DATA_CHARS` 以下・縦横 512px 以下であることと、`assets/bot-drawings/` の PNG から再生成した結果がコミット済みの `generated.ts` と一致すること(要件 2.7、2.8) | 例示 |
+| `bot-drawings.test.ts`、`scripts/bot-drawings-generated.test.ts` | `BOT_DRAWINGS` が最低8件・6タグ・各 `MAX_IMAGE_DATA_CHARS` 以下・縦横 512px 以下であること(`src` 側)と、`assets/bot-drawings/` の PNG から再生成した結果がコミット済みの `generated.ts` と一致すること(`scripts/` 側)(要件 2.7、2.8) | 例示 |
 | `png-guard.test.ts` | `isAcceptableForAi`、Property 11 | 例示 + PBT |
 | `ai-limits.test.ts` | `parseAiDailyCap`、`utcDayKey`(日の境界)、Property 12 | 例示 + PBT |
 | `ai-host.test.ts` | `MockAiHost` が決定的でネットワークを呼ばないこと(要件 5.1)。Property 6(Mock 側) | 例示 + PBT |
@@ -765,7 +765,7 @@ aws-deploy のステージのスロットリング(20 req/秒、バースト 40)
 | 7 | Lambda ではボットの絵の送信(1〜5秒後)を、ハンドラーの応答を返す前に待つ(`scheduleDelay` の Lambda 向け実装)。Lambda は応答後に処理を続けられないため |
 | 8 | `local-server` は `AI_MODE` を読まず、常に `MockAiHost` を使う(**ユーザー確認済み**)。テストで誤って Bedrock を呼ばないようにする |
 | 9 | 不適切な絵への応答は、モデル自身に `safe: false` の判定とコメント抑制をさせる(別のテキスト分類器を足さない)。**Bedrock Guardrails は使わない**(ユーザー確認済み) |
-| 10 | ボットの絵は、チームが手描きする: 縦横 512px 以下、4色程度、最低8枚、最低6タグ。タグ(cat、dog、house、tree、sun、flower、fish、car、star、heart、face、other)は仮の案のまま使う(ユーザー確認済み) |
+| 10 | ボットの絵は、チームが手描きする: 縦横 512px 以下、8色まで(アプリのペンの色)、最低8枚、最低6タグ。タグ(cat、dog、house、tree、sun、flower、fish、car、star、heart、face、umbrella、balloon、apple、bird、rocket、other)は仮の案のまま使う(ユーザー確認済み)。主題は、2026-12-01 に、所有者が描いた絵(umbrella、balloon、apple、bird、rocket を含む)に合わせて、この5つを足した(それまでは 11 種類と other)。色数は、2026-11-30 にアプリのペンが 8 色(PNG は 4-bit のパレット)になったため、「4色程度」から変えた |
 | 11 | Bedrock のオンデマンド呼び出しクオータ(20 リクエスト/分)は Service Quotas から引き上げられないため、そのまま受け入れる。超えた呼び出しは `{ ok: false }` で静かに失敗する(ユーザー確認済み) |
 | 12 | AI の確保は、部屋の間隔とシステム全体の1日の上限を1つの原子的な操作 `claimAiSlot` にする。日次上限の既定は 2,000 回、環境変数 `AI_DAILY_CAP`(0〜100,000)で変更できる。`MemoryRoomStore` は同期的に、DynamoDB は `TransactWriteItems`(部屋の項目と日次カウンター項目の条件付き更新)で実装し、契約テストに含める。拒否はどちらも消費しない。呼び出しが後で失敗しても回数は戻さない |
 | 13 | 日次上限に達したとき: Bedrock を呼ばない。ボットはランダムな事前の絵で返す。`ai_comment` は送らず、固定のコメントも送らない(決定事項 4 と同じ理由)。ログに `ai_daily_cap_reached` を1行出す。翌 UTC 日に自動で復帰する |

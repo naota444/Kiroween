@@ -81,6 +81,46 @@ Check these in order.
 5. **Stack state.** `aws cloudformation describe-stacks --stack-name DoodleNearbyApiStack` (and the other two). A stack in a `_FAILED` or `ROLLBACK` state needs its first failed event read before any retry.
 6. **CD failures.** When the CD workflow fails, read its job summary on the GitHub Actions run page.
 
+## The AI host and the bot
+
+When someone enters a room, a bot joins it and answers each drawing with one picture from a small prepared set. On top of that, the Lambda function asks Amazon Bedrock (the model `amazon.nova-lite-v1:0`) for a short English comment on a drawing. The comment is asked for at most once per room every 20 seconds, and for at most `AI_DAILY_CAP` times per UTC day over all rooms. A failed call is not retried: the drawing is delivered anyway, and the room just gets no comment.
+
+Three environment variables of the function control this. Their values come from `infra/lib/constants.ts`.
+
+| Variable       | Value now               | Meaning                                                                |
+| -------------- | ----------------------- | ---------------------------------------------------------------------- |
+| `AI_MODE`      | `bedrock`               | `bedrock` calls Bedrock. Anything else (or unset) uses fixed comments. |
+| `AI_MODEL_ID`  | `amazon.nova-lite-v1:0` | The model. The role may use this one model only.                       |
+| `AI_DAILY_CAP` | `2000`                  | Most Bedrock calls per UTC day, for all rooms together (0 to 100,000). |
+
+### Turn the AI host off at once
+
+Set `AI_MODE` to `mock` on the function. No code change or deploy is needed. The bot and the fixed comments keep working; only the calls to Bedrock stop.
+
+`aws lambda update-function-configuration` replaces the whole environment, so read the current values first and send all of them back:
+
+```bash
+aws lambda get-function-configuration --function-name <function-name> --query Environment.Variables
+aws lambda update-function-configuration --function-name <function-name> \
+  --environment 'Variables={TABLE_NAME=<table-name>,AI_MODE=mock,AI_MODEL_ID=amazon.nova-lite-v1:0,AI_DAILY_CAP=2000}'
+```
+
+`<function-name>` is the function of `DoodleNearbyApiStack` (see the stack resources in the CloudFormation console). `<table-name>` is the `TableName` output of `DoodleNearbyDataStack`, which is the value the function already has.
+
+The next `cdk deploy` (including the CD workflow) puts the values of `constants.ts` back, so `AI_MODE` becomes `bedrock` again. To keep it off for good, change `AI_MODE` in `infra/lib/constants.ts` to `'mock'` and deploy.
+
+### Change the daily limit
+
+Set `AI_DAILY_CAP` in the same way, or change `AI_DAILY_CAP` in `infra/lib/constants.ts` and deploy. It must be a whole number from 0 to 100,000; any other value is replaced by 2000. With 0, Bedrock is never called, and the bot still draws. The count starts again at 00:00 UTC. A call that fails still counts.
+
+### Change the model
+
+Change `AI_MODEL_ID` in `infra/lib/constants.ts` and deploy, so that the environment variable and the permission change together. The role is allowed to use only the model in that constant. If you change only the environment variable of the function, Bedrock answers `AccessDeniedException`; the call fails safely (no comment, nothing breaks), but the AI host does not work. The model must also be available in the selected Region.
+
+### Cost and the spend limit
+
+Bedrock costs at most the daily limit times the cost of one call. One call costs roughly 0.0001 US dollars, so the default 2000 calls per day are about 0.2 US dollars per day at most. If the project's spend limit is exceeded, the whole project stops, not only the AI host; see "When the app stops responding".
+
 ## Removing the app after the contest
 
 Do not delete anything automatically. **Ask the project owner first**, and decide whether to keep or delete each resource. The public URL must stay up until the contest's judging ends.

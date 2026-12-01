@@ -29,7 +29,7 @@ describe('DoodleNearbyApiStack', () => {
     expect(routes.sort()).toEqual(['$connect', '$default', '$disconnect']);
   });
 
-  it('Lambda は Node.js 22、arm64、タイムアウト 15 秒で、環境変数は TABLE_NAME だけ', () => {
+  it('Lambda は Node.js 22、arm64、タイムアウト 15 秒で、環境変数は TABLE_NAME と AI の3つだけ', () => {
     template.hasResourceProperties('AWS::Lambda::Function', {
       Runtime: 'nodejs22.x',
       Architectures: ['arm64'],
@@ -41,7 +41,12 @@ describe('DoodleNearbyApiStack', () => {
     const fn = Object.values(template.findResources('AWS::Lambda::Function'))[0] as {
       Properties: { Environment: { Variables: Record<string, unknown> } };
     };
-    expect(Object.keys(fn.Properties.Environment.Variables)).toEqual(['TABLE_NAME']);
+    expect(Object.keys(fn.Properties.Environment.Variables).sort()).toEqual([
+      'AI_DAILY_CAP',
+      'AI_MODE',
+      'AI_MODEL_ID',
+      'TABLE_NAME',
+    ]);
   });
 
   it('ログの保持は 2 週間で、予約同時実行は設定しない', () => {

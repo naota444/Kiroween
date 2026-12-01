@@ -160,7 +160,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 触るファイル(新規): `packages/core/scripts/generate-bot-drawings.ts`、`packages/core/scripts/generate-bot-drawings.test.ts`、`packages/core/assets/bot-drawings/README.md`。`packages/core/vitest.config.ts`(`include` に `scripts/**/*.test.ts` を足す。既定は `src/**/*.test.ts` だけで、`scripts/` のテストが `npm test` で動かないため)。`packages/core/package.json`(`scripts` に `"gen:bot-drawings": "tsx scripts/generate-bot-drawings.ts"` を足す。**`exports` は 5.2 で足す**)、`packages/core/tsconfig.scripts.json`(新規。`scripts/` を typecheck の対象にする。ルートの `tsconfig.json` を `extends` し、`noEmit: true`、`composite: false`、`include` は `scripts/**/*.ts`。`tsc -b` は `packages/core/tsconfig.json` の `include` が `src` だけなので、`scripts/` を検査しない)、ルートの `package.json`(`typecheck` を `tsc -b && tsc -p packages/core/tsconfig.scripts.json` にする)
     - スクリプト: `packages/core/assets/bot-drawings/manifest.json`(ファイル名と主題の対応。主題は `AiHostSubject` のうち `other` を除く)と PNG を読み、縦横が 512px 以下、base64 が `MAX_IMAGE_DATA_CHARS` 以下、PNG の署名と `IHDR` が正しい、ファイルと `manifest.json` が1対1、を検査して、`packages/core/src/bot-drawings/generated.ts` と `packages/core/src/bot-drawings/index.ts`(`export { BOT_DRAWINGS } from './generated.js'` だけ)を書き出す。収まらなければ失敗して非 0 で終わる。出力は決定的(ファイル名の順)
     - テスト(テスト用の一時ディレクトリに小さい PNG を作る。**リポジトリに絵を足さない**): 正しい入力で出力が決定的、513px、30,000 文字超、manifest にないファイル、manifest にあってファイルがない、PNG でないファイル、`other` や一覧にない主題、を拒否する。出力が Prettier の書式に合っていること(5.2 のあとの `npm run lint` が通るため)
-    - `README.md`(英語): 絵の仕様(512px 以下、4 色程度、1 ファイル base64 で 30,000 文字以下 = PNG で約 22KB 以下、8 枚以上、6 種類以上の主題、主題は一覧から選ぶ)、チームが描いたものだけを置くこと(第三者の絵、生成 AI の画像を置かない)、`manifest.json` の書き方、`npm run gen:bot-drawings -w packages/core` の実行、アプリで絵を描き、4.2 のスクリプト `capture:bot-drawings` で保存する手順(local-server を起動、アプリで部屋を作って描く、部屋コードでスクリプトを実行、`manifest.json` に主題を書く、`gen:bot-drawings` を実行)
+    - `README.md`(英語): 絵の仕様(512px 以下、8 色まで、1 ファイル base64 で 30,000 文字以下 = PNG で約 22KB 以下、8 枚以上、6 種類以上の主題、主題は一覧から選ぶ)、チームが描いたものだけを置くこと(第三者の絵、生成 AI の画像を置かない)、`manifest.json` の書き方、`npm run gen:bot-drawings -w packages/core` の実行、アプリで絵を描き、4.2 のスクリプト `capture:bot-drawings` で保存する手順(local-server を起動、アプリで部屋を作って描く、部屋コードでスクリプトを実行、`manifest.json` に主題を書く、`gen:bot-drawings` を実行)
     - `generated.ts` と `index.ts` は、このタスクでは作らない(絵がまだないため。5.2 で生成する)
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd run build`
     - _Requirements: 2.7, 2.9_
@@ -177,28 +177,35 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd run build`。local-server を起動し、使い捨ての一時ディレクトリを `--out` に指定して手元で1回動かし、保存されること(リポジトリに絵が残らないこと)を確認する
     - _Requirements: 2.7, 2.8_
 
-- [ ] 5. 【人の作業・待つ】手描きの絵
-  - [ ] 5.1 【人の作業】チームが絵を描いて、リポジトリに入れる
+  - [x] 4.3 主題を5つ足す(umbrella、balloon、apple、bird、rocket)
+    - 背景: 所有者がアプリで描いた絵に、主題の一覧にないものがあった(2026-12-01。design の決定事項 10)。一覧は、今の 11 種類(cat、dog、house、tree、sun、flower、fish、car、star、heart、face)と `other` に、`umbrella`、`balloon`、`apple`、`bird`、`rocket` を足す。今の主題と `other` は消さない
+    - 触るファイル: `packages/core/src/ai-host.ts`(`AiHostSubject`)、`packages/core/scripts/generate-bot-drawings.ts`(`BOT_SUBJECTS`。`other` は含めないまま)、`backend/lambdas/src/ai/bedrock-ai-host.ts`(`SUBJECTS`。プロンプトの選択肢)、`packages/core/assets/bot-drawings/README.md`(主題の一覧)、関係するテスト
+    - テスト: 足した5つが、`manifest.json` の主題として生成スクリプトに受け付けられる(`other` は引き続き拒否される)、`BedrockAiHost` が返す `subject` として受け付けられ(`other` に置き換えられない)、システムプロンプトの選択肢に含まれる、`pickBotDrawing` が足した主題の絵を選べる
+    - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd run build`
+    - _Requirements: 2.2, 2.3_
+- [x] 5. 【人の作業・待つ】手描きの絵
+  - [x] 5.1 【人の作業】チームが絵を描いて、リポジトリに入れる
     - **AI は実行しない。完了(絵のファイルがブランチに入ったこと)を待つ。** 4.1 の `README.md` の仕様に従う
     - アプリで描き、4.2 のスクリプトで保存する(手で PNG を作ってもよい)
-    - 8 枚以上、少なくとも 6 種類の主題(例: cat、dog、house、tree、sun、flower、fish、car、star、heart、face)。縦横 512px 以下、4 色程度、PNG で約 22KB 以下。チームの誰かが描いたもので、第三者の絵や生成 AI の画像を使わない
+    - 8 枚以上、少なくとも 6 種類の主題(例: cat、dog、house、tree、sun、flower、fish、car、star、heart、face、umbrella、balloon、apple、bird、rocket)。縦横 512px 以下、8 色まで、PNG で約 22KB 以下。チームの誰かが描いたもので、第三者の絵や生成 AI の画像を使わない
     - 置き場: `packages/core/assets/bot-drawings/*.png` と `packages/core/assets/bot-drawings/manifest.json`
     - 触るファイル: 上記の PNG と `manifest.json` だけ(コードは触らない)
     - 完了の確認: PNG が 8 つ以上あり、`manifest.json` に主題が書かれている
+    - **結果(2026-12-01)**: `001.png`〜`011.png` の 11 枚(主題は11種類: cat、umbrella、balloon、apple、bird、rocket、tree、sun、star、heart、flower)。所有者がアプリで描いた。`manifest.json` に主題を書き、`npm run gen:bot-drawings -w packages/core` が規則を満たすことを確かめた(生成物は 5.2 で commit する)。最初に 001〜008 の 8 枚、あとで 009〜011 の 3 枚を足した
     - この作業が終わるまで進められないタスク: 5.2、6.1、7.3、9.1、10.2
     - _Requirements: 2.7, 2.8_
 
-  - [ ] 5.2 絵を取り込み、サブパス `@doodle-nearby/core/bot-drawings` を公開する(必須⑦)
-    - 前提: タスク 4.1、5.1
-    - 触るファイル: `packages/core/src/bot-drawings/generated.ts`、`packages/core/src/bot-drawings/index.ts`(どちらも `npm run gen:bot-drawings -w packages/core` で生成。**手で編集しない**。コミットする)、`packages/core/package.json`(`exports` に `./bot-drawings` を足す。`.` と `./testing` は変えない)、`packages/core/src/bot-drawings.test.ts`(新規)
+  - [x] 5.2 絵を取り込み、サブパス `@doodle-nearby/core/bot-drawings` を公開する(必須⑦)
+    - 前提: タスク 4.1、4.3、5.1
+    - 触るファイル: `packages/core/src/bot-drawings/generated.ts`、`packages/core/src/bot-drawings/index.ts`(どちらも `npm run gen:bot-drawings -w packages/core` で生成。**手で編集しない**。コミットする)、`packages/core/package.json`(`exports` に `./bot-drawings` を足す。`.` と `./testing` は変えない)、`packages/core/src/bot-drawings.test.ts`(新規。データの検査)、`packages/core/scripts/bot-drawings-generated.test.ts`(新規。再生成の一致の検査。`src` のテストから `scripts/` を import すると、`packages/core/tsconfig.json` の `rootDir: src` を超えて `tsc -b` が失敗するため、`scripts/` に置く)、`vitest.shared.ts`(テストで `@doodle-nearby/core/bot-drawings` を `src` から解決する別名を、`@doodle-nearby/core` の前に足す。別名は文字列の前方一致で、先に置かないと `src/index.ts/bot-drawings` になってしまう)
     - `exports` は、設計のとおり `types` / `import` / `default` を `./dist/bot-drawings/index.*` に向ける
-    - テスト: `BOT_DRAWINGS` が 8 件以上、主題が 6 種類以上、各 `imageData` が `MAX_IMAGE_DATA_CHARS` 以下で `isAcceptableForAi` が真(縦横 512px 以下)、`assets/bot-drawings/` から再生成した結果がコミット済みの `generated.ts` と一致する(PNG だけ直して生成を忘れると落ちる)
+    - テスト: `bot-drawings.test.ts` で、`BOT_DRAWINGS` が 8 件以上、主題が 6 種類以上、各 `imageData` が `MAX_IMAGE_DATA_CHARS` 以下で `isAcceptableForAi` が真(縦横 512px 以下)。`bot-drawings-generated.test.ts` で、`assets/bot-drawings/` から再生成した結果がコミット済みの `generated.ts` と一致する(PNG だけ直して生成を忘れると落ちる)
     - `packages/core/src/index.ts` に `bot-drawings` の export や import を足さない
     - 完了の確認: `npm.cmd run build`、`npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`。`apps/web` のビルド(`npm.cmd run build -w apps/web`)の出力に、絵のデータが入っていないこと(サイズが増えていない)
     - _Requirements: 2.7, 2.8, 2.9_
 
-- [ ] 6. 【local-server】`BotService` と `MockAiHost` を使う
-  - [ ] 6.1 `server.ts` を `createBotRoomServices` に差し替える
+- [x] 6. 【local-server】`BotService` と `MockAiHost` を使う
+  - [x] 6.1 `server.ts` を `createBotRoomServices` に差し替える
     - 前提: タスク 3.3、5.2
     - 触るファイル: `apps/local-server/src/server.ts`、`apps/local-server/src/server.test.ts`(既存。追記と、ボットの参加で壊れた既存のケースの修正)
     - `RoomService` を直接作らず、`createBotRoomServices` を使う。`aiHost` は常に `new MockAiHost()`(`AI_MODE` と `AI_DAILY_CAP` を読まない)。`preparedDrawings` は `@doodle-nearby/core/bot-drawings` の `BOT_DRAWINGS`。`message` の処理を `botService.handleMessageWithBot`、`close` の処理を `botService.handleDisconnectWithBot` に差し替え、`createLocalServer().close()` から `botService.dispose()` を呼ぶ(保留中のタイマーでプロセスが終わらなくなるのを防ぐ)。既存の全体のキューは変えない
@@ -227,10 +234,11 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`
     - _Requirements: 2.4, 5.1, 5.2, 5.3, 6.4, 7.3_
 
-  - [ ] 7.3 ハンドラーと `index.ts` を `createBotRoomServices` に差し替える(必須⑤)
+  - [x] 7.3 ハンドラーと `index.ts` を `createBotRoomServices` に差し替える(必須⑤)
     - 前提: aws-deploy のタスク 4.1〜4.4(特に 4.2、4.3)、タスク 2.1、3.3、5.2、7.1、7.2
-    - 触るファイル: `backend/lambdas/src/handler.ts`、`backend/lambdas/src/index.ts`、`backend/lambdas/src/ai/create-bedrock-client.ts`(新規)、`backend/lambdas/src/ai/create-bedrock-client.test.ts`(新規)、`backend/lambdas/src/handler.test.ts`(aws-deploy の 4.4 が作った既存のファイル。追記と、ボットの参加で壊れた既存のケースの修正)、`backend/lambdas/src/index.test.ts`
+    - 触るファイル: `backend/lambdas/src/handler.ts`、`backend/lambdas/src/index.ts`、`backend/lambdas/src/ai/create-bedrock-client.ts`(新規)、`backend/lambdas/src/ai/create-bedrock-client.test.ts`(新規)、`backend/lambdas/src/handler.test.ts`(aws-deploy の 4.4 が作った既存のファイル。追記と、ボットの参加で壊れた既存のケースの修正)、`backend/lambdas/src/index.test.ts`、`infra/lib/api-stack.ts`(**バンドルの `--alias` だけ**。下の注意を参照)
     - `index.ts`(モジュールのスコープ、ウォーム再利用): `AI_MODE`、`AI_MODEL_ID`、`AI_DAILY_CAP` を `process.env` から読む(`parseAiDailyCap`)。`selectAiHost` で `AiHost` を1回だけ作る(`createClient` には `createBedrockClient` を渡す)。`BOT_DRAWINGS` は `@doodle-nearby/core/bot-drawings` から import する。`TABLE_NAME` は引き続き必須
+    - **注意(バンドル)**: `index.ts` が `@doodle-nearby/core/bot-drawings` を import すると、`api-stack.ts` の esbuild の別名 `@doodle-nearby/core`(`src/index.ts`)が先に当たって `src/index.ts/bot-drawings` になり、`npm run synth -w infra` が失敗する。そこで、8.1 の「バンドルの alias」の部分だけを、このタスクで先に足す(`--alias:@doodle-nearby/core/bot-drawings`)。IAM、環境変数、`AI_MODE` は 8.1 で足すので、このタスクでは変えない(本番は仮コメントのまま)。8.1 では、alias が入っていることを確かめるだけにする
     - `create-bedrock-client.ts`: `createBedrockClient()` が `new BedrockRuntimeClient({ maxAttempts: 1 })` を返す。**SDK の既定のリトライ(最大 3 回)を使わない**(要件 6.2。リトライは 20 リクエスト/分のクオータを余計に使い、日次の上限の回数にも数えられない)。`region` は指定しない(実行環境の `AWS_REGION` に従う。コードに書かない)。ほかの設定(エンドポイントなど)を足さない
     - `handler.ts`: イベントごとに `createBotRoomServices` を呼ぶ(`ports`、`store` は共有、`aiHost`、`preparedDrawings`、`aiLimits` も共有)。`$default` は `botService.handleMessageWithBot`、`$disconnect` は `botService.handleDisconnectWithBot`。`scheduleDelay` は 7.2 のものを使う。`log` には、許可された項目だけを出す既存のログ関数を渡す。`BotService` が出す `ai_daily_cap_reached`(`type` と `cap` だけ)は、そのままログに出る
     - 順序: 接続状態の読み取り → `handleMessageWithBot` → 新しい状態の保存 → `flusher.flush()` → `pending`(送信の完了待ちとボットの絵の待ち)を `allSettled` で待つ → ボットの絵による一覧の変化のためにもう一度 `flusher.flush()` → `return`。ボットの絵の待ちは最大約 5 秒で、15 秒のタイムアウトに収まる
@@ -246,19 +254,19 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - **Validates: Requirements 3.3, 3.4, 3.5**
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`
 
-- [ ] 8. 【CDK】IAM、環境変数、バンドル、CDK のテスト、文書(aws-deploy のタスク 5 が終わった後に行う。aws-deploy の要件 12 の実装は、このグループが受け持つ)
-  - [ ] 8.1 `constants.ts` と `api-stack.ts` に、Bedrock の IAM、環境変数、バンドルの alias を足す
+- [x] 8. 【CDK】IAM、環境変数、バンドル、CDK のテスト、文書(aws-deploy のタスク 5 が終わった後に行う。aws-deploy の要件 12 の実装は、このグループが受け持つ)
+  - [x] 8.1 `constants.ts` と `api-stack.ts` に、Bedrock の IAM、環境変数、バンドルの alias を足す
     - 前提: aws-deploy のタスク 5.1〜5.5、タスク 7.3、5.2
     - 触るファイル: `infra/lib/constants.ts`、`infra/lib/api-stack.ts`
     - `constants.ts`: `AI_MODEL_ID = 'amazon.nova-lite-v1:0'`、`AI_MODE = 'bedrock'`、`AI_DAILY_CAP = 2000`(文字列で渡す)
     - IAM(aws-deploy の要件 12.1): ハンドラーの実行ロールに `bedrock:InvokeModel` を、`arn:aws:bedrock:<スタックの Region>::foundation-model/<AI_MODEL_ID>` の1つだけに許可する(Region は `Aws.REGION` / スタックの Region から作り、コードに書かない)。ほかの Bedrock のアクション、`*` のアクション・リソース、推論プロファイルの ARN、`InvokeModelWithResponseStream` は許可しない
     - 環境変数(12.2): `AI_MODE`、`AI_MODEL_ID`、`AI_DAILY_CAP` を、`constants.ts` の値から渡す
-    - バンドル(12.4): `esbuildArgs` の `--alias` に `@doodle-nearby/core/bot-drawings` → `packages/core/src/bot-drawings/index.ts` を足す(既存の `@doodle-nearby/core` の alias は変えない)。**長いキーが優先されること**を `npm.cmd run synth -w infra` で確認する(`cdk.out` の Lambda アセットに `BOT_DRAWINGS` が1つだけ入る)。優先されなければ、設計の「未確認の点」の代替案(`tsconfig` の `paths`、または直接のファイル import)に切り替え、design に結果を書く(Spec の修正として別コミット)。`@aws-sdk/*` は external のまま
+    - バンドル(12.4): **この alias は、7.3 で先に足した**(`synth` が通るため)。ここでは、alias が入っていることと、バンドルに事前の絵が入ることを確かめる。元の記述: `esbuildArgs` の `--alias` に `@doodle-nearby/core/bot-drawings` → `packages/core/src/bot-drawings/index.ts` を足す(既存の `@doodle-nearby/core` の alias は変えない)。**長いキーが優先されること**を `npm.cmd run synth -w infra` で確認する(`cdk.out` の Lambda アセットに `BOT_DRAWINGS` が1つだけ入る)。優先されなければ、設計の「未確認の点」の代替案(`tsconfig` の `paths`、または直接のファイル import)に切り替え、design に結果を書く(Spec の修正として別コミット)。`@aws-sdk/*` は external のまま
     - タイムアウトが 15 秒以内であることを確認する(12.5。aws-deploy の 5.2 の値を変えない)
     - 完了の確認: `npm.cmd run synth -w infra`(Docker なし、認証情報なしで通る)、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd test`
     - _Requirements: 5.5, 5.6, 5.9, 6.4_
 
-  - [ ] 8.2 CDK のアサーションテストを書く(必須⑥。aws-deploy の要件 12.6)
+  - [x] 8.2 CDK のアサーションテストを書く(必須⑥。aws-deploy の要件 12.6)
     - 前提: タスク 8.1
     - 触るファイル(新規): `infra/lib/api-stack.ai-host.test.ts`(aws-deploy の 5.4 のファイルは変えない)
     - 確認する点: ハンドラーの IAM ポリシーに `bedrock:InvokeModel` があり、そのリソースがちょうど `arn:aws:bedrock:<Region>::foundation-model/amazon.nova-lite-v1:0` で、Bedrock のどのステートメントにも `*` がない(ほかの Bedrock のアクションがない)。環境変数 `AI_MODE`(`bedrock`)、`AI_MODEL_ID`、`AI_DAILY_CAP`(`2000`)がある。Bedrock のリソース(guardrail、provisioned throughput、custom model、inference profile)が作られない。テーブルへの権限に `TransactWriteItems` が使う `UpdateItem` が含まれる(12.3)。Region がコードに固定されていない。タイムアウトが 15 秒以下
@@ -266,7 +274,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd test`、`npm.cmd run synth -w infra`、`npm.cmd run lint`、`npm.cmd run typecheck`
     - _Requirements: 5.9_
 
-  - [ ] 8.3 `docs/deploy.md` に、AI を止める手順を追記する
+  - [x] 8.3 `docs/deploy.md` に、AI を止める手順を追記する
     - 前提: aws-deploy のタスク 6.2(`docs/deploy.md` の作成)が終わっていること
     - 触るファイル: `docs/deploy.md`(英語。追記だけ)
     - 内容(aws-deploy の要件 12.7): AI を即座に止める方法(関数の環境変数 `AI_MODE` を `mock` にする。`aws lambda update-function-configuration` は環境変数を**全体で置き換える**ので、`TABLE_NAME` などほかの値も含めて渡す。次の `cdk deploy` で `bedrock` に戻る。恒久的に止めるには `constants.ts` の `AI_MODE` を変えてデプロイする)。`AI_DAILY_CAP` の変え方。`AI_MODEL_ID` だけを書き換えても、IAM は CDK の定数のモデルだけを許可するため `AccessDeniedException` になること。支出上限を超えると、プロジェクトが止まること。ボットと固定の仮コメントは `mock` でも動くこと
@@ -274,15 +282,15 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd run lint`(Prettier が `docs/` を検査する)
     - _Requirements: 6.4_
 
-  - [ ]* 8.4 `docs/judges.md` にボットの説明を追記する
+  - [x]* 8.4 `docs/judges.md` にボットの説明を追記する
     - 前提: aws-deploy のタスク 6.3
     - 触るファイル: `docs/judges.md`(英語。追記だけ)
     - 内容: 1台で試すと、ボットが自動で加わり、絵を送ると返し絵と短い英語のコメントが来ること(Judge_Solo_Mode)。コメントは1つの部屋で約 20 秒に 1 回までで、出ないこともあること
     - 完了の確認: `npm.cmd run lint`
     - _Requirements: 1.1, 2.1, 3.1_
 
-- [ ] 9. 【リポジトリ全体の検査】
-  - [ ] 9.1 `tests/repo/ai-host-boundaries.test.ts` を作る(必須⑦)
+- [x] 9. 【リポジトリ全体の検査】
+  - [x] 9.1 `tests/repo/ai-host-boundaries.test.ts` を作る(必須⑦)
     - 前提: タスク 5.2、6.1、7.3
     - 触るファイル(新規): `tests/repo/ai-host-boundaries.test.ts`
     - 確認する点: ① `packages/core/src/index.ts` と `apps/web/src` が `bot-drawings` を参照しない ② `packages/core/package.json` の `exports` に `./bot-drawings` がある ③ `apps/local-server/src` と `backend/lambdas/src` のテスト以外のファイルが `new RoomService(` と `new BotService(` を含まず、`createBotRoomServices` を使う ④ リポジトリのどのテストも、`@aws-sdk/client-bedrock-runtime` の `ConverseCommand` を実際のクライアントで呼ばない(フェイクのクライアントだけを使う。`bedrock-ai-host.test.ts` が `BedrockRuntimeClient` の型だけを import していることなど、実際の呼び出しがないことを、ソースの検査で確認する) ⑤ `packages/core` の `package.json` に AWS SDK がない
@@ -290,12 +298,17 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - _Requirements: 2.9, 5.3, 5.8, 7.3, 7.7_
 
 - [ ] 10. 【実環境の確認】(所有者の認証情報。どのタスクも実行の前に確認する)
-  - [ ]* 10.1 実際の Bedrock を、絵1〜2枚で単発に呼んで確認する(所有者の認証情報。実行前に確認する)
+  - [x]* 10.1 実際の Bedrock を、絵1〜2枚で単発に呼んで確認する(所有者の認証情報。実行前に確認する)
     - 前提: タスク 5.2、7.1
     - 使い捨てのスクリプト(コミットしない。確認後に削除する)で、`BedrockAiHost` に本物の `BedrockRuntimeClient`(ap-southeast-2)を渡し、チームが描いた絵を 1〜2 枚だけ送る。呼び出しは数回に抑える(1回あたり約 0.0001 USD)
-    - 確認する点: `ok: true`、コメントが 40 文字以下の英語、`subject` が絵の主題と合う、`unsafe: false`、レイテンシが 4 秒以内。4 色パレットの PNG が正しく解釈されること(設計の「未確認の点」)
+    - 確認する点: `ok: true`、コメントが 40 文字以下の英語、`subject` が絵の主題と合う、`unsafe: false`、レイテンシが 4 秒以内。8 色(4-bit)パレットの PNG が正しく解釈されること(設計の「未確認の点」)
     - 実行前に、所有者に「Bedrock を実際に呼ぶこと」「どの認証情報を使うか」を確認する
     - 完了の確認: `git status` にスクリプトが残っていない
+    - **結果(2026-12-01)**: 所有者の確認の後に実行した(`ap-southeast-2`、`amazon.nova-lite-v1:0`、`maxAttempts: 1`。呼び出しは合計2回。スクリプトは Windows でそのままは動かなかったので、写しで実行した)
+      - `001.png`(期待 `cat`): `ok: true`、`subject` は `cat`(一致)、`unsafe: false`、コメントは `"A cute cat with a tongue out."`(29 文字)、1374 ms
+      - `007.png`(期待 `tree`): `ok: true`、`subject` は `tree`(一致)、`unsafe: false`、コメントは `"A tree with branches."`(21 文字)、1241 ms
+      - ログの行は `type`、`level`、`ok`、`roomId`、`latencyMs` だけで、画像とコメントの文は含まれなかった
+      - 8 色(4-bit)パレットの PNG が正しく解釈され、レイテンシは 4 秒以内、コメントは 40 文字以内の英語だった
     - _Requirements: 3.3, 3.7, 5.4, 5.6_
 
   - [ ] 10.2 デプロイして、公開 URL で1台での体験を確認する(必須⑧。所有者の認証情報。実行前に確認する)
@@ -326,7 +339,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
 {
   "waves": [
     { "id": 0, "tasks": ["1.1", "1.2", "4.1", "5.1"] },
-    { "id": 1, "tasks": ["1.3", "2.1", "4.2", "5.2", "7.1", "7.2"] },
+    { "id": 1, "tasks": ["1.3", "2.1", "4.2", "4.3", "5.2", "7.1", "7.2"] },
     { "id": 2, "tasks": ["2.2", "2.3", "3.1", "7.4", "10.1"] },
     { "id": 3, "tasks": ["3.2"] },
     { "id": 4, "tasks": ["3.3"] },

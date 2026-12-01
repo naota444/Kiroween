@@ -136,12 +136,12 @@
 
 1. THE OIDC_Stack SHALL define exactly one GitHub OIDC identity provider whose issuer URL is `token.actions.githubusercontent.com` and whose audience (client ID) is `sts.amazonaws.com`.
 2. THE OIDC_Stack SHALL define exactly one OIDC_Role whose trust policy allows only the `sts:AssumeRoleWithWebIdentity` action and only the OIDC identity provider defined in criterion 1 as the federated principal.
-3. THE OIDC_Role SHALL include a trust policy condition that requires the audience claim (`aud`) to equal `sts.amazonaws.com` and the subject claim (`sub`) to equal exactly `repo:naota444/Kiroween:ref:refs/heads/main`, with no wildcard characters in the subject value.
+3. THE OIDC_Role SHALL include a trust policy condition that requires the audience claim (`aud`) to equal `sts.amazonaws.com` and the subject claim (`sub`) to equal exactly `repo:naota444@332404299/Kiroween@1455173037:ref:refs/heads/main` (the repository uses the immutable subject claim format of GitHub), with no wildcard characters in the subject value.
 4. THE OIDC_Role SHALL have a maximum session duration of 3600 seconds.
 5. THE OIDC_Role SHALL be granted only the permissions needed to run CDK deployment and upload files to the S3 bucket for the web app, and SHALL NOT have the `AdministratorAccess` managed policy or any policy with `"Action": "*"` on `"Resource": "*"` attached.
 6. WHEN the OIDC_Stack is deployed, THE OIDC_Stack SHALL output the OIDC_Role ARN as a CloudFormation output so it can be copied into a GitHub Actions variable (a variable separate from DEPLOY_ENABLED, which only switches CD on and off) without a manual lookup.
 7. THE `GithubOidcStack` SHALL be deployable on its own with `cdk deploy GithubOidcStack`, without requiring any application stack to exist, and SHALL NOT be a dependency of any application stack.
-8. IF a GitHub Actions workflow run uses a `sub` claim other than `repo:naota444/Kiroween:ref:refs/heads/main` (for example another branch, a fork, or a pull request), THEN AWS STS SHALL reject the `AssumeRoleWithWebIdentity` request, and the workflow SHALL fail at the credential step without receiving AWS credentials.
+8. IF a GitHub Actions workflow run uses a `sub` claim other than `repo:naota444@332404299/Kiroween@1455173037:ref:refs/heads/main` (for example another branch, a fork, or a pull request), THEN AWS STS SHALL reject the `AssumeRoleWithWebIdentity` request, and the workflow SHALL fail at the credential step without receiving AWS credentials.
 
 ---
 

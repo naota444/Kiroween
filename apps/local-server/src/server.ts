@@ -3,8 +3,9 @@ import type { AddressInfo } from 'node:net';
 import {
   MAX_MESSAGE_BYTES,
   MemoryRoomStore,
-  RoomService,
+  MockAiHost,
   SWEEP_INTERVAL_MS,
+  createBotRoomServices,
   orderRoomSummaries,
   parseClientMessage,
   selectListSubscribers,
@@ -14,6 +15,7 @@ import {
   type ErrorCode,
   type ServerMessage,
 } from '@doodle-nearby/core';
+import { BOT_DRAWINGS } from '@doodle-nearby/core/bot-drawings';
 import { WebSocket, WebSocketServer, type RawData } from 'ws';
 import { ConnectionRegistry } from './connection-registry.js';
 import { shortId, silentLogger, type Logger } from './logger.js';
@@ -72,10 +74,14 @@ export async function createLocalServer(options: LocalServerOptions): Promise<Lo
     sendRaw(socket, { type: 'error', code, message: message ?? ERROR_TEXT[code] ?? 'Error.' });
   };
 
-  const service = new RoomService({
+  // RoomService と BotService は、このファクトリだけで作る(bot: 宛の送信を捨てるポートを、両方に渡す)。
+  // AI 司会者は常に固定の仮コメント(MockAiHost)。AI_MODE などの環境変数は読まない。ローカルで Bedrock を呼ばないため
+  const { roomService: service, botService } = createBotRoomServices({
     store: new MemoryRoomStore(),
     orderRooms: orderRoomSummaries,
     clock,
+    aiHost: new MockAiHost(),
+    preparedDrawings: BOT_DRAWINGS,
     ports: {
       send(connectionId, message) {
         const entry = registry.get(connectionId);
@@ -150,7 +156,7 @@ export async function createLocalServer(options: LocalServerOptions): Promise<Lo
           const entry = registry.get(connectionId);
           if (!entry) return;
           try {
-            const next = await service.handleMessage(entry.state, message);
+            const next = await botService.handleMessageWithBot(entry.state, message);
             registry.updateState(connectionId, next);
           } finally {
             await flushRoomsChanged();
@@ -165,7 +171,7 @@ export async function createLocalServer(options: LocalServerOptions): Promise<Lo
           const entry = registry.get(connectionId);
           if (!entry) return;
           try {
-            await service.handleDisconnect(entry.state);
+            await botService.handleDisconnectWithBot(entry.state);
           } finally {
             registry.remove(connectionId);
             await flushRoomsChanged();
@@ -215,6 +221,7 @@ export async function createLocalServer(options: LocalServerOptions): Promise<Lo
     async close() {
       clearInterval(heartbeat);
       clearInterval(sweep);
+      botService.dispose(); // 保留中のボットの返信のタイマーを止める
       for (const client of wss.clients) client.terminate();
       await new Promise<void>((resolve) => wss.close(() => resolve()));
       await queue.idle();

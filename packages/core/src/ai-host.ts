@@ -17,6 +17,11 @@ export type AiHostSubject =
   | 'star'
   | 'heart'
   | 'face'
+  | 'umbrella'
+  | 'balloon'
+  | 'apple'
+  | 'bird'
+  | 'rocket'
   | 'other';
 
 export type AiHostResult =

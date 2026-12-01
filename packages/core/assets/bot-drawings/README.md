@@ -6,7 +6,7 @@ The bot in a room answers a person's drawing with one of the pictures in this fo
 
 - Drawn by someone on the team. Do not add third-party artwork or AI-generated images.
 - Each side is 512 px or less. A smaller canvas (for example 256 px) is fine.
-- About 4 colors. This keeps the file small.
+- Use only the app's 8 pen colors (draw it in the app).
 - The base64 text of the file is at most 30,000 characters. That is a PNG of about 22 KB or less.
 - Add at least 8 pictures that cover at least 6 different subjects.
 - PNG only. Name the files with a number, such as `001.png`, `002.png`, and so on.
@@ -15,7 +15,7 @@ The bot in a room answers a person's drawing with one of the pictures in this fo
 
 Pick one subject for each picture from this list:
 
-`cat`, `dog`, `house`, `tree`, `sun`, `flower`, `fish`, `car`, `star`, `heart`, `face`
+`cat`, `dog`, `house`, `tree`, `sun`, `flower`, `fish`, `car`, `star`, `heart`, `face`, `umbrella`, `balloon`, `apple`, `bird`, `rocket`
 
 The bot uses the subject to answer with a picture on the same subject when it can, and with a random one otherwise.
 

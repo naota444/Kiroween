@@ -738,7 +738,7 @@ stateDiagram-v2
 - **Entry**: 位置情報の結果で表示が変わる(下記)。
 - **Room**: 上半分が共有ボード(ヘッダーに部屋番号、人数、Leave ボタン)、下半分がキャンバス(ツールバー込み)。ヘッダーとツールバーは、それぞれの半分の内側に入れる。上下は `grid-template-rows: 1fr 1fr`(各 `min-height: 0`)で、50% ± 5ポイントに収める(要件 1.1)。
 - **Lost**: 接続が閉じたとき、`The connection was lost.` とボタン `Back to start` を2秒以内に出す(要件 5.10)。ボタンで新しい接続を作る(位置情報は取り直さない)。再接続は自動では行わない。
-- **向き**: 横向きのときは、`Please turn your phone upright.` の全画面メッセージを出す(`@media (orientation: landscape)`)。ブラウザのタブでは向きを固定できないため。
+- **向き**: 横向きのメッセージ(`Please turn your phone upright.` の全画面表示)は、タッチ操作の端末(`@media (orientation: landscape) and (pointer: coarse)`)でだけ出す。ブラウザのタブでは向きを固定できないため、スマホの横向きではこのメッセージで縦向きを促す。PC(`pointer: fine`)では、メッセージを出さず、幅 430px までの縦長の画面(`.app` に `max-width: 430px` と `margin: 0 auto`)を、画面の中央に出す。外側の背景は筐体と同じ `var(--shell)` のままにする。理由: PC の画面は普通は横長で、このアプリは PC とスマホの両方で使う前提のため。`@media (orientation: landscape)` だけだと PC の普通の画面にも当てはまり、メッセージだけが出てアプリが使えなくなる。スマホは幅が 430px 以下なので、見た目は変わらない。
 - **横スクロールなし**(要件 1.2): `html, body { margin: 0; width: 100%; overflow-x: hidden; overscroll-behavior: none }`、全要素 `box-sizing: border-box`、`#root` は `max-width: 100vw`。`<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">`。幅が360〜430pxで、文書の幅がビューポートの幅と等しいことを、スタイルの方針としてレビューで確認する(jsdom はレイアウトを計算しないため、自動テストでは測れない)。
 - **文字入力欄を作らない**(要件 1.3): `input`、`textarea`、`contenteditable` を使わない。テンキーは `button`。テストで、全画面の HTML にこれらがないことを確かめる。
 - **音・カメラなし**(要件 1.5、1.6): `<audio>`、`<video>`、`Audio`、`getUserMedia` を使わない。テストで、`src` に該当の文字列がないことを確かめる。

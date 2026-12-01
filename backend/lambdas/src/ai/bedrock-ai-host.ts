@@ -28,6 +28,11 @@ const SUBJECTS: readonly AiHostSubject[] = [
   'star',
   'heart',
   'face',
+  'umbrella',
+  'balloon',
+  'apple',
+  'bird',
+  'rocket',
   'other',
 ];
 

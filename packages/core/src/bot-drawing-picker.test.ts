@@ -30,4 +30,12 @@ describe('pickBotDrawing', () => {
   it('throws a clear error for an empty list', () => {
     expect(() => pickBotDrawing(null, [], () => 0)).toThrow(/at least one drawing/);
   });
+  it.each(['umbrella', 'balloon', 'apple', 'bird', 'rocket'] as const)(
+    'finds a drawing of the new subject %s',
+    (subject) => {
+      const withNew: BotDrawingAsset[] = [...prepared, { imageData: `n-${subject}`, subject }];
+      expect(pickBotDrawing(subject, withNew, () => 0).imageData).toBe(`n-${subject}`);
+      expect(pickBotDrawing(subject, withNew, () => 0.999999).imageData).toBe(`n-${subject}`);
+    },
+  );
 });

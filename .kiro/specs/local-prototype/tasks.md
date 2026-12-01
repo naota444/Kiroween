@@ -472,14 +472,23 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`。見た目は PC とスマホで目視する
     - _Requirements: 1.1, 1.2, 2.1, 2.9_
 
-  - [x] 6.5 太い線(極太)を足す
+  - [x] 6.5 PC の横長の画面でも使えるようにする
+    - 触るファイル: `apps/web/src/styles.css`、`apps/web/src/styles.test.ts`(新規)
+    - 横向きのメッセージ `.landscape-warning` を出す条件を `(orientation: landscape) and (pointer: coarse)` にする(タッチ操作の端末だけ)。PC(`pointer: fine`)では出さない。理由は design の 8.1「向き」のとおり(PC の画面は普通は横長で、PC でも使うため)
+    - `.app` に `max-width: 430px` と `margin: 0 auto` を付けて、PC では幅 430px までの縦長の画面を中央に出す。外側(`html`、`body`)の背景は今の `var(--shell)` のままにする。スマホは幅が 430px 以下なので、見た目は変わらない
+    - 上下の画面の比(1:1。要件 1.1)、額縁、パレットは変えない。幅 430px、高さが PC の画面の高さのときに、共有ボードとキャンバスが崩れないことを、ブラウザで目視する
+    - テスト: `styles.css` の文字列を検査する(jsdom はメディアクエリとレイアウトを計算しないため)。`.landscape-warning` を表示する規則が `(orientation: landscape) and (pointer: coarse)` の中にだけあること、`(orientation: landscape)` だけの規則がないこと、`.app` に `max-width: 430px` と `margin: 0 auto` があること、`html, body` の背景が `var(--shell)` であること
+    - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`。PC のブラウザ(横長)で画面が出て、部屋の作成と絵の送信ができること。開発者ツールのスマホ表示で、縦は今までどおり、横はメッセージが出ること
+    - _Requirements: 1.1, 1.2_
+
+  - [x] 6.6 太い線(極太)を足す
     - 触るファイル: `apps/web/src/canvas/palette.ts`、`apps/web/src/components/toolbar.tsx`、`apps/web/src/styles/room.css`、各テスト
     - 太さを `[4, 10, 20]` の3種類にする(極太は 20px)。ツールバーは `WIDTHS` を並べているので、ボタンが1つ増える。390px 幅でツールバーが1行に収まるように、ボタンの幅を詰める
     - テスト: 太さのボタンが3つあること、選んだ太さだけが強調されること、既存のテストが通ること(太さが2つ前提のテストは3つに直す)
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`。見た目は PC とスマホで目視する
     - _Requirements: 2.2, 2.7_
 
-  - [x] 6.6 塗りつぶしツールを足す
+  - [x] 6.7 塗りつぶしツールを足す
     - 触るファイル: `apps/web/src/canvas/fill.ts`(新規)、`apps/web/src/canvas/fill.test.ts`(新規)、`apps/web/src/canvas/pad-engine.ts`、`apps/web/src/components/canvas-pad.tsx`、`apps/web/src/components/toolbar.tsx`、`apps/web/src/labels.ts`、`apps/web/src/styles/room.css`、各テスト
     - `fill.ts`: タップした画素とつながった(上下左右の4方向)範囲を、選んだパレットの色に置き換える純関数。スキャンライン方式で、再帰を使わない。範囲は、書き出し(`quantizeToPalette`)でタップした画素と同じパレット番号になる画素。線の縁の中間色も、混ざり具合が半分未満なら白と同じ番号なので塗られ、塗った色と線の間に白い隙間が残らない(色成分の差に許容差を置く方式は、黒い線の縁が残って隙間になるので使わない)。塗る色と同じ番号の上では何もしない
     - `PadEngine`: `Tool` に `'fill'` を足し、`Renderer` に `fill(x, y, colorIndex)`(ペンの色の番号)を足す。`fill` のとき `pointerDown` が `Renderer.fill` を1回呼び、`pointerMove` では何も描かない。範囲外のタップでは呼ばない。塗ったら `hasContent` を true にする。太さは使わない
@@ -523,7 +532,8 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     { "id": 17, "tasks": ["6.3"] },
     { "id": 18, "tasks": ["6.4"] },
     { "id": 19, "tasks": ["6.5"] },
-    { "id": 20, "tasks": ["6.6"] }
+    { "id": 20, "tasks": ["6.6"] },
+    { "id": 21, "tasks": ["6.7"] }
   ]
 }
 ```
