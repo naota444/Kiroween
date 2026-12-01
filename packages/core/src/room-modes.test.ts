@@ -27,9 +27,12 @@ describe('MIN_HUMANS', () => {
 });
 
 describe('ENABLED_MODES(段階5)', () => {
-  it('ROOM_MODES と同じ5つ(足し忘れの検出)', () => {
-    expect([...ENABLED_MODES].sort()).toEqual([...ROOM_MODES].sort());
-    expect(ENABLED_MODES).toHaveLength(5);
+  it('picture_chain を作り直すまで、picture_chain だけを除く(足し忘れの検出)', () => {
+    expect([...ENABLED_MODES].sort()).toEqual(
+      ROOM_MODES.filter((m) => m !== 'picture_chain').sort(),
+    );
+    expect(ENABLED_MODES).not.toContain('picture_chain');
+    expect(ENABLED_MODES).toHaveLength(4);
   });
 });
 describe('pickRoomMode (Property 1)', () => {

@@ -19,14 +19,14 @@ export const MIN_HUMANS = 2;
 
 /**
  * 規則が実装済みのモード。段階の途中だけ使う(規則のないモードを Start で選ばないため)。
- * 段階5のあとは ROOM_MODES と同じになる。モードを必ず1つ以上入れる
+ * 段階5のあとは ROOM_MODES と同じになるが、絵しりとり(picture_chain)は遊び方を作り直すまで、
+ * 一時的に外している(作り直したら戻して、ROOM_MODES と同じにする)。モードを必ず1つ以上入れる
  */
 export const ENABLED_MODES: readonly RoomMode[] = [
   'story',
   'theme_contest',
   'find_the_one',
   'whats_this',
-  'picture_chain',
 ];
 
 /**
