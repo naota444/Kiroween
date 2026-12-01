@@ -127,7 +127,7 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
   - このチェックポイントが終わったら、W(タスク 3)と S(タスク 4)を並行して進められる。
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 3. 【グループ W: 画面】`apps/web`
+- [x] 3. 【グループ W: 画面】`apps/web`
   - [x] 3.1 開発サーバー(HTTPS、プロキシ)と画面の土台を設定する
     - 触るファイル: `apps/web/vite.config.ts`、`apps/web/tsconfig.json`(`references: [{ "path": "../../packages/core" }]` を足す。ほかは変えない)、`apps/web/index.html`(`lang="en"`、viewport メタ)、`apps/web/src/vite-env.d.ts`(新規)
     - `vite.config.ts`: `basicSsl()`、`resolve.alias: coreAlias`(`../../vitest.shared`)、`optimizeDeps.include: ['@doodle-nearby/core > ngeohash']`、`server.host: '0.0.0.0'`、`port: 5173`、`strictPort: true`、`proxy: { '/ws': { target: 'ws://127.0.0.1:<LOCAL_SERVER_PORT>', ws: true } }`(`LOCAL_SERVER_PORT` の既定は 8787)
@@ -265,7 +265,7 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     - 全画面(入口の各状態、部屋)の `renderToString` に `<input`、`<textarea`、`contenteditable`、`<audio`、`<video` がないこと。ソースに `getUserMedia` がないこと。`labels.ts` と `error-messages.ts` に日本語の文字がないこと。`apps/web/src` にメッセージ型やパーサーの重複定義がないこと
     - **Validates: Requirements 1.3, 1.4, 1.5, 1.6, 11.10, 14.4**
 
-  - [ ] 3.21 `apps/web/README.md`(英語)を書く
+  - [x] 3.21 `apps/web/README.md`(英語)を書く
     - 触るファイル: `apps/web/README.md`(新規)
     - design.md の 9 の骨子に従う: 何か、必要なもの(Node 22 以上、ルートで `npm install`)、開発サーバーの起動(`npm run dev -w apps/web`。Windows の PowerShell では `npm.cmd run dev -w apps/web`)、LAN の IP の調べ方(Windows `ipconfig`、macOS `ipconfig getifaddr en0`、Linux `hostname -I`)、スマホで証明書の警告を通す手順(iOS Safari、Android Chrome)、既定のポート 5173 と `LOCAL_SERVER_PORT`、位置情報とプライバシー、トラブルシュート
     - ルートの `README.md` は変更しない
@@ -434,6 +434,11 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     - 画面のレイアウト(上下50%±5、重ならない、幅360〜430pxで横スクロールなし)、タッチでページがスクロール・ズームしないこと、共有ボードの縦スクロール
     - **完了の条件**: PC とスマホ(または2台のスマホ)で、同じ部屋に入り、片方が描いて送った絵が、もう片方の上の画面(共有ボード)に、送り主の名札つきで出ること。位置情報を許可しない端末でも、部屋番号で参加できること
     - Lambda 実装時にサーバーから32KB近いメッセージを `@connections` で送れること(後続の Spec で確認する。この Spec の対象外)
+  - **結果(2026-12-01。コマンドは、ルートで1つずつ順に実行した)**:
+    - `npm.cmd ci`、`npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`(851 件が成功、49 件はスキップ)、`npm.cmd run build`、`npm.cmd run synth -w infra`(AWS の認証情報なし)は、すべて成功した
+    - `.gitattributes` は `* text=auto eol=lf` で、`README.md` は LF である。このブランチでは、ルートの `README.md` を変更していない
+    - 公開 URL のスモークテストは 2026-12-01 に通っている。PC とスマホで、片方が描いた絵がもう片方の画面に出ることは、aws-deploy 7.2 で確認済みである
+    - **所有者の確認が必要(確かめられていないため、5 は [x] にしない)**: ① `@vitejs/plugin-basic-ssl` で、PC の `https://localhost:5173` とスマホの LAN の IP で開けること ② iOS Safari と Android Chrome で、証明書の警告のあとに `navigator.geolocation` が使えること、位置情報を許可しない端末で部屋番号の参加ができること ③ 実機の手描きの絵の `imageData` が 30,000 文字以内であること ④ dev で `ngeohash` の事前バンドルによるリロードが起きないこと ⑤ 画面のレイアウト(上下 50%±5、360〜430px で横スクロールなし、タッチでスクロール・ズームしない)。保留しているタスクの有無も、所有者が確認する
 
 - [x] 6. 【グループ W: 追加】額縁、レトロ調 GUI、色の追加、キャンバスの拡大、太い線、塗りつぶし
   - 要件 1〜5 に加える追加作業。`apps/web` だけを触り、`packages/core` とサーバーには触れない。文字入力は作らない(`product.md` の方針どおり)。

@@ -112,7 +112,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - **Validates: Requirements 4.1, 4.2, 4.3, 8.1, 8.3**
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`
 
-- [ ] 3. 【今すぐ・core】`BotService` とファクトリ
+- [x] 3. 【今すぐ・core】`BotService` とファクトリ
   - [x] 3.1 `BotService` の参加と退出を作る(必須②)
     - 前提: タスク 1.2、2.1
     - 触るファイル(新規): `packages/core/src/bot-service.ts`、`packages/core/src/bot-service.test.ts`。`packages/core/src/index.ts`(export の追加)
@@ -214,7 +214,7 @@ aws-deploy の 5.4 は、要件 10.2 の「12.6 の確認」を指している�
     - 完了の確認: `npm.cmd test`、`npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd run build`。手元で `local-server` と `apps/web` を起動して、1台でボットが絵を返すことを見る
     - _Requirements: 1.5, 2.1, 3.2, 5.3, 7.1_
 
-- [ ] 7. 【Lambda】`BedrockAiHost` とハンドラーの変更(aws-deploy のタスク 4.1〜4.4 が終わった後に行う)
+- [x] 7. 【Lambda】`BedrockAiHost` とハンドラーの変更(aws-deploy のタスク 4.1〜4.4 が終わった後に行う)
   - [x] 7.1 `BedrockAiHost` を作る(必須④)
     - 前提: aws-deploy のタスク 4.1〜4.4、タスク 1.2
     - 触るファイル: `backend/lambdas/package.json`(`@aws-sdk/client-bedrock-runtime` を**完全固定**で足す。バンドルしないので `devDependencies` か `dependencies` かは、aws-deploy のタスク 2.1 の他の `@aws-sdk/*` に合わせる)、`package-lock.json`、`backend/lambdas/src/ai/bedrock-ai-host.ts`(新規)、`backend/lambdas/src/ai/bedrock-ai-host.test.ts`(新規)

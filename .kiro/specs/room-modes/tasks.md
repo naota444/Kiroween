@@ -67,7 +67,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd run lint`(Prettier)
     - _Requirements: 15.1_
 
-  - [ ] 0.2 `product.md` に、ゲームはタブ2つで試せることを足す(ステアリングの変更)
+  - [x] 0.2 `product.md` に、ゲームはタブ2つで試せることを足す(ステアリングの変更)
     - 触るファイル: `.kiro/steering/product.md`
     - 「審査員が**1人・1台でも試せる**こと」に、「1台では、ボットと AI のコメントを試せる。ゲームは人が2人以上で遊ぶので、ブラウザのタブ2つ(または2台)で試す」ことを足す。「AI ボット参加者が自動で入って絵を描く」は、ロビーと終了後の動きだと分かるようにする
     - **ステアリングの変更なので、PR の説明に、どのファイルを何のために変えたかを書く**
@@ -321,7 +321,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd run lint`(Prettier)
     - _Requirements: 15.3_
 
-  - [ ] 6.2 ai-host の Spec の design に、ゲーム中の AI 司会者の停止を追記する(Spec の修正。別のコミット)
+  - [x] 6.2 ai-host の Spec の design に、ゲーム中の AI 司会者の停止を追記する(Spec の修正。別のコミット)
     - 触るファイル: `.kiro/specs/ai-host/design.md`
     - ゲーム中の AI 司会者の停止は、requirements.md に、要件 3.8、3.9、7.8 として足し済み(room-modes の Spec の修正と同じコミット)。ここでは `design.md` に、`askAiHost` の門(`playing` の間は何も呼ばない)と、呼び出しの途中で `playing` になった結果を捨てることを書く(room-modes の design の「8. ボット」と同じ内容)。複数ボットは書かない(この Spec では使わない)
     - 完了の確認: `npm.cmd run lint`(Prettier)

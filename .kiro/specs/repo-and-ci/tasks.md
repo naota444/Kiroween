@@ -142,7 +142,7 @@
     - **Property 7: 除外対象は無視され、例外は無視されない**
     - **Validates: Requirements 3.1, 3.2, 3.4, 3.7, 3.8**
 
-- [ ] 8. 【トラック C】GitHub Actions の CI / CD
+- [x] 8. 【トラック C】GitHub Actions の CI / CD
   - [x] 8.1 CI ワークフロー `.github/workflows/ci.yml` を作る
     - トリガーは `pull_request`（`branches: [main]`、`types: [opened, synchronize, reopened]`）、`permissions: contents: read`、`defaults.run.shell: bash`、`concurrency`
     - `lint`、`typecheck`、`test`、`synth` の4ジョブ。`needs` を持たず並列、`timeout-minutes: 15`。準備ステップは `actions/cache`（キーは `hashFiles('package-lock.json')`）で、キャッシュがなければ `npm ci`
@@ -181,9 +181,10 @@
     - `tests/repo/steering.test.ts`: `tech.md` に `DoodleNearby*`、`doodle-nearby-web-*`、`WebBucketName`、`WebDistributionId` が含まれ、`structure.md` に `tests/repo` が含まれる
     - _Requirements: 7.1, 7.4, 7.5, 8.1, 8.2, 8.4_
 
-- [ ] 10. Final checkpoint - 全体の確認
+- [x] 10. Final checkpoint - 全体の確認
   - ルートで `npm run build`、`npm run typecheck`、`npm run lint`、`npm test` が通り、`npm run synth -w infra` が AWS 認証なしで通ることを確認する。
   - Ensure all tests pass, ask the user if questions arise.
+  - **結果(2026-12-01。ルートで1つずつ順に実行した)**: `npm.cmd run build`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd test`(851 件が成功、49 件はスキップ)は成功した。`npm.cmd run synth -w infra` は、`AWS_EC2_METADATA_DISABLED=true` で AWS の認証情報なしに成功し、4つのスタック(`GithubOidcStack`、`DoodleNearbyDataStack`、`DoodleNearbyApiStack`、`DoodleNearbyWebStack`)を出力した
 
 ## Notes
 
