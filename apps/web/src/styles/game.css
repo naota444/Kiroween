@@ -242,3 +242,56 @@
     animation: none;
   }
 }
+
+/* ---- 点数(ScoresResult) ---- */
+.scores-result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  color: var(--lcd-ink);
+  font: 700 13px/1.3 var(--font-mono);
+}
+
+.scores-result__title {
+  margin: 0;
+  font-size: 15px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.scores-result__reveal,
+.scores-result__winners {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.scores-result__word {
+  font-size: 16px;
+}
+
+.scores-result__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scores-result__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px;
+  border: 2px solid var(--ink);
+  background: var(--lcd-hi);
+}
+
+.scores-result__row--winner {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px var(--blue);
+}
