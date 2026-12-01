@@ -16,8 +16,15 @@ The message types live in `src/messages.ts`. When you add or change a message ty
 | AiPrompt          | Server→Client | type, roomId, text                                        |
 | AiCard            | Server→Client | type, roomId, text, imageKey                              |
 | ErrorMessage      | Server→Client | type, code, message                                       |
-| RoomCreated       | Server→Client | type, roomId, roomCode                                    |
-| RoomJoined        | Server→Client | type, roomId, roomCode, you, participants                 |
+| RoomCreated       | Server→Client | type, roomId, roomCode, mode                              |
+| RoomJoined        | Server→Client | type, roomId, roomCode, mode, you, participants           |
+| GameStart         | Client→Server | type, roomId                                              |
+| GameSkip          | Client→Server | type, roomId                                              |
+| CommentSubmit     | Client→Server | type, roomId, text                                        |
+| VoteSubmit        | Client→Server | type, roomId, drawingId                                   |
+| GameState         | Server→Client | type, roomId, view                                        |
+| GameSecret        | Server→Client | type, roomId, round, word                                 |
+| CommentAdded      | Server→Client | type, roomId, commentId, drawingId, sender, text          |
 | RoomLeft          | Server→Client | type, roomId                                              |
 | ParticipantJoined | Server→Client | type, roomId, participant                                 |
 | ParticipantLeft   | Server→Client | type, roomId, participant                                 |

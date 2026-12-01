@@ -63,14 +63,14 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - _Requirements: 15.1_
 
 - [ ] 1. 【段階1】土台: モードの割り当てと表示、保存、メッセージ、ボットを複数にする仕組み
-  - [ ] 1.1 モードと定数を作る
+  - [x] 1.1 モードと定数を作る
     - 触るファイル(新規): `packages/core/src/room-modes.ts`、`packages/core/src/room-modes.test.ts`。`packages/core/src/index.ts`(再エクスポート)
     - `ROOM_MODES`、`RoomMode`、`MIN_PLAYERS`(4)、`COMMENT_MAX_CHARS`(20)、`COMMENT_INTERVAL_MS`(2,000)、`SKIP_AFTER_MS`(45,000)、`GAME_BOT_DELAY_MS`(500〜1,200)、`MAX_BOT_ACTIONS`(5)、`PANEL_LABELS`、`pickRoomMode(random)`、`panelLabelIndex(i, n)`(`floor(i * 4 / n)`)
     - テスト: Property 1(`random()` を等間隔に動かすと、5つが同じ数ずつ選ばれる。結果は `ROOM_MODES` のどれか)、Property 3(N が 4〜8 で、値が減らない。0 から 3 がすべて現れる。N = 4 では各値が1回。N = 5 は 0,0,1,2,3)
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 1.1, 1.2, 4.2_
 
-  - [ ] 1.2 新しいメッセージとエラーコードを足す(契約。3人のレビュー対象)
+  - [x] 1.2 新しいメッセージとエラーコードを足す(契約。3人のレビュー対象)
     - 触るファイル: `packages/core/src/messages.ts`、`parser.ts`、`message-specs.ts`、`packages/core/README.md`(メッセージの表)、各 `*.test.ts`、`packages/core/src/room-service.ts`(仮の分岐と `ERROR_TEXT`)、`apps/web/src/error-messages.ts`
     - クライアント → サーバー: `game_start`、`game_skip`、`comment_submit`(`text` は 200 文字まで)、`vote_submit`。サーバー → クライアント: `game_state`(`view` は `GameView` の概形。型は 1.3 で確定する)、`game_secret`、`comment_added`。`room_created` と `room_joined` に `mode`(`RoomMode | null`)。`ErrorCode` に `rate_limited`、`comment_blocked`、`wrong_phase`、`invalid_word`
     - `GameView` は、このタスクでは、最小の形(`mode` と `phase` と `version` だけ)で足し、1.3 で広げる。パーサーは、未知のフィールドを捨てる
@@ -79,14 +79,14 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 13.1, 13.2, 13.7_
 
-  - [ ] 1.3 ゲームの状態の型と、見せる形を作る
+  - [x] 1.3 ゲームの状態の型と、見せる形を作る
     - 触るファイル(新規): `packages/core/src/game/types.ts`、`packages/core/src/game/view.ts`、`packages/core/src/game/view.test.ts`。`packages/core/src/messages.ts`(`GameView` を広げる)
     - `PlayerKey`、`GameState`(lobby / playing / finished と、4つのモードの状態)、`GameResult`、`GameEvent`、`GameEffect`、`Reduced`。`toGameView(state, identityOf, now)`: 秘密(`secretWord`、`aliases`)、`connectionId`、票の中身を含まない公開用の形にする。`GameView` の型は、design の概形に合わせて広げる
     - テスト: Property 6(`votes` は `cast` と `needed` だけ)、秘密の言葉と Alias が JSON に含まれないこと、`connectionId` が含まれないこと、`game_state` が `MAX_MESSAGE_BYTES` に収まること(最大人数の `picture_chain`)
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 5.6, 12.2, 12.4, 12.5, 13.8_
 
-  - [ ] 1.4 `Room`、`ConnectionState`、`RoomStore.updateGame` を足す(メモリと DynamoDB を同じコミットで)
+  - [x] 1.4 `Room`、`ConnectionState`、`RoomStore.updateGame` を足す(メモリと DynamoDB を同じコミットで)
     - 触るファイル: `packages/core/src/room-types.ts`、`room-store.ts`、`memory-room-store.ts`、`testing/room-store-contract.ts`、`memory-room-store.test.ts`。`backend/lambdas/src/dynamo-keys.ts`、`dynamodb-room-store.ts`、`connection-store.ts`、それぞれのテスト
     - `Room` に `roomMode: RoomMode | null` と `game: GameState | null`。`ConnectionState` に `lastCommentAt?: number | null`。`RoomStore.updateGame(roomId, expectedVersion, next)`(原子的な CAS。部屋がなければ `not_found`、Version が違えば `conflict`。`game` がない古い部屋は `expectedVersion = -1` のときだけ書ける)
     - DynamoDB: `RoomItem` に `roomMode?`、`game?`(Map。中に `version`)。`ConnectionItem` に `lastCommentAt?`。`updateGame` は1回の条件付き `UpdateItem`(条件: `#game.#version = :expected`、または `game` がなく `:expected = -1`)。属性名は `mode` を避ける(予約語の可能性)。古い項目(属性なし)は読める
@@ -94,21 +94,21 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 13.3, 13.4, 13.5, 13.9, 14.3_
 
-  - [ ] 1.5 `RoomService` で、モードを割り当て、`mode` と lobby の状態を送る
+  - [x] 1.5 `RoomService` で、モードを割り当て、`mode` と lobby の状態を送る
     - 触るファイル: `packages/core/src/room-service.ts`、`room-service.create.test.ts`(追記)、`room-service.join.test.ts`(新規。なければ既存の適切なテスト)
     - `handleCreateRoom`: `pickRoomMode(this.random)` で `roomMode` を決め、`game: { phase: 'lobby', version: 0, involved: [] }` を持つ `Room` を作る。`room_created` に `mode`。`room_joined` に `mode`。絵の再送のあとで、`game` があれば `game_state`(`toGameView`)を、入室した人へ送る。`roomMode` が `null` の古い部屋は、`mode: null` を送り、`game_state` は送らない
     - テスト: 作成のたびにモードが付く(乱数を固定)、`room_created`/`room_joined` が同じ `mode`、2人目の入室でも同じ `mode`、`game_state` が lobby、古い部屋(`roomMode` なし)は今までどおり(Property 18)、`roomMode` が部屋の間は変わらないこと(Property 1 の後半)
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 1.1, 1.2, 1.3, 1.5, 2.1, 13.4_
 
-  - [ ] 1.6 画面: モードのバナーと、新しいメッセージの受け取り
+  - [x] 1.6 画面: モードのバナーと、新しいメッセージの受け取り
     - 触るファイル: `apps/web/src/state/app-state.ts`、`app-state.test.ts`、`apps/web/src/labels.ts`、`apps/web/src/components/mode-banner.tsx`(新規)、`mode-banner.test.tsx`(新規)、`room-screen.tsx`、`room-screen.test.tsx`、`apps/web/src/styles/room.css`
     - `room.mode`、`room.game`(`GameView | null`)を足し、`room_created`、`room_joined`、`game_state` を処理する。`ModeBanner`: 上の画面のヘッダーの下に、モード名と一行の説明(英語)を出す。`mode` が `null` の部屋では出さない。バナーを足しても、上下の画面の比(要件 1.1。各 45〜55%)は変えない
     - テスト: 5つのモードのそれぞれの表示、`null` で出ないこと、リデューサーが `mode` と `game_state` を取り込むこと、既存のテストが通ること
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`。見た目は PC とスマホで目視する
     - _Requirements: 1.4, 1.5_
 
-  - [ ] 1.7 ボットを複数にする仕組み
+  - [x] 1.7 ボットを複数にする仕組み
     - 触るファイル: `packages/core/src/bot-ports.ts`、`bot-service.ts`、`bot-ports.test.ts`、`bot-service.test.ts`(追記)
     - `botConnectionId(roomId, n = 1)`(`n = 1` は今までどおり `bot:<roomId>`、`n >= 2` は `bot:<roomId>:<n>`)。`isBotConnectionId` は変えない。`BotService` に `ensureBotsAtLeast(roomId, total)`(参加者数が `total` になるまで、人と同じ `join_by_code` の経路でボットを足す。いない番号の最小から使う。満員なら止める)。人が0人になったら、**すべての**ボットを退出させる
     - 今までの動き(人の参加で1体、人の絵に1枚返す)は変えない。`ensureBotsAtLeast` は、2.4 で `game_start` から呼ぶ
@@ -116,7 +116,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 11.1, 11.2, 11.4, 11.9_
 
-  - [ ] 1.8 チェックポイント(段階1)
+  - [x] 1.8 チェックポイント(段階1)
     - `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build`、`npm.cmd run synth -w infra` がルートで通ること。ローカルで、部屋を作ると上の画面にバナーが出て、2台目で入っても同じモードが出ること。古い部屋(`roomMode` なし)が今までどおり動くこと
     - この段階の PR を出す前に、`main` を取り込み、上の確認をやり直す
 

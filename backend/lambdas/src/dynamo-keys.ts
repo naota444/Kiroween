@@ -1,6 +1,8 @@
 // DynamoDB のキー・項目の変換・UpdateItem の式を組み立てる純関数。AWS SDK は import しない。
 // 項目の形は design.md「1.2 項目」、式は「1.3 RoomStore の各メソッドの写し方」、TTL は「1.4 TTL」。
 import type {
+  GameData,
+  RoomMode,
   AddParticipantResult,
   ConnectionState,
   DrawingImage,
@@ -100,6 +102,10 @@ export type RoomItem = ItemKey &
     nextSeq: number;
     /** claimAiSlot が最後に枠を確保した時刻(ミリ秒)。未確保なら省略 */
     lastAiCallAt?: number;
+    /** 部屋のモード。属性名に mode は使わない(予約語の可能性)。古い部屋は省略 */
+    roomMode?: RoomMode;
+    /** ゲームの状態(Map。中に version を持つ)。古い部屋は省略 */
+    game?: GameData;
     ttl: number;
   };
 
@@ -120,6 +126,8 @@ export type ConnectionItem = ItemKey &
   GsiKeys & {
     geohash?: string;
     roomId?: string;
+    /** 最後に Comment を受理した時刻(ミリ秒)。まだなら省略 */
+    lastCommentAt?: number;
     ttl: number;
   };
 
@@ -150,6 +158,8 @@ export function roomToItem(room: Room, nextSeq: number): RoomItem {
     item.gsi1pk = geoPartition(room.geohash);
     item.gsi1sk = `${ROOM_PREFIX}${room.roomId}`;
   }
+  if (room.roomMode !== null) item.roomMode = room.roomMode;
+  if (room.game !== null) item.game = room.game;
   if (room.participants.length > 0) {
     item.identities = new Set(room.participants.map((p) => identityToken(p.identity)));
   }
@@ -175,6 +185,8 @@ export function itemToRoom(item: RoomItem): Room {
     createdAt: item.createdAt,
     expiresAt: item.expiresAt,
     participants,
+    roomMode: item.roomMode ?? null,
+    game: item.game ?? null,
   };
 }
 
@@ -226,6 +238,9 @@ export function connectionToItem(state: ConnectionState, now: number): Connectio
   const item: ConnectionItem = { ...connectionKey(state.connectionId), ttl: connectionTtl(now) };
   if (state.geohash !== null) item.geohash = state.geohash;
   if (state.roomId !== null) item.roomId = state.roomId;
+  if (state.lastCommentAt !== undefined && state.lastCommentAt !== null) {
+    item.lastCommentAt = state.lastCommentAt;
+  }
   if (state.geohash !== null && state.roomId === null) {
     item.gsi1pk = geoPartition(state.geohash);
     item.gsi1sk = `${CONN_PREFIX}${state.connectionId}`;
@@ -234,11 +249,13 @@ export function connectionToItem(state: ConnectionState, now: number): Connectio
 }
 
 export function itemToConnection(item: ConnectionItem): ConnectionState {
-  return {
+  const state: ConnectionState = {
     connectionId: stripPrefix(item.pk, CONN_PREFIX),
     geohash: item.geohash ?? null,
     roomId: item.roomId ?? null,
   };
+  if (item.lastCommentAt !== undefined) state.lastCommentAt = item.lastCommentAt;
+  return state;
 }
 
 // ---------- UpdateItem の式 ----------
@@ -249,7 +266,10 @@ export type UpdateParts = {
   UpdateExpression: string;
   ConditionExpression: string;
   ExpressionAttributeNames: Record<string, string>;
-  ExpressionAttributeValues: Record<string, string | number | Set<string> | ParticipantEntry>;
+  ExpressionAttributeValues: Record<
+    string,
+    string | number | Set<string> | ParticipantEntry | GameData
+  >;
 };
 
 /**
@@ -315,6 +335,25 @@ export function buildAppendDrawingUpdate(): UpdateParts {
   };
 }
 
+/**
+ * ゲームの状態の条件付き更新(CAS)。next.version は expectedVersion + 1 であること(呼び出し側が守る)。
+ * 条件: 部屋がある、かつ(game.version が expected と等しい、または game がなく expected が -1)。
+ * 失敗時の理由は classifyUpdateGameFailure で決める。
+ */
+export function buildUpdateGameUpdate(expectedVersion: number, next: GameData): UpdateParts {
+  return {
+    UpdateExpression: 'SET #game = :next',
+    ConditionExpression:
+      'attribute_exists(#pk) AND (#game.#version = :expected' +
+      ' OR (attribute_not_exists(#game) AND :expected = :legacy))',
+    ExpressionAttributeNames: { '#pk': 'pk', '#game': 'game', '#version': 'version' },
+    ExpressionAttributeValues: { ':next': next, ':expected': expectedVersion, ':legacy': -1 },
+  };
+}
+/** updateGame の条件が失敗したとき、ALL_OLD の項目(なければ undefined)から理由を決める */
+export function classifyUpdateGameFailure(oldItem: RoomItem | undefined): 'not_found' | 'conflict' {
+  return oldItem === undefined ? 'not_found' : 'conflict';
+}
 /**
  * addParticipant の条件が失敗したとき、ALL_OLD の項目(なければ undefined)から結果を決める。
  * 順序は MemoryRoomStore と同じ: 項目なし → すでに参加 → 満員 → 識別の重複。

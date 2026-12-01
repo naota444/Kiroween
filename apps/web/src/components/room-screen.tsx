@@ -1,13 +1,15 @@
-import type { ClientMessage, ParticipantIdentity } from '@doodle-nearby/core';
+import type { ClientMessage, ParticipantIdentity, RoomMode } from '@doodle-nearby/core';
 import { MAX_PARTICIPANTS } from '@doodle-nearby/core';
 import { LABELS } from '../labels.js';
 import type { AppAction, BoardDrawing } from '../state/app-state.js';
 import { CanvasPad } from './canvas-pad.js';
+import { ModeBanner } from './mode-banner.js';
 import { SharedBoard } from './shared-board.js';
 
 type Props = {
   roomId: string;
   roomCode: string;
+  mode: RoomMode | null;
   you: ParticipantIdentity | null;
   participants: ParticipantIdentity[];
   drawings: BoardDrawing[];
@@ -19,6 +21,7 @@ type Props = {
 export function RoomScreen({
   roomId,
   roomCode,
+  mode,
   you,
   participants,
   drawings,
@@ -39,6 +42,7 @@ export function RoomScreen({
             {LABELS.leave}
           </button>
         </header>
+        <ModeBanner mode={mode} />
         <div className="room-screen__board">
           <SharedBoard drawings={drawings} you={you} />
         </div>

@@ -1,3 +1,4 @@
+import type { GameData } from './game/types.js';
 import type { Participant, Room, StoredDrawing } from './room-types.js';
 
 export type CreateRoomResult = { ok: true } | { ok: false; reason: 'code_taken' };
@@ -7,6 +8,8 @@ export type AddParticipantResult =
 export type NewDrawing = Omit<StoredDrawing, 'seq'>;
 export type AppendDrawingResult =
   { ok: true; drawing: StoredDrawing } | { ok: false; reason: 'not_found' };
+export type UpdateGameResult =
+  { ok: true; room: Room } | { ok: false; reason: 'not_found' | 'conflict' };
 export type DeletedRoom = { roomId: string; geohash: string | null };
 
 /** AI 呼び出しの枠の上限。windowMs: 部屋ごとの最短間隔(ミリ秒)、dailyCap: 1 つの UTC 日のシステム全体の回数 */
@@ -39,6 +42,14 @@ export interface RoomStore {
     drawing: NewDrawing,
     maxDrawings: number,
   ): Promise<AppendDrawingResult>;
+  /**
+   * 原子的。部屋があり、game.version が expectedVersion と等しいときだけ、game を next にして ok: true。
+   * (next.version は expectedVersion + 1 であること。呼び出し側が守る)
+   * 部屋に game がない(古い部屋)ときは、expectedVersion が -1 のときだけ書ける。
+   * 部屋がなければ not_found、Version が合わなければ conflict(何も変えない)。
+   * 期限切れは見ない(呼び出し側が expiresAt で判定する)。
+   */
+  updateGame(roomId: string, expectedVersion: number, next: GameData): Promise<UpdateGameResult>;
   /** seq の昇順(古い順) */
   listDrawings(roomId: string): Promise<StoredDrawing[]>;
   /** now 以前に期限切れの部屋と、その絵・参加者を消す。消した部屋を返す。roomCode は再利用できる */

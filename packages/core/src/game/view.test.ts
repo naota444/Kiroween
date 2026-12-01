@@ -1,0 +1,232 @@
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { MAX_MESSAGE_BYTES, PARTICIPANT_COLORS, PARTICIPANT_ICONS } from '../messages.js';
+import type { GameState as GameStateMessage } from '../messages.js';
+import { parseServerMessage } from '../parser.js';
+import { MAX_PARTICIPANTS } from '../messages.js';
+import { PANEL_LABELS, SKIP_AFTER_MS } from '../room-modes.js';
+import { identityFromKey, playerKey, type GameData, type PlayerKey } from './types.js';
+import { toGameView } from './view.js';
+
+const keys = (n: number): PlayerKey[] =>
+  Array.from(
+    { length: n },
+    (_, i) =>
+      `${PARTICIPANT_COLORS[i % PARTICIPANT_COLORS.length]}:${PARTICIPANT_ICONS[i % PARTICIPANT_ICONS.length]}`,
+  );
+
+const uuid = (i: number) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
+
+function voting(n: number): GameData {
+  const order = keys(n);
+  return {
+    phase: 'playing',
+    version: 3,
+    involved: order,
+    stepStartedAt: 1_000,
+    order,
+    mode: 'theme_contest',
+    step: 'voting',
+    prompt: 'A cat',
+    drawings: Object.fromEntries(order.map((k, i) => [k, uuid(i)])),
+    votes: { [order[0] as string]: uuid(1), [order[1] as string]: uuid(2) },
+  };
+}
+
+function whatsThis(step: 'drawing' | 'guessing' = 'guessing'): GameData {
+  const order = keys(4);
+  return {
+    phase: 'playing',
+    version: 5,
+    involved: order,
+    stepStartedAt: 2_000,
+    order,
+    mode: 'whats_this',
+    round: 2,
+    step,
+    secretWord: 'ひみつのねこ',
+    aliases: ['himitsunoneko', 'secretcat'],
+    roundDrawingId: uuid(9),
+    scores: { [order[0] as string]: 1, [order[1] as string]: 2 },
+    reveal: { word: 'いぬ', winner: order[2] as string },
+  };
+}
+
+function chain(n: number): GameData {
+  const order = keys(n);
+  return {
+    phase: 'playing',
+    version: 7,
+    involved: order,
+    stepStartedAt: 3_000,
+    order,
+    mode: 'picture_chain',
+    cursor: n - 1,
+    step: 'word',
+    hint: 'ね',
+    drawings: order.map((_, i) => uuid(i)),
+    words: order.map((_, i) => (i < n - 1 ? 'あ'.repeat(40) : null)),
+  };
+}
+
+function story(n: number): GameData {
+  const order = keys(n);
+  return {
+    phase: 'playing',
+    version: 2,
+    involved: order,
+    stepStartedAt: 4_000,
+    order,
+    mode: 'story',
+    cursor: 1,
+    panels: order.map((_, i) => (i === 0 ? uuid(0) : null)),
+  };
+}
+
+const finished: GameData = {
+  phase: 'finished',
+  mode: 'whats_this',
+  version: 9,
+  involved: keys(4),
+  result: {
+    winners: [keys(4)[1] as string],
+    scores: { [keys(4)[1] as string]: 3 },
+    tally: null,
+    panels: null,
+    words: null,
+  },
+};
+
+const lobby: GameData = { phase: 'lobby', version: 0, involved: [] };
+
+describe('playerKey / identityFromKey', () => {
+  it('往復する。未知の色・形式は null', () => {
+    const identity = { color: 'blue', icon: 'owl' } as const;
+    expect(identityFromKey(playerKey(identity))).toEqual(identity);
+    expect(identityFromKey('x:owl')).toBeNull();
+    expect(identityFromKey('blue:owl:extra')).toBeNull();
+    expect(identityFromKey('blue')).toBeNull();
+  });
+});
+
+describe('toGameView', () => {
+  it('lobby は、モードと version だけで、空の項目を持つ', () => {
+    const view = toGameView(lobby, 'story');
+    expect(view).toMatchObject({
+      mode: 'story',
+      phase: 'lobby',
+      version: 0,
+      order: [],
+      actors: [],
+      panels: [],
+      skipAvailableAt: null,
+      result: null,
+    });
+  });
+
+  it('skipAvailableAt は stepStartedAt + SKIP_AFTER_MS', () => {
+    expect(toGameView(story(4), 'story').skipAvailableAt).toBe(4_000 + SKIP_AFTER_MS);
+  });
+
+  it('story: 今のコマの人が actors で、段階の名前が付く', () => {
+    const view = toGameView(story(5), 'story');
+    expect(view.step).toBe('turn');
+    expect(view.actors).toEqual([identityFromKey(keys(5)[1] as string)]);
+    expect(view.round).toBe(2);
+    expect(view.rounds).toBe(5);
+    expect(view.panels.map((p) => p.label)).toEqual([
+      PANEL_LABELS[0],
+      PANEL_LABELS[0],
+      PANEL_LABELS[1],
+      PANEL_LABELS[2],
+      PANEL_LABELS[3],
+    ]);
+    expect(view.panels[1]?.drawingId).toBeNull();
+  });
+
+  it('Property 6: 投票中の votes は cast と needed だけ', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 2, max: MAX_PARTICIPANTS }), (n) => {
+        const view = toGameView(voting(n), 'theme_contest');
+        expect(view.votes).toEqual({ cast: 2, needed: n });
+        expect(Object.keys(view.votes ?? {}).sort()).toEqual(['cast', 'needed']);
+        // 票の drawingId の対応は、どこにも出ない。まだ票を入れていない人が actors になる
+        expect(view.actors).toHaveLength(n - 2);
+      }),
+    );
+  });
+
+  it('whats_this: 秘密の言葉と Alias は JSON のどこにも含まれない', () => {
+    for (const state of [whatsThis(), whatsThis('drawing')]) {
+      const json = JSON.stringify(toGameView(state, 'whats_this'));
+      expect(json).not.toContain('ひみつのねこ');
+      expect(json).not.toContain('himitsunoneko');
+      expect(json).not.toContain('secretcat');
+      expect(json).not.toContain('secretWord');
+      expect(json).not.toContain('aliases');
+      expect(toGameView(state, 'whats_this').prompt).toBeNull();
+    }
+  });
+
+  it('whats_this: reveal のとき答えと勝者が入る。出題者以外が actors', () => {
+    const view = toGameView(whatsThis(), 'whats_this');
+    expect(view.reveal).toEqual({ word: 'いぬ', winner: identityFromKey(keys(4)[2] as string) });
+    expect(view.actors).toHaveLength(3);
+    expect(view.actors).not.toContainEqual(identityFromKey(keys(4)[1] as string));
+    expect(view.scores).toHaveLength(4);
+  });
+
+  it('connectionId と involved は JSON に含まれない', () => {
+    const states = [lobby, voting(4), whatsThis(), chain(4), story(4), finished];
+    for (const state of states) {
+      const json = JSON.stringify(toGameView(state, 'story'));
+      expect(json).not.toContain('connectionId');
+      expect(json).not.toContain('involved');
+    }
+  });
+
+  it('finished: result を載せ、点数を並べる', () => {
+    const view = toGameView(finished, 'whats_this');
+    expect(view.phase).toBe('finished');
+    expect(view.result?.winners).toHaveLength(1);
+    expect(view.scores).toEqual([{ identity: identityFromKey(keys(4)[1] as string), points: 3 }]);
+    expect(view.step).toBeNull();
+  });
+
+  it('picture_chain: word の段階では、描いた人の次の人が答える', () => {
+    const view = toGameView(chain(4), 'picture_chain');
+    expect(view.step).toBe('word');
+    expect(view.actors).toEqual([identityFromKey(keys(4)[0] as string)]);
+    expect(view.hint).toBe('ね');
+    expect(view.panels).toHaveLength(4);
+  });
+
+  it('どの View も、parseServerMessage を通って同じ形で戻る', () => {
+    const cases: [GameData, Parameters<typeof toGameView>[1]][] = [
+      [lobby, 'story'],
+      [story(5), 'story'],
+      [voting(5), 'find_the_one'],
+      [whatsThis(), 'whats_this'],
+      [chain(5), 'picture_chain'],
+      [finished, 'whats_this'],
+    ];
+    for (const [state, mode] of cases) {
+      const message: GameStateMessage = {
+        type: 'game_state',
+        roomId: 'r1',
+        view: toGameView(state, mode),
+      };
+      expect(parseServerMessage(JSON.stringify(message))).toEqual({ ok: true, value: message });
+    }
+  });
+
+  it('最大人数の picture_chain の game_state は MAX_MESSAGE_BYTES に収まる', () => {
+    const message: GameStateMessage = {
+      type: 'game_state',
+      roomId: uuid(0),
+      view: toGameView(chain(MAX_PARTICIPANTS), 'picture_chain'),
+    };
+    const bytes = new TextEncoder().encode(JSON.stringify(message)).length;
+    expect(bytes).toBeLessThan(MAX_MESSAGE_BYTES);
+  });
+});

@@ -259,6 +259,8 @@ describe.skipIf(!enabled)('DynamoDB integration (temporary table)', () => {
     createdAt: now,
     expiresAt: now + ROOM_RETENTION_MS, // TTL を有効にしたテーブルで、実際の時刻から 3 時間後
     participants: [],
+    roomMode: null,
+    game: null,
   });
   /** 30,000 文字で、n ごとに内容が違う */
   const imageFor = (n: number): string =>

@@ -8,6 +8,7 @@ import {
   type ClientMessage,
   type ServerMessage,
 } from './messages.js';
+import { ROOM_MODES } from './room-modes.js';
 import { parseClientMessage, parseServerMessage } from './parser.js';
 
 describe('parser (examples)', () => {
@@ -74,8 +75,15 @@ describe('parser (examples)', () => {
       { type: 'join_by_code', roomCode: '0427' },
     ];
     const serverCases = [
-      { type: 'room_created', roomId: 'r1', roomCode: '0427' },
-      { type: 'room_joined', roomId: 'r1', roomCode: '0427', you, participants: [you] },
+      { type: 'room_created', roomId: 'r1', roomCode: '0427', mode: 'story' },
+      {
+        type: 'room_joined',
+        roomId: 'r1',
+        roomCode: '0427',
+        mode: null,
+        you,
+        participants: [you],
+      },
       { type: 'room_left', roomId: 'r1' },
       { type: 'participant_joined', roomId: 'r1', participant: you },
       { type: 'participant_left', roomId: 'r1', participant: you },
@@ -147,6 +155,7 @@ describe('Property 1: 新メッセージのラウンドトリップ', () => {
     icon: fc.constantFrom(...PARTICIPANT_ICONS),
   });
   const id = fc.string({ minLength: 1, maxLength: 20 });
+  const roomMode = fc.oneof(fc.constantFrom(...ROOM_MODES), fc.constant(null));
   const image = fc.oneof(
     fc.record({ imageData: fc.string({ maxLength: 200 }), imageKey: fc.constant(null) }),
     fc.record({ imageData: fc.constant(null), imageKey: fc.string({ maxLength: 50 }) }),
@@ -166,7 +175,12 @@ describe('Property 1: 新メッセージのラウンドトリップ', () => {
   const serverCases: [string, fc.Arbitrary<ServerMessage>][] = [
     [
       'room_created',
-      fc.record({ type: fc.constant('room_created' as const), roomId: id, roomCode }),
+      fc.record({
+        type: fc.constant('room_created' as const),
+        roomId: id,
+        roomCode,
+        mode: roomMode,
+      }),
     ],
     [
       'room_joined',
@@ -174,6 +188,7 @@ describe('Property 1: 新メッセージのラウンドトリップ', () => {
         type: fc.constant('room_joined' as const),
         roomId: id,
         roomCode,
+        mode: roomMode,
         you: identity,
         participants: fc.array(identity, { minLength: 1, maxLength: MAX_PARTICIPANTS }),
       }),

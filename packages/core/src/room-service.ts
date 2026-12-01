@@ -1,4 +1,5 @@
 import { systemClock, type Clock } from './clock.js';
+import { toGameView } from './game/view.js';
 import { neighborCells } from './geohash.js';
 import {
   MAX_DRAWINGS_PER_ROOM,
@@ -20,6 +21,7 @@ import {
 import { pickIdentity } from './participant-identity.js';
 import { isGeohash } from './parser.js';
 import { ROOM_RETENTION_MS } from './room-constants.js';
+import { pickRoomMode } from './room-modes.js';
 import type { RoomStore } from './room-store.js';
 import type { ConnectionState, DrawingImage, Room, StoredDrawing } from './room-types.js';
 
@@ -61,6 +63,10 @@ const ERROR_TEXT: Record<ErrorCode, string> = {
   room_not_found: 'Room not found.',
   room_full: 'The room is full.',
   internal_error: 'Internal error.',
+  rate_limited: 'You are sending too fast.',
+  comment_blocked: 'That comment cannot be used.',
+  wrong_phase: 'That action is not available right now.',
+  invalid_word: 'That word cannot be used.',
 };
 
 type Lookup = { by: 'id'; roomId: string } | { by: 'code'; roomCode: string };
@@ -107,6 +113,12 @@ export class RoomService {
           return await this.handleLeave(state, message);
         case 'drawing_submit':
           return await this.handleDrawingSubmit(state, message);
+        // 仮の分岐。タスク 2.3 で GameService につなぐときに置き換える
+        case 'game_start':
+        case 'game_skip':
+        case 'comment_submit':
+        case 'vote_submit':
+          return await this.fail(state, 'wrong_phase');
         default: {
           const unreachable: never = message;
           void unreachable;
@@ -208,6 +220,7 @@ export class RoomService {
       type: 'room_created',
       roomId: room.roomId,
       roomCode: room.roomCode,
+      mode: room.roomMode,
     });
     if (room.geohash !== null) await this.notifyChanged(room.geohash);
 
@@ -357,12 +370,21 @@ export class RoomService {
       type: 'room_joined',
       roomId: room.roomId,
       roomCode: room.roomCode,
+      mode: room.roomMode,
       you,
       participants: room.participants.map((p) => p.identity),
     });
     const drawings = await this.store.listDrawings(room.roomId);
     for (const drawing of [...drawings].sort((a, b) => a.seq - b.seq)) {
       await this.send(connectionId, drawingAdded(room.roomId, drawing));
+    }
+    // 古い部屋(roomMode または game がない)には送らない
+    if (room.roomMode !== null && room.game !== null) {
+      await this.send(connectionId, {
+        type: 'game_state',
+        roomId: room.roomId,
+        view: toGameView(room.game, room.roomMode),
+      });
     }
   }
 
@@ -406,6 +428,8 @@ export class RoomService {
       createdAt: now,
       expiresAt: now + this.retentionMs,
       participants: [],
+      roomMode: pickRoomMode(this.random),
+      game: { phase: 'lobby', version: 0, involved: [] },
     });
 
     for (let i = 0; i < CODE_RANDOM_TRIES; i += 1) {

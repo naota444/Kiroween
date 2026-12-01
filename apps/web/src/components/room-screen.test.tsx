@@ -7,6 +7,7 @@ const noop = vi.fn();
 const baseProps = {
   roomId: 'r1',
   roomCode: '1234',
+  mode: null,
   you: { color: 'red' as const, icon: 'cat' as const },
   participants: [{ color: 'red' as const, icon: 'cat' as const }],
   drawings: [],
@@ -34,6 +35,18 @@ describe('RoomScreen', () => {
     expect(html).not.toContain('contenteditable');
   });
 
+  it('モード付きの部屋ではバナーを出し、モードなしの部屋では出さない', () => {
+    const withMode = renderToString(<RoomScreen {...baseProps} mode="story" />);
+    expect(withMode).toContain('mode-banner');
+    expect(withMode).toContain('Story Time');
+    expect(renderToString(<RoomScreen {...baseProps} />)).not.toContain('mode-banner');
+  });
+  it('バナーは上画面のヘッダーの下、共有ボードの上にある', () => {
+    const html = renderToString(<RoomScreen {...baseProps} mode="story" />);
+    expect(html.indexOf('</header>')).toBeLessThan(html.indexOf('mode-banner'));
+    expect(html.indexOf('mode-banner')).toBeLessThan(html.indexOf('room-screen__board'));
+    expect(html.indexOf('mode-banner')).toBeLessThan(html.indexOf('hinge'));
+  });
   it('Leave ボタンが表示される', () => {
     const html = renderToString(<RoomScreen {...baseProps} />);
     expect(html).toContain('Leave');

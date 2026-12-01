@@ -1,9 +1,25 @@
 import type { ServicePorts } from './room-service.js';
 
 export const BOT_CONNECTION_PREFIX = 'bot:';
-export const botConnectionId = (roomId: string): string => `${BOT_CONNECTION_PREFIX}${roomId}`;
+/**
+ * ボットの接続 ID。n = 1 は bot:<roomId>(今までどおり)、n >= 2 は bot:<roomId>:<n>。
+ * どちらも bot: で始まるので、isBotConnectionId と guardBotPorts がそのまま使える。
+ */
+export const botConnectionId = (roomId: string, n = 1): string =>
+  n <= 1 ? `${BOT_CONNECTION_PREFIX}${roomId}` : `${BOT_CONNECTION_PREFIX}${roomId}:${n}`;
 export const isBotConnectionId = (id: string): boolean => id.startsWith(BOT_CONNECTION_PREFIX);
 
+/** この部屋のボットの接続 ID から、番号(1 以上)を取り出す。この部屋のボットでなければ null */
+export function botNumberOf(connectionId: string, roomId: string): number | null {
+  const first = botConnectionId(roomId);
+  if (connectionId === first) return 1;
+  const prefix = `${first}:`;
+  if (!connectionId.startsWith(prefix)) return null;
+  const rest = connectionId.slice(prefix.length);
+  if (!/^\d+$/.test(rest)) return null;
+  const n = Number(rest);
+  return n >= 2 ? n : null;
+}
 // 包んだポートを覚えておく。冪等性は「包み済みならそのまま返す」ことで保証する
 const guarded = new WeakSet<ServicePorts>();
 

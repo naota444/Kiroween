@@ -17,3 +17,6 @@ export * from './ai-host.js';
 export * from './bot-drawing-picker.js';
 export * from './bot-service.js';
 export * from './bot-services.js';
+export * from './room-modes.js';
+export * from './game/types.js';
+export * from './game/view.js';
