@@ -26,17 +26,12 @@ describe('MIN_HUMANS', () => {
   });
 });
 
-describe('ENABLED_MODES(段階4)', () => {
-  it('picture_chain 以外の4つ', () => {
-    expect([...ENABLED_MODES].sort()).toEqual([
-      'find_the_one',
-      'story',
-      'theme_contest',
-      'whats_this',
-    ]);
+describe('ENABLED_MODES(段階5)', () => {
+  it('ROOM_MODES と同じ5つ(足し忘れの検出)', () => {
+    expect([...ENABLED_MODES].sort()).toEqual([...ROOM_MODES].sort());
+    expect(ENABLED_MODES).toHaveLength(5);
   });
 });
-
 describe('pickRoomMode (Property 1)', () => {
   it('random() を等間隔に動かすと、5つが同じ数ずつ選ばれる', () => {
     const steps = 1000;

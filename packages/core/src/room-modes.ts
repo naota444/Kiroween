@@ -26,6 +26,7 @@ export const ENABLED_MODES: readonly RoomMode[] = [
   'theme_contest',
   'find_the_one',
   'whats_this',
+  'picture_chain',
 ];
 
 /**

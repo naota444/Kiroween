@@ -25,6 +25,7 @@ export const LABELS = {
   watching: 'A game is in progress. You are watching.',
   skip: 'Skip',
   drawPrompt: 'Draw:',
+  drawStartsWith: 'Draw something that starts with',
   tapToVote: 'Tap a drawing in the upper screen, then vote.',
   votes: 'Votes',
   vote: 'Vote for this',

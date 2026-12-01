@@ -302,7 +302,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - _Requirements: 7.3, 7.6, 8.1, 8.5_
 
 
-  - [ ] 5.5 画面: しりとりの進行と結果
+  - [x] 5.5 画面: しりとりの進行と結果
     - 触るファイル: `apps/web/src/components/answer-bar.tsx`、`game-panel.tsx`、`chain-result.tsx`(新規)、`app-state.ts`、`labels.ts`、各テスト
     - 言葉を答える人には、`AnswerBar`(4.6 と同じ)と、「Draw something that starts with X」の案内(`hint` があるとき)。`invalid_word` の文言。結果は、絵と言葉を交互に並べる。画面が整ったら、`ENABLED_MODES` に `picture_chain` を足す。このとき `ENABLED_MODES` が `ROOM_MODES` と同じ5つになることを、`room-modes.test.ts` のテストで固定する(足し忘れを検出する)
     - テスト: 案内の表示、`AnswerBar` が言葉の場面だけにあること、結果の並び、`invalid_word` の表示

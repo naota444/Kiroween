@@ -136,3 +136,44 @@ export function finishedWhatsThisView(scores: number[]): GameView {
     scores.length,
   );
 }
+
+/** picture_chain が playing。drawings は描かれた絵の drawingId、words は付いた言葉。step は draw か word */
+export function chainView(
+  n: number,
+  cursor: number,
+  step: 'draw' | 'word',
+  drawings: (string | null)[],
+  words: string[],
+  hint: string | null,
+): GameView {
+  const order = KEYS.slice(0, n) as unknown as string[];
+  return toGameView(
+    {
+      phase: 'playing',
+      version: 2,
+      involved: order,
+      stepStartedAt: 1_000,
+      order,
+      mode: 'picture_chain',
+      cursor,
+      step,
+      hint,
+      drawings,
+      words,
+    },
+    n,
+  );
+}
+
+export function finishedChainView(drawings: (string | null)[], words: string[]): GameView {
+  return toGameView(
+    {
+      phase: 'finished',
+      mode: 'picture_chain',
+      version: 9,
+      involved: [...KEYS].slice(0, drawings.length),
+      result: { winners: [], scores: null, tally: null, panels: drawings, words },
+    },
+    drawings.length,
+  );
+}

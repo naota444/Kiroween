@@ -6,6 +6,7 @@ import { useNow } from '../game/use-now.js';
 import { LABELS } from '../labels.js';
 import type { AppAction, BoardDrawing } from '../state/app-state.js';
 import { AiComment } from './ai-comment.js';
+import { ChainResult } from './chain-result.js';
 import { CommentOverlay, type FlowingComment } from './comment-overlay.js';
 import { EnlargedDrawing } from './enlarged-drawing.js';
 import { GamePanel } from './game-panel.js';
@@ -82,11 +83,20 @@ export function RoomScreen({
   const role = roleOf(game, you);
   const clock = useNow(now, 500);
   // 推測の場面になったら、答える人には今の絵を自動で拡大する(閉じられる。ラウンドごとに1回)
+  // whats_this: 推測の場面の絵。picture_chain: 言葉をつける絵(まだ言葉のない、いちばん新しい絵)
   const guessKey =
     role === 'answerer' && game !== null && game.mode === 'whats_this' && game.step === 'guessing'
-      ? `${game.round}`
-      : null;
-  const guessDrawingId = game?.panels[0]?.drawingId ?? null;
+      ? `w${game.round}`
+      : role === 'answerer' && game !== null && game.mode === 'picture_chain'
+        ? `c${game.round}`
+        : null;
+  const guessDrawingId =
+    game === null
+      ? null
+      : game.mode === 'picture_chain'
+        ? ([...game.panels].reverse().find((p) => p.drawingId !== null && p.word === null)
+            ?.drawingId ?? null)
+        : (game.panels[0]?.drawingId ?? null);
   useEffect(() => {
     if (guessKey !== null && guessDrawingId !== null) setEnlargedId(guessDrawingId);
   }, [guessKey, guessDrawingId]);
@@ -117,6 +127,7 @@ export function RoomScreen({
     game !== null &&
     game.phase === 'finished' &&
     (game.mode === 'theme_contest' || game.mode === 'find_the_one');
+  const showChain = game !== null && game.phase === 'finished' && game.mode === 'picture_chain';
   const showScores = game !== null && game.phase === 'finished' && game.mode === 'whats_this';
   // 前のラウンドの答え(次のラウンドの描く場面の間、出しておく)
   const reveal = game !== null && game.phase === 'playing' ? game.reveal : null;
@@ -154,6 +165,12 @@ export function RoomScreen({
           <AiComment comment={comment} />
           {showStory ? (
             <StoryResult game={game} drawings={drawings} />
+          ) : showChain ? (
+            <ChainResult
+              panels={game.panels}
+              images={Object.fromEntries(drawings.map((d) => [d.drawingId, d.imageData]))}
+              order={game.order}
+            />
           ) : showScores ? (
             <ScoresResult scores={game.scores} winners={winnersOf(game)} reveal={null} />
           ) : showVotes ? (

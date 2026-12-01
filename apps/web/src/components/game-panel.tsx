@@ -86,9 +86,11 @@ export function GamePanel({
     const detail =
       secretWord !== null && game.mode === 'whats_this'
         ? `${LABELS.drawPrompt} ${secretWord}`
-        : game.prompt !== null
-          ? `${LABELS.drawPrompt} ${game.prompt}`
-          : `${game.round}/${game.rounds}${panel?.label ? ` ${panel.label}` : ''}`;
+        : game.mode === 'picture_chain' && game.hint !== null
+          ? `${LABELS.drawStartsWith} ${game.hint}`
+          : game.prompt !== null
+            ? `${LABELS.drawPrompt} ${game.prompt}`
+            : `${game.round}/${game.rounds}${panel?.label ? ` ${panel.label}` : ''}`;
     return (
       <>
         <div className="turn-bar">
