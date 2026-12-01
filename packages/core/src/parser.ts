@@ -507,6 +507,16 @@ function checkNullableTextList(v: unknown, name: string): Check<(string | null)[
     ? { ok: true, value: null }
     : checkList(v, name, (x) => checkNullableViewText(x, name));
 }
+/** result.judge。欠けていれば null(古い部屋)。reason は 1 行の文字列 */
+function checkJudge(v: unknown): Check<{ winner: string; reason: string } | null> {
+  if (v === undefined || v === null) return { ok: true, value: null };
+  if (!isObject(v)) return fail('invalid_field', 'result.judge must be an object or null');
+  const winner = checkViewText(v.winner, 'result.judge.winner');
+  if (!winner.ok) return winner;
+  const reason = checkViewText(v.reason, 'result.judge.reason');
+  if (!reason.ok) return reason;
+  return { ok: true, value: { winner: winner.value, reason: reason.value } };
+}
 function checkGameResult(v: unknown): Check<GameResult | null> {
   if (v === null) return { ok: true, value: null };
   if (!isObject(v)) return fail('invalid_field', 'view.result must be an object or null');
@@ -522,6 +532,8 @@ function checkGameResult(v: unknown): Check<GameResult | null> {
   if (!panels.ok) return panels;
   const words = checkNullableTextList(v.words, 'result.words');
   if (!words.ok) return words;
+  const judge = checkJudge(v.judge);
+  if (!judge.ok) return judge;
   return {
     ok: true,
     value: {
@@ -530,6 +542,7 @@ function checkGameResult(v: unknown): Check<GameResult | null> {
       tally: tally.value,
       panels: panels.value,
       words: words.value,
+      judge: judge.value,
     },
   };
 }

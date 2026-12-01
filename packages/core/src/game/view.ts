@@ -1,5 +1,6 @@
 import type { GamePanelView, GameStep, GameView, ParticipantIdentity } from '../messages.js';
 import { PANEL_LABELS, SKIP_AFTER_MS, panelLabelIndex, type RoomMode } from '../room-modes.js';
+import { tiedDrawings } from './draw-and-vote.js';
 import {
   identityFromKey,
   type GameData,
@@ -81,6 +82,13 @@ function modeView(state: Playing): ModeView {
       const view: ModeView = { ...base, step: s.step, prompt: s.prompt };
       if (s.step === 'drawing') {
         return { ...view, actors: identities(order.filter((k) => !(k in s.drawings))) };
+      }
+      if (s.step === 'judging') {
+        // 審査の間は、誰も操作しない。審査中の絵(同点の絵)だけを見せ、票の数は見せない
+        return {
+          ...view,
+          panels: tiedDrawings(s).map((drawingId) => ({ drawingId, label: null, word: null })),
+        };
       }
       return {
         ...view,
@@ -188,7 +196,7 @@ export function toGameView(state: GameData, humans: number): GameView {
         ...empty,
         mode: state.mode,
         ...finishedView(state.result, state.mode),
-        result: state.result,
+        result: { ...state.result, judge: state.result.judge ?? null },
       };
     case 'playing':
       return {

@@ -1,6 +1,8 @@
 import { MIN_HUMANS, SKIP_AFTER_MS, pickRoomMode, type RoomMode } from '../room-modes.js';
 import {
   drawAndVoteDrawing,
+  drawAndVoteJudgeFailed,
+  drawAndVoteJudged,
   drawAndVoteLeft,
   drawAndVoteSkip,
   drawAndVoteStart,
@@ -158,6 +160,14 @@ export function reduceGame(state: GameData, event: GameEvent, ctx: GameContext):
     case 'vote':
       return isDrawAndVote(state)
         ? drawAndVoteVote(state, event.by, event.drawingId, ctx)
+        : { ok: false, error: 'wrong_phase' };
+    case 'judged':
+      return isDrawAndVote(state)
+        ? drawAndVoteJudged(state, event.drawingId, event.reason)
+        : { ok: false, error: 'wrong_phase' };
+    case 'judge_failed':
+      return isDrawAndVote(state)
+        ? drawAndVoteJudgeFailed(state)
         : { ok: false, error: 'wrong_phase' };
     case 'comment':
       if (isWhatsThis(state)) return whatsThisComment(state, event.by, event.text, ctx);

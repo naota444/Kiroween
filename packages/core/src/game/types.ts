@@ -32,7 +32,7 @@ export type ModeState =
   | { mode: 'story'; cursor: number; panels: (string | null)[] }
   | {
       mode: 'theme_contest' | 'find_the_one';
-      step: 'drawing' | 'voting';
+      step: 'drawing' | 'voting' | 'judging'; // judging: 同点を AI 審査員が決める(playing のまま)
       prompt: string;
       drawings: Record<PlayerKey, string>; // 提出した絵の drawingId
       votes: Record<PlayerKey, string>; // 票: 誰が、どの絵に
@@ -62,6 +62,8 @@ export type GameResult = {
   tally: Record<string, number> | null; // 投票のモード: drawingId ごとの票数
   panels: (string | null)[] | null; // story / picture_chain: 絵の drawingId を順番に。飛ばしたコマは null
   words: (string | null)[] | null; // picture_chain の言葉
+  /** 投票のモードで、AI 審査員が同点を決めたときだけ。ない・null は審査なし(古い部屋では欠けている) */
+  judge?: { winner: PlayerKey; reason: string } | null;
 };
 
 export type GameData =
@@ -77,6 +79,8 @@ export type GameEvent =
   | { type: 'comment'; by: PlayerKey; text: string; commentId: string }
   | { type: 'vote'; by: PlayerKey; drawingId: string }
   | { type: 'skip'; by: PlayerKey }
+  | { type: 'judged'; drawingId: string; reason: string } // AI 審査員の答え(同点の絵の drawingId)
+  | { type: 'judge_failed' } // AI 審査員が使えなかった
   | { type: 'left'; who: PlayerKey; humansLeft: number };
 
 export type GameContext = {

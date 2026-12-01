@@ -237,3 +237,66 @@ describe('Property 17: ゲーム用メッセージのラウンドトリップ', 
     );
   });
 });
+
+describe('審査員(judging と result.judge)のメッセージ', () => {
+  const finishedView = (): Record<string, unknown> => ({
+    ...toGameView(
+      {
+        phase: 'finished',
+        mode: 'theme_contest',
+        version: 7,
+        involved: ['red:cat', 'blue:dog'],
+        result: {
+          winners: ['red:cat'],
+          scores: null,
+          tally: { d1: 1, d2: 1 },
+          panels: null,
+          words: null,
+          judge: { winner: 'red:cat', reason: 'Nice colors!' },
+        },
+      },
+      2,
+    ),
+  });
+  const send = (view: unknown) =>
+    parseServerMessage(JSON.stringify({ type: 'game_state', roomId: 'r1', view }));
+  it('judging の場面の view と、judge つきの結果を往復できる', () => {
+    const judging = toGameView(
+      {
+        phase: 'playing',
+        version: 5,
+        involved: ['red:cat', 'blue:dog'],
+        stepStartedAt: 1000,
+        order: ['red:cat', 'blue:dog'],
+        mode: 'theme_contest',
+        step: 'judging',
+        prompt: 'a cat',
+        drawings: { 'red:cat': 'd1', 'blue:dog': 'd2' },
+        votes: { 'red:cat': 'd2', 'blue:dog': 'd1' },
+      },
+      2,
+    );
+    expect(judging.step).toBe('judging');
+    expect(send(judging)).toMatchObject({ ok: true, value: { view: { step: 'judging' } } });
+    const done = finishedView();
+    expect(send(done)).toEqual({
+      ok: true,
+      value: { type: 'game_state', roomId: 'r1', view: done },
+    });
+  });
+  it('judge が欠けている(古い部屋)か null のときは null として受理し、形が違うと拒否する', () => {
+    const base = finishedView() as { result: Record<string, unknown> };
+    const withoutJudge = { ...base, result: { ...base.result, judge: undefined } };
+    const accepted = send(withoutJudge);
+    expect(accepted).toMatchObject({ ok: true, value: { view: { result: { judge: null } } } });
+    for (const bad of [
+      'x',
+      { winner: 1, reason: 'a' },
+      { winner: 'red:cat' },
+      { winner: 'red:cat', reason: 'a'.repeat(101) },
+    ]) {
+      const result = send({ ...base, result: { ...base.result, judge: bad } });
+      expect(result.ok === false && result.error.code).toBe('invalid_field');
+    }
+  });
+});

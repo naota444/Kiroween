@@ -229,7 +229,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - ※ 確認コマンド(lint、typecheck、test、build、synth)は、すべて通った(1088 件)。画面での確認(2つのタブで、描いて投票の2つのモードを最後まで)は、所有者が行う。
     - 5つの確認コマンドが通ること。ローカルで、2つのタブで、2つのモードを最後まで遊べること(モードは、乱数を固定して選ぶ)。`main` を取り込み、確認をやり直す
 
-  - [ ] 3.5 規則: 同点の `judging`
+  - [x] 3.5 規則: 同点の `judging`
     - 触るファイル: `packages/core/src/game/types.ts`(`step` に `judging`、`GameResult.judge`、出来事 `judged`、`judge_failed`)、`game/draw-and-vote.ts`、`game/index.ts`、`game/view.ts`、`messages.ts`、`parser.ts`、`message-specs.ts` の関連、各テスト
     - 最多票が2人以上のとき `judging` に進む。`judged`(同点の絵の drawingId と reason)は、持ち主1人を勝者にして `finished`(`result.judge`)。`judge_failed` と `skip` は、同数の全員が勝者で `judge = null`。`judging` では `drawing`、`vote` は `wrong_phase`。`left` は審査を止めない。`tiedDrawings(state)` を足す。`GameResult` に `judge` を足す(ほかのモードは `null`)。`GameView.step` に `judging` を足し、パーサーも通す(古い部屋の `judge` の欠けは `null` として扱う)
     - テスト: 例示(2人の同点は `judging`、3人の同点、単独の最多は `finished`、票なし、`judged`、同点でない id、`judge_failed`、`skip`、`left`、`judging` の `drawing` と `vote`)、Property 5、20、21(規則の部分)、パーサーの往復

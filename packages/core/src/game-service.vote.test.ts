@@ -82,22 +82,18 @@ describe('GameService: vote_submit', () => {
     expect(Object.keys(view?.votes ?? {}).sort()).toEqual(['cast', 'needed']);
   });
 
-  it('2人は互いに相手へ投票し、1票ずつの同点で、両方が勝者になる', async () => {
+  it('2人は互いに相手へ投票すると、1票ずつの同点で、審査の場面(judging)に進む(このタスクでは、審査員をまだ呼ばない)', async () => {
     const { store, service, ids, ports } = await playedUntilVoting(2);
     await service.handle(conn(1), vote(1, ids[1] as string));
     await service.handle(conn(2), vote(2, ids[0] as string));
     const game = (await store.getRoomById(ROOM_ID))?.game;
-    expect(game).toMatchObject({ phase: 'finished', mode: 'theme_contest' });
-    if (game?.phase !== 'finished') return;
-    expect(game.result.winners).toHaveLength(2);
-    expect(Object.values(game.result.tally ?? {})).toEqual([1, 1]);
+    expect(game).toMatchObject({ phase: 'playing', mode: 'theme_contest', step: 'judging' });
     const last = ports
       .messagesTo('c1')
       .flatMap((m) => (m.type === 'game_state' ? [m.view] : []))
       .at(-1);
-    expect(last?.phase).toBe('finished');
+    expect(last).toMatchObject({ phase: 'playing', step: 'judging', votes: null });
   });
-
   it('3人の投票が完了して finished になり、最多得票の人が勝者になる', async () => {
     const { store, service, ids } = await playedUntilVoting(3);
     await service.handle(conn(1), vote(1, ids[2] as string));
@@ -115,8 +111,9 @@ describe('GameService: vote_submit', () => {
     await service.handle(conn(1), vote(1, ids[1] as string));
     await service.handle(conn(2), vote(2, ids[0] as string));
     expect((await store.getRoomById(ROOM_ID))?.game).toMatchObject({
-      phase: 'finished',
+      phase: 'playing',
       mode: 'find_the_one',
+      step: 'judging',
     });
   });
 
