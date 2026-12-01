@@ -151,7 +151,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`、`npm.cmd run synth -w infra`
     - _Requirements: 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 13.1, 13.2, 13.4, 13.10, 14.8_
 
-  - [ ] 2.1 ゲームの共通の入口と `story` の規則を作る
+  - [x] 2.1 ゲームの共通の入口と `story` の規則を作る
     - 触るファイル(新規): `packages/core/src/game/index.ts`(`reduceGame`)、`game/story.ts`、`game/story.test.ts`、`game/reduce.test.ts`。`packages/core/src/room-modes.ts`、`room-modes.test.ts`(`panelLabelIndex`)
     - `reduceGame(state, event, ctx)` の入口: lobby の `start`(`players` は人の参加者だけ。`players.length` が `MIN_HUMANS` 未満なら `not_enough_players` で、状態を変えない。`pickRoomMode(ctx.random, ctx.enabledModes)` でモードを決め、順番を乱数で並べ、`involved` を設定し、決めたモードの規則の `start` へ進む。モードは `playing` の状態に入れる。`GameContext` に `enabledModes` を足す)、`skip`(`SKIP_AFTER_MS` の判定)、`left`(今の人が抜けたら進める。人が0人なら `finished`)の共通部分。`story`: コマ数 = 人の数(2〜8)、順番に1コマずつ、`panelLabelIndex` で段階を付ける、飛ばしたコマは `null`、最後で `finished`
     - `panelLabelIndex(i, n)`: n が 4 以上は `floor(i * 4 / n)`(今のまま)。n = 3 は 0, 2, 3、n = 2 は 0, 3 にする(最初が Beginning、最後が Ending。要件 4.2)

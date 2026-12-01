@@ -36,9 +36,17 @@ export function pickRoomMode(
   const index = Math.floor(random() * enabled.length);
   return enabled[Math.min(Math.max(index, 0), last)] as RoomMode;
 }
-/** i 番目(0 から)のコマの段階の番号。floor(i * 4 / n)。範囲外の i は 0〜3 に収める */
+/**
+ * i 番目(0 から)のコマの段階の番号。範囲外の i は 0〜3 に収める。
+ * n が 4 以上は floor(i * 4 / n)。n = 3 は 0, 2, 3、n = 2 は 0, 3(最初が Beginning、最後が Ending)
+ */
 export function panelLabelIndex(i: number, n: number): 0 | 1 | 2 | 3 {
-  const raw = Math.floor((i * PANEL_LABELS.length) / n);
-  const clamped = Math.min(Math.max(raw, 0), PANEL_LABELS.length - 1);
-  return clamped as 0 | 1 | 2 | 3;
+  const last = PANEL_LABELS.length - 1;
+  const raw =
+    n >= PANEL_LABELS.length
+      ? Math.floor((i * PANEL_LABELS.length) / n)
+      : n <= 1
+        ? 0
+        : Math.round((i * last) / (n - 1));
+  return Math.min(Math.max(raw, 0), last) as 0 | 1 | 2 | 3;
 }

@@ -20,3 +20,4 @@ export * from './bot-services.js';
 export * from './room-modes.js';
 export * from './game/types.js';
 export * from './game/view.js';
+export * from './game/index.js';
