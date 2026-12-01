@@ -181,9 +181,10 @@
     - `tests/repo/steering.test.ts`: `tech.md` に `DoodleNearby*`、`doodle-nearby-web-*`、`WebBucketName`、`WebDistributionId` が含まれ、`structure.md` に `tests/repo` が含まれる
     - _Requirements: 7.1, 7.4, 7.5, 8.1, 8.2, 8.4_
 
-- [ ] 10. Final checkpoint - 全体の確認
+- [x] 10. Final checkpoint - 全体の確認
   - ルートで `npm run build`、`npm run typecheck`、`npm run lint`、`npm test` が通り、`npm run synth -w infra` が AWS 認証なしで通ることを確認する。
   - Ensure all tests pass, ask the user if questions arise.
+  - **結果(2026-12-01。ルートで1つずつ順に実行した)**: `npm.cmd run build`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd test`(851 件が成功、49 件はスキップ)は成功した。`npm.cmd run synth -w infra` は、`AWS_EC2_METADATA_DISABLED=true` で AWS の認証情報なしに成功し、4つのスタック(`GithubOidcStack`、`DoodleNearbyDataStack`、`DoodleNearbyApiStack`、`DoodleNearbyWebStack`)を出力した
 
 ## Notes
 
