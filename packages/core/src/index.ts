@@ -14,6 +14,7 @@ export * from './ai-limits.js';
 export * from './png-guard.js';
 export * from './bot-ports.js';
 export * from './ai-host.js';
+export * from './ai-judge.js';
 export * from './bot-drawing-picker.js';
 export * from './bot-service.js';
 export * from './bot-services.js';

@@ -235,7 +235,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - テスト: 例示(2人の同点は `judging`、3人の同点、単独の最多は `finished`、票なし、`judged`、同点でない id、`judge_failed`、`skip`、`left`、`judging` の `drawing` と `vote`)、Property 5、20、21(規則の部分)、パーサーの往復
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 5.5, 5.9, 5.10, 5.11, 5.13_
-  - [ ] 3.6 AI 審査員: `AiJudge`、`MockAiJudge`、`BedrockAiJudge`
+  - [x] 3.6 AI 審査員: `AiJudge`、`MockAiJudge`、`BedrockAiJudge`
     - 触るファイル(新規): `packages/core/src/ai-judge.ts`、`ai-judge.test.ts`、`backend/lambdas/src/ai/bedrock-ai-judge.ts`、`bedrock-ai-judge.test.ts`、`select-ai-judge.ts`、`select-ai-judge.test.ts`。`packages/core/src/index.ts`(export)
     - design の 11 のとおり。Bedrock のクライアントは偽物で。本物は呼ばない
     - テスト: Mock が入力から決まること、リクエスト(モデル ID、画像の数と順、`maxTokens: 200`、お題)、答えの検査(Property 22)、8 秒、再試行しない、ログに画像・お題・reason が出ないこと、`selectAiJudge`(`AI_MODE` が `bedrock` のときだけクライアントを作る)
