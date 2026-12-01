@@ -313,6 +313,29 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
   - [ ] 5.6 チェックポイント(段階5)
     - ※ 確認コマンド(lint、typecheck、test、build、synth)は、すべて通った(1171 件)。画面での確認(2つのタブでしりとりを1周)は、所有者が行う。
     - 5つの確認コマンドが通ること。ローカルで、2つのタブでしりとりを1周できること。`main` を取り込み、確認をやり直す
+  - [ ] 5.7 【しりとりの作り直し】規則: `game/picture-chain.ts`
+    - 背景: 実機で遊ぶと、答えた言葉から必ずつながるので、「絵で伝わったか」のおもしろさがなかった。要件 7 と design の 4.4 を、新しい遊び方に直した(別のコミット)。このタスクから 5.10 までは、`ENABLED_MODES` から `picture_chain` を外したまま進める
+    - 触るファイル: `packages/core/src/game/picture-chain.ts`、`picture-chain.test.ts`、`types.ts`(`picture_chain` の状態と `GameResult.links`)、`view.ts`(`playing` の間は言葉を出さない)、`index.ts`(`left` に残りの人数を渡す)、`parser.ts`(`result.links`)と、`GameResult` を作る他のモードの `links: null`
+    - 遊び方: Turn の数は `max(人数, 4)`。同じ人が `word` → `draw` の順に行う。番の人は前の絵だけを見る。つながっていない言葉も受け付ける(`invalid_word` を使わない)。`skip` は Turn ごと飛ばす(言葉 `'-'`、絵 `null`)。番の人が抜けたら `skip` と同じ。残りが 2 人未満なら、そこまでで `finished`
+    - 結果に `links`(boolean の配列。`words.length - 1` 個)を持つ。`links[i]` は `startsWithHint(words[i + 1], hintChar(words[i]))`。どちらかが `'-'` なら偽
+    - テスト: 例示(2人で4 Turn、描くのが4回、言葉が4回、つながり3つ。つながる / 切れる、`-`、飛ばし、退出、2人未満)。プロパティ(任意の言葉の列で `links` が規則と一致する、`playing` の `GameView` に言葉が入らない、Turn の数と番の人)
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build`
+    - _Requirements: 7.1, 7.2, 7.3, 7.5, 7.6, 7.7, 7.9, 14.1_
+  - [ ] 5.8 【しりとりの作り直し】`GameService` と local-server
+    - 触るファイル: `packages/core/src/game-service.ts`、`game-service.comment.test.ts`、`apps/local-server/src/server.game.test.ts`(または同じ形のテスト)
+    - `playing` の間は、言葉をどのメッセージにも入れない(`comment_added`、`game_state`、`room_joined`、`ai_comment`)。`finished` の `game_state` で `result.words` と `result.links` を送る。言葉の本文をログに出さない
+    - テスト: 言葉を送っても、全接続(途中参加者を含む)へのメッセージに言葉がないこと。`finished` で `words` と `links` が届くこと。`local-server` で、2人が `picture_chain` を最後まで遊ぶこと(`Math.random` を固定して、モードを選ぶ)
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build`
+    - _Requirements: 7.4, 8.5, 12.7, 14.2, 14.10_
+  - [ ] 5.9 【しりとりの作り直し】画面
+    - 触るファイル: `apps/web/src/components/answer-bar.tsx`、`game-panel.tsx`、`chain-result.tsx`、`app-state.ts`(または同じ役割のファイル)、`labels.ts`、各テスト
+    - `word` の場面: 「Write what you will draw (only you can see it)」の入力欄(16px 以上。`textarea` と `contenteditable` を使わない)。送った言葉は、画面が手元に覚える。`draw` の場面: 前の絵の拡大と「You are drawing: <word>」。拒否されたら、覚えた言葉を捨てる。ほかの人の番は「<名札> is drawing…」だけ
+    - 結果: 絵と言葉を順に並べ、間に ✓/✗、「Links: n / m」を出す。React のテキストだけで出す(`innerHTML` を使わない)
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build`
+    - _Requirements: 7.2、7.4、7.8、8.7、8.8、10.2_
+  - [ ] 5.10 【しりとりの作り直し】チェックポイント
+    - `ENABLED_MODES` に `picture_chain` を戻す(`room-modes.test.ts` も、ROOM_MODES と同じ5つに戻す)。`npm.cmd run lint`、`typecheck`、`test`、`build`、`synth -w infra` を1つずつ順に実行して通す
+    - ローカルで、2つのタブでしりとりを最後まで遊べること(画面での確認は所有者が行う。確認されるまで [x] にしない)
 
 - [ ] 6. 【段階6】仕上げ
   - [ ] 6.1 `docs/judges.md` に、モードの説明を足す
@@ -375,7 +398,10 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     { "id": 15, "tasks": ["4.8", "5.5"] },
     { "id": 16, "tasks": ["5.6", "6.1", "6.2"] },
     { "id": 17, "tasks": ["6.3", "6.4"] },
-    { "id": 18, "tasks": ["6.5"] }
+    { "id": 18, "tasks": ["6.5"] },
+    { "id": 19, "tasks": ["5.7"] },
+    { "id": 20, "tasks": ["5.8", "5.9"] },
+    { "id": 21, "tasks": ["5.10"] }
   ]
 }
 ```
