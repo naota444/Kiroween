@@ -435,7 +435,7 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     - **完了の条件**: PC とスマホ(または2台のスマホ)で、同じ部屋に入り、片方が描いて送った絵が、もう片方の上の画面(共有ボード)に、送り主の名札つきで出ること。位置情報を許可しない端末でも、部屋番号で参加できること
     - Lambda 実装時にサーバーから32KB近いメッセージを `@connections` で送れること(後続の Spec で確認する。この Spec の対象外)
 
-- [x] 6. 【グループ W: 追加】額縁、レトロ調 GUI、色の追加、キャンバスの拡大
+- [ ] 6. 【グループ W: 追加】額縁、レトロ調 GUI、色の追加、キャンバスの拡大、太い線、塗りつぶし
   - 要件 1〜5 に加える追加作業。`apps/web` だけを触り、`packages/core` とサーバーには触れない。文字入力は作らない(`product.md` の方針どおり)。
 
   - [x] 6.1 描ける範囲を額縁で示す
@@ -472,6 +472,22 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`。見た目は PC とスマホで目視する
     - _Requirements: 1.1, 1.2, 2.1, 2.9_
 
+  - [ ] 6.5 太い線(極太)を足す
+    - 触るファイル: `apps/web/src/canvas/palette.ts`、`apps/web/src/components/toolbar.tsx`、`apps/web/src/styles/room.css`、各テスト
+    - 太さを `[4, 10, 20]` の3種類にする(極太は 20px)。ツールバーは `WIDTHS` を並べているので、ボタンが1つ増える。390px 幅でツールバーが1行に収まるように、ボタンの幅を詰める
+    - テスト: 太さのボタンが3つあること、選んだ太さだけが強調されること、既存のテストが通ること(太さが2つ前提のテストは3つに直す)
+    - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`。見た目は PC とスマホで目視する
+    - _Requirements: 2.2, 2.7_
+
+  - [ ] 6.6 塗りつぶしツールを足す
+    - 触るファイル: `apps/web/src/canvas/fill.ts`(新規)、`apps/web/src/canvas/fill.test.ts`(新規)、`apps/web/src/canvas/pad-engine.ts`、`apps/web/src/components/canvas-pad.tsx`、`apps/web/src/components/toolbar.tsx`、`apps/web/src/labels.ts`、`apps/web/src/styles/room.css`、各テスト
+    - `fill.ts`: タップした画素とつながった(上下左右の4方向)似た色の範囲を、選んだ色に置き換える純関数。スキャンライン方式で、再帰を使わない。「似た色」は、各色成分の差の和が一定(約 60)以下。線の縁の中間色も塗り、白い隙間を残さない。塗る色と同じ色の上では何もしない
+    - `PadEngine`: `Tool` に `'fill'` を足し、`Renderer` に `fill(x, y, color)` を足す。`fill` のとき `pointerDown` が `Renderer.fill` を1回呼び、`pointerMove` では何も描かない。範囲外のタップでは呼ばない。塗ったら `hasContent` を true にする。太さは使わない
+    - `canvas-pad.tsx`: `Renderer.fill` を、キャンバスの画素を読み書きして実装する(`getImageData` → `fill` → `putImageData`)。ツールバーに `FILL` ボタンを足す
+    - テスト: 閉じた図形の中だけが塗られること、隙間があると外へ漏れること、縁の中間色も塗られること、画像の端と全面同色の 512×512 でも終わること、`PadEngine` が `fill` を正しく呼ぶこと、`FILL` ボタンの強調、塗りつぶした絵が 30,000 文字以内に書き出せること
+    - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`。見た目は PC とスマホで目視する
+    - _Requirements: 2.3, 2.13_
+
 ## Notes
 
 - タスクに `*` が付いたサブタスクは任意で、日程が厳しいときは省ける。必須のテストは、上の表の6つ(1.4、1.6、3.5、4.6、4.9、4.11)だけである
@@ -505,7 +521,9 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     { "id": 15, "tasks": ["6.1"] },
     { "id": 16, "tasks": ["6.2"] },
     { "id": 17, "tasks": ["6.3"] },
-    { "id": 18, "tasks": ["6.4"] }
+    { "id": 18, "tasks": ["6.4"] },
+    { "id": 19, "tasks": ["6.5"] },
+    { "id": 20, "tasks": ["6.6"] }
   ]
 }
 ```

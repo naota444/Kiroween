@@ -69,8 +69,8 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
 #### Acceptance Criteria
 
 1. THE Canvas_Pad SHALL provide exactly 8 pen colors, and exactly 1 pen color and 1 stroke width SHALL be selected at any time.
-2. THE Canvas_Pad SHALL provide exactly 2 stroke widths, and the selected width SHALL also apply to the eraser.
-3. THE Canvas_Pad SHALL provide an eraser, a clear-all button, and a send button.
+2. THE Canvas_Pad SHALL provide exactly 3 stroke widths, and the selected width SHALL also apply to the eraser.
+3. THE Canvas_Pad SHALL provide an eraser, a fill tool, a clear-all button, and a send button.
 4. WHEN a participant opens the Canvas_Pad, THE Canvas_Pad SHALL start with the pen tool selected, the first pen color selected, the thinner stroke width selected, and no drawn content.
 5. WHEN a participant drags a finger on the Canvas_Pad with a pen selected, THE Canvas_Pad SHALL draw a continuous stroke along the finger path using the selected color and the selected width.
 6. WHEN a participant taps the Canvas_Pad once without moving, with a pen selected, THE Canvas_Pad SHALL draw a dot of the selected color and width at the tapped point.
@@ -80,6 +80,7 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
 10. IF a participant's finger moves outside the Canvas_Pad boundary during a drag, THEN THE Canvas_Pad SHALL end the current stroke at the boundary point and SHALL keep all content drawn so far.
 11. WHILE the Canvas_Pad has no drawn content, THE Web_App SHALL disable the send button.
 12. WHILE the Canvas_Pad has drawn content, THE Web_App SHALL enable the send button.
+13. WHEN a participant taps the Canvas_Pad inside its boundary with the fill tool selected, THE Canvas_Pad SHALL fill the connected area of similar color around the tapped point with the selected pen color, and SHALL NOT change any content outside that area. The fill tool SHALL NOT draw a stroke while the finger moves.
 
 ---
 
