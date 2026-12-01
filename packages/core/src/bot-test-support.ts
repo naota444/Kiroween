@@ -10,6 +10,7 @@ import { GameService } from './game-service.js';
 import { MemoryRoomStore } from './memory-room-store.js';
 import type { ClientMessage, ServerMessage } from './messages.js';
 import { RoomService } from './room-service.js';
+import type { RoomMode } from './room-modes.js';
 import type { ConnectionState } from './room-types.js';
 import {
   createFakePorts,
@@ -138,6 +139,7 @@ export type HarnessOptions = {
   botDelayMs?: { min: number; max: number };
   /** true なら、RoomService に GameService をつなぐ(ゲームの Start と進行が使える) */
   withGame?: boolean;
+  enabledModes?: readonly RoomMode[];
 };
 
 export function createBotHarness(options: HarnessOptions = {}): Harness {
@@ -155,7 +157,7 @@ export function createBotHarness(options: HarnessOptions = {}): Harness {
         clock,
         random,
         newId: createSequentialIds('drawing'),
-        enabledModes: ['story'], // ボットのテストは、story の進行を前提にする
+        enabledModes: options.enabledModes ?? ['story'], // 既定は story
       })
     : undefined;
   const roomService = new RoomService({

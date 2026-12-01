@@ -251,7 +251,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8, 6.9_
 
-  - [ ] 4.4 `GameService` の Comment と、秘密の扱い
+  - [x] 4.4 `GameService` の Comment と、秘密の扱い
     - 触るファイル: `packages/core/src/game-service.ts`、`game-service.comment.test.ts`(新規)、`game-service.secret.test.ts`(新規)、`apps/local-server/src/server.test.ts`
     - `comment_submit`: モードと場面の検査(`wrong_phase`)→ 連投制限(`ConnectionState.lastCommentAt`。受け付けたときだけ更新。`rate_limited`)→ 整形と長さ(`invalid_field`)→ 禁止語(`comment_blocked`。配信しない、保存しない、ログに出さない)→ `reduceGame`。間違いは状態を変えず、全員へ `comment_added`。正解は CAS で書く。`game_secret` は、出題者の接続だけへ送る。`sendViewTo` は、途中参加者に秘密を渡さない
     - テスト(手動の時計): Property 11(2,000 ミリ秒の境目。拒否は記録を更新しない)、禁止語、モードと場面による拒否(`whats_this` と `picture_chain` 以外)、2人の同時の正解で1人だけが勝つ(Property 13 の一部)、**Property 12**(ゲームの進行を再現し、出題者以外の接続へ送られた、`ai_comment` を含むすべてのメッセージの JSON に、秘密の言葉も Alias も含まれない。途中参加者も含む。AI 司会者の偽物が、秘密の言葉をそのままコメントとして返すようにして、それでも漏れないこと、つまりゲーム中に `ai_comment` が送られないことも確かめる)、`local-server` のログに本文が出ない

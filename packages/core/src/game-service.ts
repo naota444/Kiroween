@@ -2,7 +2,9 @@ import { isBotConnectionId } from './bot-ports.js';
 import { systemClock, type Clock } from './clock.js';
 import { ERROR_TEXT } from './error-text.js';
 import { reduceGame } from './game/index.js';
-import { playerKey } from './game/types.js';
+import { containsBannedWord, isValidCommentLength, sanitizeComment } from './game/text.js';
+import { identityFromKey, playerKey } from './game/types.js';
+import { secretRecipient } from './game/whats-this.js';
 import type { GameContext, GameData, GameEffect, GameEvent, PlayerKey } from './game/types.js';
 import { toGameView } from './game/view.js';
 import type {
@@ -14,7 +16,7 @@ import type {
   ServerMessage,
   VoteSubmit,
 } from './messages.js';
-import { ENABLED_MODES, MIN_HUMANS, type RoomMode } from './room-modes.js';
+import { COMMENT_INTERVAL_MS, ENABLED_MODES, MIN_HUMANS, type RoomMode } from './room-modes.js';
 import type { ServicePorts } from './room-service.js';
 import type { RoomStore } from './room-store.js';
 import type { ConnectionState, Room } from './room-types.js';
@@ -37,7 +39,14 @@ export type GateResult =
   | { ok: false; error: ErrorCode };
 
 type Applied =
-  | { ok: true; room: Room; state: GameData; changed: boolean; effects: GameEffect[] }
+  | {
+      ok: true;
+      room: Room;
+      previous: GameData; // 更新の前の状態(新しい出題者の判定に使う)
+      state: GameData;
+      changed: boolean;
+      effects: GameEffect[];
+    }
   | { ok: false; error: ErrorCode };
 
 const noop = (): Promise<void> => Promise.resolve();
@@ -72,10 +81,16 @@ export class GameService {
 
   /**
    * game_start / game_skip / vote_submit を処理する。エラーは送信者へ ErrorMessage で送り、例外にしない。
-   * vote_submit は、描いて投票のモードの投票。comment_submit は、段階4で足すまで wrong_phase。新しい接続状態を返す
+   * vote_submit は、描いて投票のモードの投票。comment_submit は、whats_this の答えと picture_chain の言葉。
+   * 新しい接続状態を返す(Comment を受け付けたときは、lastCommentAt を更新する)
    */
   async handle(state: ConnectionState, message: GameClientMessage): Promise<ConnectionState> {
     try {
+      if (message.type === 'comment_submit') {
+        const result = await this.comment(state, message);
+        if (result.error !== null) await this.sendError(state.connectionId, result.error);
+        return result.state;
+      }
       const error = await this.dispatch(state, message);
       if (error !== null) await this.sendError(state.connectionId, error);
     } catch {
@@ -102,7 +117,7 @@ export class GameService {
     return {
       ok: true,
       drawingId,
-      publish: () => this.publish(applied.room, applied.state, applied.effects),
+      publish: () => this.publish(applied.room, applied.state, applied.effects, applied.previous),
     };
   }
 
@@ -115,7 +130,7 @@ export class GameService {
         humansLeft: humansOf(room).length,
       }));
       if (applied.ok && applied.changed) {
-        await this.publish(applied.room, applied.state, applied.effects);
+        await this.publish(applied.room, applied.state, applied.effects, applied.previous);
       }
     } catch {
       // 退出の処理を止めない
@@ -153,7 +168,8 @@ export class GameService {
           return { type: 'start', players };
         });
         if (!applied.ok) return applied.error;
-        if (applied.changed) await this.publish(applied.room, applied.state, applied.effects);
+        if (applied.changed)
+          await this.publish(applied.room, applied.state, applied.effects, applied.previous);
         return null;
       }
       case 'vote_submit': {
@@ -164,11 +180,80 @@ export class GameService {
           return { type: 'vote', by, drawingId: message.drawingId };
         });
         if (!applied.ok) return applied.error;
-        if (applied.changed) await this.publish(applied.room, applied.state, applied.effects);
+        if (applied.changed)
+          await this.publish(applied.room, applied.state, applied.effects, applied.previous);
         return null;
       }
       case 'comment_submit':
         return 'wrong_phase';
+    }
+  }
+
+  /**
+   * comment_submit。次の順に検査して、最初に引っかかったものを返す(本文は、検査のあと、どこにも保存・記録しない):
+   * 場面とモード(wrong_phase)→ 連投(rate_limited)→ 整形と長さ(invalid_field)→ 禁止語(comment_blocked)→ 規則(wrong_phase、invalid_word)。
+   * 受け付けたら lastCommentAt を更新する(拒否では更新しない)。whats_this は、全員へ comment_added を送り、保存しない
+   */
+  private async comment(
+    state: ConnectionState,
+    message: CommentSubmit,
+  ): Promise<{ error: ErrorCode | null; state: ConnectionState }> {
+    const fail = (error: ErrorCode) => ({ error, state });
+    if (state.roomId !== message.roomId) return fail('invalid_field');
+    const room = await this.readLiveRoom(message.roomId);
+    if (room === null) return fail('room_not_found');
+    const by = this.keyOf(room, state.connectionId);
+    if (by === null) return fail('invalid_field');
+    const game = room.game;
+    if (
+      game === null ||
+      game.phase !== 'playing' ||
+      (game.mode !== 'whats_this' && game.mode !== 'picture_chain')
+    ) {
+      return fail('wrong_phase');
+    }
+    const now = this.clock.now();
+    if (state.lastCommentAt != null && now - state.lastCommentAt < COMMENT_INTERVAL_MS) {
+      return fail('rate_limited');
+    }
+    const text = sanitizeComment(message.text);
+    if (!isValidCommentLength(text)) return fail('invalid_field');
+    if (containsBannedWord(text)) return fail('comment_blocked');
+    const commentId = this.newId();
+    const applied = await this.apply(message.roomId, (r) => {
+      const key = this.keyOf(r, state.connectionId);
+      return key === null ? 'invalid_field' : { type: 'comment', by: key, text, commentId };
+    });
+    if (!applied.ok) return fail(applied.error);
+    const prev = applied.previous;
+    if (prev.phase === 'playing' && prev.mode === 'whats_this') {
+      await this.deliverComment(applied.room, by, prev.roundDrawingId, commentId, text);
+    }
+    if (applied.changed) {
+      await this.publish(applied.room, applied.state, applied.effects, applied.previous);
+    }
+    return { error: null, state: { ...state, lastCommentAt: now } };
+  }
+
+  /** whats_this の答えを、人の全員へ送る(送信者にも)。保存しない */
+  private async deliverComment(
+    room: Room,
+    by: PlayerKey,
+    drawingId: string | null,
+    commentId: string,
+    text: string,
+  ): Promise<void> {
+    const sender = identityFromKey(by);
+    if (sender === null || drawingId === null) return;
+    for (const p of humansOf(room)) {
+      await this.send(p.connectionId, {
+        type: 'comment_added',
+        roomId: room.roomId,
+        commentId,
+        drawingId,
+        sender,
+        text,
+      });
     }
   }
 
@@ -190,13 +275,21 @@ export class GameService {
       const reduced = reduceGame(game, event, this.context());
       if (!reduced.ok) return { ok: false, error: reduced.error };
       if (reduced.state === game) {
-        return { ok: true, room, state: game, changed: false, effects: reduced.effects };
+        return {
+          ok: true,
+          room,
+          previous: game,
+          state: game,
+          changed: false,
+          effects: reduced.effects,
+        };
       }
       const written = await this.store.updateGame(roomId, game.version, reduced.state);
       if (written.ok) {
         return {
           ok: true,
           room: written.room,
+          previous: game,
           state: reduced.state,
           changed: true,
           effects: reduced.effects,
@@ -209,7 +302,12 @@ export class GameService {
   }
 
   /** 更新後の状態(game_state)を人の全員へ、続けて reduceGame が返した送信を送る */
-  private async publish(room: Room, state: GameData, effects: GameEffect[]): Promise<void> {
+  private async publish(
+    room: Room,
+    state: GameData,
+    effects: GameEffect[],
+    previous: GameData | null,
+  ): Promise<void> {
     const humans = humansOf(room);
     const view = toGameView(state, humans.length);
     for (const p of humans) {
@@ -220,6 +318,35 @@ export class GameService {
         if (effect.to === 'all' || effect.to === playerKey(p.identity)) {
           await this.send(p.connectionId, effect.message);
         }
+      }
+    }
+    await this.sendSecret(room, previous, state);
+  }
+
+  /**
+   * whats_this で、新しいラウンドが始まったとき(ゲームの開始、正解、スキップ、出題者の退出のあと)、
+   * 秘密の言葉を、そのラウンドの出題者の接続だけへ送る。ほかのメッセージには、秘密の言葉を入れない
+   */
+  private async sendSecret(room: Room, previous: GameData | null, state: GameData): Promise<void> {
+    const to = secretRecipient(state);
+    if (to === null || state.phase !== 'playing' || state.mode !== 'whats_this') return;
+    if (
+      previous !== null &&
+      previous.phase === 'playing' &&
+      previous.mode === 'whats_this' &&
+      previous.round === state.round &&
+      previous.secretWord === state.secretWord
+    ) {
+      return; // 同じラウンドの続き
+    }
+    for (const p of humansOf(room)) {
+      if (playerKey(p.identity) === to) {
+        await this.send(p.connectionId, {
+          type: 'game_secret',
+          roomId: room.roomId,
+          round: state.round,
+          word: state.secretWord,
+        });
       }
     }
   }
