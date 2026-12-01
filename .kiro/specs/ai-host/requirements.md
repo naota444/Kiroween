@@ -13,7 +13,7 @@
 2. `AiHost` の2つの実装: `MockAiHost`(固定の仮コメント、ローカル・テスト用)と `BedrockAiHost`(Bedrock Converse API、画像入力)。`BedrockAiHost` は AWS SDK を使うため `packages/core` には置かず、置き場所は design で決める
 3. `local-server` と Lambda ハンドラーを、`BotService` と `AiHost` を呼ぶように拡張する薄い変更
 
-`RoomService`、既存のメッセージ型、`RoomStore` interface の既存メソッドの意味は変えない。既存メッセージ `ai_comment` をそのまま使う(`ai_prompt` は使わない。design 参照)。
+`RoomService`、既存のメッセージ型、`RoomStore` interface の既存メソッドの意味は変えない。既存メッセージ `ai_comment` をそのまま使う(`ai_prompt` は使わない。design 参照)。Spec「room-modes」のゲームが `playing` の間は、AI 司会者を止める(要件 3.8、3.9)。
 
 ### 前提(依存)
 
@@ -91,13 +91,15 @@
 
 #### Acceptance Criteria
 
-1. WHEN a Drawing (human- or Bot_Participant-submitted) is accepted into a Room, THE Ai_Host SHALL be given the opportunity to produce one Ai_Comment for that Room, subject to the limits in requirements 4 and 8.
+1. WHEN a Drawing (human- or Bot_Participant-submitted) is accepted into a Room, THE Ai_Host SHALL be given the opportunity to produce one Ai_Comment for that Room, subject to the limits in requirements 4 and 8 and to criterion 8 of this requirement.
 2. WHEN the Ai_Host produces an Ai_Comment for a Room, THE system SHALL send that Ai_Comment to every participant of that Room using the existing `ai_comment` message.
 3. THE Ai_Host SHALL produce Ai_Comment text that is 40 characters or fewer and written in easy English.
 4. IF the Ai_Host determines that the triggering Drawing is an Unsafe_Drawing, THEN THE Ai_Host SHALL NOT produce a comment about the content of that Drawing, and SHALL either produce no Ai_Comment or produce an Ai_Comment that changes the subject without describing the Drawing.
 5. THE Ai_Host SHALL base its comment only on the image content of the Drawing it is given, and SHALL NOT include any participant name, color, icon, geohash, room code, or other identifying value in the comment text.
 6. IF the Ai_Host call fails, times out, or is throttled, THEN THE system SHALL continue delivering the triggering Drawing to all participants unaffected, SHALL send no Ai_Comment, and SHALL NOT raise an error to the submitting participant.
 7. THE Ai_Host interface SHALL accept one Drawing's image data and SHALL return, for a successful call, a result containing the comment text, an indication of whether the Drawing was judged unsafe, and the recognized subject used by requirement 2.3, so that `Bot_Service` and the comment delivery can use the same call.
+8. WHILE the Game of a Room (Spec "room-modes") is `playing`, THE system SHALL NOT call the Ai_Host for that Room (neither Bedrock_Ai_Host nor Mock_Ai_Host), SHALL NOT claim an Ai_Slot for it, and SHALL NOT send `ai_comment` to its participants, whoever submitted the Drawing, because an Ai_Comment names what a Drawing shows, which would reveal the answer of a game. A Room whose Game is `lobby` or `finished`, and a Room without a Game, SHALL behave as in criteria 1 to 7, with the Ai_Call_Window and the Ai_Daily_Cap unchanged.
+9. IF an Ai_Host call began while the Game was not `playing` and has not returned when the Game becomes `playing`, THEN THE system SHALL discard its result and SHALL NOT send `ai_comment`; the Ai_Slot it claimed SHALL stay used.
 
 ---
 
@@ -163,6 +165,7 @@
 5. THE repository SHALL include property-based tests, each run at least 100 times, asserting that for any sequence of concurrent Ai_Slot claim attempts, at most one claim per Ai_Call_Window succeeds for one Room and at most Ai_Daily_Cap claims succeed per Utc_Day across all Rooms.
 6. THE repository SHALL include a property-based test, run at least 100 times, asserting that for any sequence of messages handled through the bot-enabled services, no `ServicePorts.send` call receives a connection ID that starts with `bot:`.
 7. THE repository SHALL include a repository-level test asserting that the main entry point of `packages/core` and the sources of `apps/web` do not reference the Prepared_Drawings data module, and that the local server and the Lambda handler obtain their `RoomService` only through the bot-enabled factory.
+8. THE repository SHALL include Vitest tests for requirement 3.8 and 3.9: while a Room's Game is `playing`, a Drawing of a human or of a Bot_Participant causes no Ai_Host call (a spy on Mock_Ai_Host and a fake Bedrock client both see 0 calls), no Ai_Slot claim and no `ai_comment`; a result that returns after the Game became `playing` is discarded; while the Game is `lobby` or `finished`, and in a Room without a Game, the Ai_Host works as before.
 
 ---
 

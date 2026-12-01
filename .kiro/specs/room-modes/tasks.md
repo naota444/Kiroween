@@ -2,9 +2,9 @@
 
 ## Overview
 
-部屋の作成時に5つのモード(`theme_contest`、`picture_chain`、`whats_this`、`story`、`find_the_one`)のどれかをランダムに割り当て、上の画面に目的を表示し、人が Start を押すと、その部屋で1回きりのミニゲームが始まるようにする。参加者が4人に満たないときは、ボットが加わって4人以上にする。文字入力は、`whats_this` の答えと `picture_chain` の言葉だけに許す。
+人が Start を押したときに、5つのモード(`theme_contest`、`picture_chain`、`whats_this`、`story`、`find_the_one`)のうち、そのときの人の参加者数(ボットは数えない)で遊べるものから、同じ確率でランダムに1つ決め、その部屋で1回きりのミニゲームが始まるようにする。`whats_this` は人が2人以上のときだけ選ばれ、ほかの4つは1人でも選ばれる。ロビーの間は、上の画面に「Start で遊ぶゲームが決まる」ことを出し、決まったあとに目的を表示する。参加者が4人に満たないときは、ボットが加わって4人以上にする。文字入力は、`whats_this` の答えと `picture_chain` の言葉だけに許す。ゲーム中は、AI 司会者(ai-host)のコメントを出さない。
 
-新しく書くのは、`packages/core` のモードと定数、ゲームの規則(純関数 `reduceGame`)、`GameService`、`RoomStore.updateGame`、新しいメッセージ、ボットの複数化とゲーム中の行動、`DynamoDbRoomStore` と `ConnectionStore` の属性、`apps/web` のバナー・役割ごとの下の画面・答えの入力・投票・拡大表示・流れるコメント・結果である。CDK の変更は要らない。
+新しく書くのは、`packages/core` のモードと定数(必要最低人数 `MIN_HUMANS` を含む)、ゲームの規則(純関数 `reduceGame`。`start` でモードを決める)、`GameService`、`RoomStore.updateGame`、新しいメッセージ、ボットの複数化とゲーム中の行動、ゲーム中の AI 司会者の停止、`DynamoDbRoomStore` と `ConnectionStore` の属性、`apps/web` のバナー・役割ごとの下の画面・答えの入力・投票・拡大表示・流れるコメント・結果である。CDK の変更は要らない。
 
 CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態を保つ。Windows では `npm` を `npm.cmd` で呼ぶ。
 
@@ -15,8 +15,8 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
 | 段階 | 内容                                                                                              | グループ |
 | ---- | ------------------------------------------------------------------------------------------------- | -------- |
 | 0    | 方針の更新(`product.md` の例外)                                                                 | 0        |
-| 1    | 土台: モードの割り当てと表示、`updateGame`、新しいメッセージ(受け取るだけ)、ボットを複数にする仕組み | 1        |
-| 2    | `GameService`、Start ボタン、`story`(文字なし。最初に動くゲーム)                                  | 2        |
+| 1    | 土台: モードの割り当てと表示(段階1は作成時に割り当てる実装。段階2のタスク 2.0 で、Start のときに決める形へ直す)、`updateGame`、新しいメッセージ(受け取るだけ)、ボットを複数にする仕組み | 1        |
+| 2    | モードの決定を Start のときへ移す(2.0)、`GameService`、Start ボタン、`story`(文字なし。最初に動くゲーム)、ゲーム中の AI 司会者の停止 | 2        |
 | 3    | `theme_contest` と `find_the_one`(描いて投票)                                                    | 3        |
 | 4    | `whats_this`(Comment の整形・制限・禁止語、拡大表示、流れるコメント、秘密の言葉)                 | 4        |
 | 5    | `picture_chain`(言葉の入力、しりとりの規則、結果の並び)                                          | 5        |
@@ -27,6 +27,8 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
 ### 前提
 
 - Spec「local-prototype」(`RoomService`、`RoomStore`、`MemoryRoomStore`、パーサー、画面)、Spec「aws-deploy」(`DynamoDbRoomStore`、`DynamoDbConnectionStore`、Lambda ハンドラー)、Spec「ai-host」(`BotService`、`bot-ports`、`BOT_DRAWINGS`)が、すべて `main` にある。この Spec は、それらに手を加える
+- **段階1の実装は、モードを部屋の作成時に決めている**(`pickRoomMode(random)`、`Room.roomMode`、`room_created.mode`、`toGameView(state, roomMode)`)。この方針は変わった: モードは Start のときに、人の数で遊べるものから決める(要件 1)。段階2の最初のタスク 2.0 で、`MIN_HUMANS` を足し、`Room.roomMode` を廃止して、モードを `game` の中に持つ形へ直す。段階1のタスク(1.1、1.5、1.6)は、完了のまま残し、直す点を各タスクに書き足した
+- **規則がまだない段階のモードを、Start で選ばない。** 選ぶ対象は `ENABLED_MODES`(規則が実装済みのモード)に絞る。段階2は `story` だけで、段階3、4、5で足し、段階5のあとに `ROOM_MODES` と同じになる。足し忘れは、5.5 のテストが検出する
 - **`RoomStore` に `updateGame` を足すと、`DynamoDbRoomStore` が typecheck で落ちる。** そのため、タスク 1.4 で interface、`MemoryRoomStore`、`DynamoDbRoomStore` を**同じタスク・同じコミット**で更新する(ai-host の `claimAiSlot` と同じやり方)
 - **`ClientMessage` に新しいメッセージを足すと、`RoomService` の `switch`(`never` の網羅検査)が落ちる。** そのため、タスク 1.2 で `RoomService` に、新しい4つのメッセージを `wrong_phase` で返す仮の分岐を入れる。タスク 2.3 で、`GameService` への配線に置き換える
 - **しりとりで使うボットの絵(`subject`)の頭文字が足りない**かもしれない。タスク 5.4 で調べる。足りなければ、絵を描き足すのは**チームの人の作業**で、ai-host のグループ 5 と同じ手順で行う
@@ -38,17 +40,18 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
 
 | #   | 必須のテスト                                                                                                              | タスク                | 満たす要件                      |
 | --- | ------------------------------------------------------------------------------------------------------------------------- | --------------------- | ------------------------------- |
-| ①   | モードの割り当てと、コマの段階の計算(Property 1、3)                                                                      | 1.1                   | 1.1、1.2、4.2                   |
+| ①   | モードの選び方(人が1人なら `whats_this` を選ばない、2人以上なら5つすべてが選ばれうる。Property 1)と、コマの段階の計算(Property 3) | 1.1、2.0、2.2 | 1.1、1.3、1.4、1.5、4.2、14.8 |
 | ②   | 新しいメッセージの往復と拒否(Property 17)                                                                                 | 1.2                   | 13.7                            |
 | ③   | `updateGame` の契約テスト(メモリと DynamoDB の両方。Property 13)                                                         | 1.4                   | 13.5、14.3                      |
-| ④   | 古い部屋が今までどおり動くこと(Property 18)                                                                               | 1.5、2.3              | 1.5、13.4                       |
+| ④   | 古い部屋が今までどおり動くこと(Property 18) | 1.5、2.0、2.3 | 1.8、13.4 |
 | ⑤   | 4つのゲームの規則の例示テストとプロパティテスト(Property 2〜10、14)                                                      | 2.1、3.1、4.3、5.2    | 2〜7                            |
 | ⑥   | `GameService` の CAS の衝突、連投制限、禁止語、場面と、モードによる拒否(Property 11、13)                                  | 2.2、4.4              | 3.1、8.1〜8.4                   |
-| ⑦   | 秘密の言葉が、出題者以外へ送られるメッセージに含まれないこと(Property 12)                                                | 4.4                   | 6.2、12.1〜12.3、14.2           |
+| ⑦   | 秘密の言葉が、出題者以外へ送られるメッセージ(`ai_comment` を含む)に含まれないこと(Property 12) | 4.4 | 6.2、12.1〜12.3、12.6、14.2 |
 | ⑧   | 識別が、ゲーム中に使い回されないこと(Property 15)                                                                         | 2.3                   | 3.7                             |
 | ⑨   | ボットの補充と行動の上限(Property 16)                                                                                     | 1.7、2.4              | 11.3〜11.9、14.5                |
 | ⑩   | 画面のテスト(リデューサー、役割ごとの下の画面、入力欄がある場面と無い場面、`CommentOverlay`、`prefers-reduced-motion`)  | 1.6、2.6、3.3、4.6、5.5 | 9、10、14.6、14.7             |
 | ⑪   | 実機での確認(手動)                                                                                                       | 6.3                   | 10.4、9                         |
+| ⑫   | ゲーム中は、AI 司会者を呼ばず、`ai_comment` も送らないこと(Property 19) | 2.4、2.5 | 11.10、12.6、14.9 |
 
 必須のテスト以外は、任意(`*`)にする。任意にするのは、6.4(ボットが `whats_this` で答える)だけである。
 
@@ -68,7 +71,8 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - `ROOM_MODES`、`RoomMode`、`MIN_PLAYERS`(4)、`COMMENT_MAX_CHARS`(20)、`COMMENT_INTERVAL_MS`(2,000)、`SKIP_AFTER_MS`(45,000)、`GAME_BOT_DELAY_MS`(500〜1,200)、`MAX_BOT_ACTIONS`(5)、`PANEL_LABELS`、`pickRoomMode(random)`、`panelLabelIndex(i, n)`(`floor(i * 4 / n)`)
     - テスト: Property 1(`random()` を等間隔に動かすと、5つが同じ数ずつ選ばれる。結果は `ROOM_MODES` のどれか)、Property 3(N が 4〜8 で、値が減らない。0 から 3 がすべて現れる。N = 4 では各値が1回。N = 5 は 0,0,1,2,3)
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
-    - _Requirements: 1.1, 1.2, 4.2_
+    - ※ 方針の変更(完了済みのタスクの記録): `pickRoomMode(random)` は、部屋の作成時に呼ぶ形で実装した。モードは Start のときに人の数で決める形になったので、タスク 2.0 で `pickRoomMode(random, humans)` と `MIN_HUMANS` に直す
+    - _Requirements: 1.3, 1.5, 4.2_
 
   - [x] 1.2 新しいメッセージとエラーコードを足す(契約。3人のレビュー対象)
     - 触るファイル: `packages/core/src/messages.ts`、`parser.ts`、`message-specs.ts`、`packages/core/README.md`(メッセージの表)、各 `*.test.ts`、`packages/core/src/room-service.ts`(仮の分岐と `ERROR_TEXT`)、`apps/web/src/error-messages.ts`
@@ -92,6 +96,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - DynamoDB: `RoomItem` に `roomMode?`、`game?`(Map。中に `version`)。`ConnectionItem` に `lastCommentAt?`。`updateGame` は1回の条件付き `UpdateItem`(条件: `#game.#version = :expected`、または `game` がなく `:expected = -1`)。属性名は `mode` を避ける(予約語の可能性)。古い項目(属性なし)は読める
     - 契約テストに追加: 同じ Version で2回書くと1回目だけ成功する(Property 13)、`not_found`、古い部屋への書き込み、`createRoom` で `roomMode` と `game` が保存される、`deleteExpired` で `game` も消える。**メモリと DynamoDB(既存のテスト用の偽物)の両方で同じテストを通す**。実際の DynamoDB での確認は opt-in(所有者に確認)
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
+    - ※ 方針の変更(完了済みのタスクの記録): `Room.roomMode` と DynamoDB の `roomMode` 属性は、タスク 2.0 で廃止する(モードは `game` の中に持つ)
     - _Requirements: 13.3, 13.4, 13.5, 13.9, 14.3_
 
   - [x] 1.5 `RoomService` で、モードを割り当て、`mode` と lobby の状態を送る
@@ -99,14 +104,16 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - `handleCreateRoom`: `pickRoomMode(this.random)` で `roomMode` を決め、`game: { phase: 'lobby', version: 0, involved: [] }` を持つ `Room` を作る。`room_created` に `mode`。`room_joined` に `mode`。絵の再送のあとで、`game` があれば `game_state`(`toGameView`)を、入室した人へ送る。`roomMode` が `null` の古い部屋は、`mode: null` を送り、`game_state` は送らない
     - テスト: 作成のたびにモードが付く(乱数を固定)、`room_created`/`room_joined` が同じ `mode`、2人目の入室でも同じ `mode`、`game_state` が lobby、古い部屋(`roomMode` なし)は今までどおり(Property 18)、`roomMode` が部屋の間は変わらないこと(Property 1 の後半)
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
-    - _Requirements: 1.1, 1.2, 1.3, 1.5, 2.1, 13.4_
+    - ※ 方針の変更(完了済みのタスクの記録): 作成時にモードを決めて `room_created.mode` に入れる部分は、タスク 2.0 で、「モードは決めない(`mode: null`)。`game` が `playing` か `finished` になってから `mode` を送る」に直す。`game_state` を送る条件も、`roomMode` と `game` の両方から、`game` だけに変わる
+    - _Requirements: 1.2, 1.6, 1.8, 2.1, 13.4_
 
   - [x] 1.6 画面: モードのバナーと、新しいメッセージの受け取り
     - 触るファイル: `apps/web/src/state/app-state.ts`、`app-state.test.ts`、`apps/web/src/labels.ts`、`apps/web/src/components/mode-banner.tsx`(新規)、`mode-banner.test.tsx`(新規)、`room-screen.tsx`、`room-screen.test.tsx`、`apps/web/src/styles/room.css`
     - `room.mode`、`room.game`(`GameView | null`)を足し、`room_created`、`room_joined`、`game_state` を処理する。`ModeBanner`: 上の画面のヘッダーの下に、モード名と一行の説明(英語)を出す。`mode` が `null` の部屋では出さない。バナーを足しても、上下の画面の比(要件 1.1。各 45〜55%)は変えない
     - テスト: 5つのモードのそれぞれの表示、`null` で出ないこと、リデューサーが `mode` と `game_state` を取り込むこと、既存のテストが通ること
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`。見た目は PC とスマホで目視する
-    - _Requirements: 1.4, 1.5_
+    - ※ 方針の変更(完了済みのタスクの記録): ロビーの間にモード名を出す部分は、タスク 2.6 で、「The game is chosen when someone presses Start」(モード名なし)に直す。`playing` と `finished` で、`game.mode` のモード名と説明を出す
+    - _Requirements: 1.7, 1.8_
 
   - [x] 1.7 ボットを複数にする仕組み
     - 触るファイル: `packages/core/src/bot-ports.ts`、`bot-service.ts`、`bot-ports.test.ts`、`bot-service.test.ts`(追記)
@@ -120,20 +127,33 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build`、`npm.cmd run synth -w infra` がルートで通ること。ローカルで、部屋を作ると上の画面にバナーが出て、2台目で入っても同じモードが出ること。古い部屋(`roomMode` なし)が今までどおり動くこと
     - この段階の PR を出す前に、`main` を取り込み、上の確認をやり直す
 
-- [ ] 2. 【段階2】`GameService`、Start、`story`
+- [ ] 2. 【段階2】モードの決定の修正、`GameService`、Start、`story`、ゲーム中の AI 司会者の停止
+  - [ ] 2.0 モードの決定を、部屋の作成時から Start のときへ移す(段階1の実装の修正。契約の変更。3人のレビュー対象)
+    - 前提: 段階1が `main` にあること。段階2の最初に行う(2.1 以降が、この形を前提にする)
+    - 触るファイル: `packages/core/src/room-modes.ts`、`room-modes.test.ts`、`messages.ts`、`parser.ts`、`packages/core/README.md`(メッセージの表)、`game/view.ts`、`game/view.test.ts`、`room-types.ts`、`room-store.ts`、`memory-room-store.ts`、`testing/room-store-contract.ts`、`room-service.ts`、`room-service.create.test.ts`、`room-service.join.test.ts` ほかの既存テスト、`backend/lambdas/src/dynamo-keys.ts`、`dynamodb-room-store.ts`、それぞれのテスト、`apps/web/src`(型の追従だけ)
+    - `room-modes.ts`: `MIN_HUMANS`(`whats_this` が 2、ほかの4つは 1)、`ENABLED_MODES`(規則が実装済みのモード。段階2は `['story']`)、`playableModes(humans, enabled = ENABLED_MODES)`、`pickRoomMode(random, humans, enabled = ENABLED_MODES)`(`MIN_HUMANS` を満たすモードから等確率で1つ。`humans` が 1 未満なら 1 として扱う)。`enabled` には、`MIN_HUMANS` が 1 のモードを必ず1つ以上入れる(選ぶ対象が空にならない)。`pickRoomMode(random)` を呼んでいる箇所をすべて直す
+    - 契約: `GameView.mode` を `RoomMode | null` にする(`lobby` は `null`)。パーサーは、`game_state` の `view.mode` の `null` を受け付ける。`room_created` と `room_joined` の `mode` は、型を変えない(`RoomMode | null`)。README の表を直す
+    - `toGameView(state)`: 第2引数の `roomMode` を外す。`lobby` は `mode: null`、`playing` と `finished` は状態の `mode`
+    - `Room.roomMode` を廃止する(型、`MemoryRoomStore`、`DynamoDbRoomStore` の `roomMode` 属性、契約テスト)。DynamoDB は、書かず、読んでも無視する(段階1の項目が残っていても読める)。古い部屋かどうかは、`game` がないことで見分ける
+    - `RoomService`: `handleCreateRoom` は、モードを決めず、`game`(lobby)だけを持つ `Room` を作る。`room_created.mode` は `null`。`room_joined.mode` は、`game` が `playing` か `finished` ならそのモード、それ以外は `null`。`game_state` を送る条件は、`game` があること(`roomMode` は見ない)
+    - `apps/web`: 型の追従だけ(`GameView.mode` が `null` になっても、typecheck が通るようにする)。バナーの表示は 2.6 で直す。2.0 から 2.6 までの間、ロビーでバナーは出ない
+    - テスト: `pickRoomMode` を乱数を固定して検査する(Property 1)。`enabled` に `ROOM_MODES` を渡し、`humans = 1` では、`random()` を 0 から 1 未満まで細かく動かしても `whats_this` が一度も選ばれず、ほかの4つが同じ数ずつ選ばれる。`humans = 2` から 8 では、5つすべてが同じ数ずつ選ばれる。`random()` が 0 のとき最初、1 に近いとき最後の候補になる。`enabled = ['story']` では必ず `story`。`humans` が 0 や負でも、空にならず、1 人として扱う。`MIN_HUMANS` は、`whats_this` だけが 2。作成した部屋の `room_created.mode` は `null` で、`game` は lobby。`room_joined.mode` は、lobby の間は `null`(2人目の入室でも)、`playing` と `finished` の部屋(保存先に直接置く)ではそのモード。`game` のない古い部屋は、今までどおり(`game_state` を送らない。Property 18)。`toGameView` の `mode`(lobby は `null`)、秘密を含まないこと、`MAX_MESSAGE_BYTES` に収まること(1.3 のテストを維持)。契約テスト(メモリと DynamoDB の両方): `createRoom` で `game` が保存される、`roomMode` 属性を持つ段階1の項目が読めて、無視される。パーサー: `view.mode` の `null` と5つのモードを受け付け、不正な値は `invalid_field`
+    - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`、`npm.cmd run synth -w infra`
+    - _Requirements: 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 13.1, 13.4, 14.8_
+
   - [ ] 2.1 ゲームの共通の入口と `story` の規則を作る
     - 触るファイル(新規): `packages/core/src/game/index.ts`(`reduceGame`)、`game/story.ts`、`game/story.test.ts`、`game/reduce.test.ts`
-    - `reduceGame(state, event, ctx)` の入口: lobby の `start`(順番を乱数で並べる。`involved` を設定する)、`skip`(`SKIP_AFTER_MS` の判定)、`left`(今の人が抜けたら進める。人が0人なら `finished`)の共通部分。`story`: コマ数 = 参加者数、順番に1コマずつ、`panelLabelIndex` で段階を付ける、飛ばしたコマは `null`、最後で `finished`
-    - テスト: 例示(4人、5人、8人。スキップ、退出)、Property 2(`start` は lobby のときだけ。`order` は参加者の並べ替え)、Property 4(1人が描くコマは高々1つ)、Property 14(抜けても進む。人が0人で `finished`)。時計と乱数は固定する
+    - `reduceGame(state, event, ctx)` の入口: lobby の `start`(人の数 `players.length - bots.length` を数え、`pickRoomMode(ctx.random, humans, ctx.enabledModes)` でモードを決め、順番を乱数で並べ、`involved` を設定し、決めたモードの規則の `start` へ進む。モードは `playing` の状態に入れる。`GameContext` に `enabledModes` を足す)、`skip`(`SKIP_AFTER_MS` の判定)、`left`(今の人が抜けたら進める。人が0人なら `finished`)の共通部分。`story`: コマ数 = 参加者数、順番に1コマずつ、`panelLabelIndex` で段階を付ける、飛ばしたコマは `null`、最後で `finished`
+    - テスト: 例示(4人、5人、8人。スキップ、退出)、モードの決定(人1人 + ボット3体の `start` では、`enabledModes` に `ROOM_MODES` を渡して乱数を細かく動かしても `whats_this` にならない。人2人では5つすべてが選ばれうる。ボットは数えない。`enabledModes = ['story']` では必ず `story`。決めたモードが `playing` と `finished` の状態に入り、途中で変わらない)、Property 2(`start` は lobby のときだけ。`order` は参加者の並べ替え。モードは、人の数で遊べるモードのどれか)、Property 4(1人が描くコマは高々1つ)、Property 14(抜けても進む。人が0人で `finished`)。時計と乱数は固定する
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
-    - _Requirements: 2.3, 2.4, 3.3, 3.4, 3.5, 3.6, 4.1, 4.2, 4.4, 4.5_
+    - _Requirements: 1.3, 1.4, 1.5, 2.3, 2.4, 3.3, 3.4, 3.5, 3.6, 4.1, 4.2, 4.4, 4.5_
 
   - [ ] 2.2 `GameService` を作る
     - 触るファイル(新規): `packages/core/src/game-service.ts`、`game-service.test.ts`。`packages/core/src/index.ts`
-    - `handle`(`game_start`、`game_skip`)、`gateDrawing`(`drawingId` を決めて CAS で状態を進め、`drawingId` を返す。ゲームがない・lobby・finished では `null`)、`onLeft`、`sendViewTo`。読む → `reduceGame` → `updateGame` → 送る。CAS が衝突したら、読み直して最大3回やり直す。3回負けたら `internal_error`。送信の失敗は、ほかの参加者への送信を止めない
-    - テスト(偽の `RoomStore` と偽の送信先): 開始、`wrong_phase`(lobby でない、45 秒より前のスキップ)、`invalid_field`(参加者でない)、2つの同時の更新で片方だけが成功して、負けた側が読み直すこと、3回の衝突で `internal_error`、`gateDrawing` が許されない絵を拒否して、保存も配信もしないこと
+    - `handle`(`game_start`、`game_skip`。`game_start` では、参加者から `players`(ボットを含む全員)と `bots`(接続 ID が `isBotConnectionId` を満たす参加者)を作って `start` を渡す。モードを選ぶ乱数と `enabledModes`(既定 `ENABLED_MODES`)は、`GameServiceOptions` で受け取り、`GameContext` に入れる)、`gateDrawing`(`drawingId` を決めて CAS で状態を進め、`drawingId` を返す。ゲームがない・lobby・finished では `null`)、`onLeft`、`sendViewTo`。読む → `reduceGame` → `updateGame` → 送る。CAS が衝突したら、読み直して最大3回やり直す。3回負けたら `internal_error`。送信の失敗は、ほかの参加者への送信を止めない
+    - テスト(偽の `RoomStore` と偽の送信先): 開始(決めたモードが、`game` に書かれ、`game_state` の `mode` で全員に届く)、モードの決定(乱数を固定し、`enabledModes` に `ROOM_MODES` を渡す: 人が1人 + ボット3体では、乱数がどんな値でも `whats_this` が選ばれない。人が2人 + ボット2体では、5つすべてが選ばれうる。ボットを数えない: 参加者が4人でも、人が1人なら `whats_this` にならない。決めたあと、どんなメッセージの列でも変わらない)、`wrong_phase`(lobby でない、45 秒より前のスキップ)、`invalid_field`(参加者でない)、2つの同時の更新で片方だけが成功して、負けた側が読み直すこと、3回の衝突で `internal_error`、`gateDrawing` が許されない絵を拒否して、保存も配信もしないこと
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
-    - _Requirements: 2.2, 2.3, 2.4, 2.5, 3.1, 3.2, 3.5_
+    - _Requirements: 1.3, 1.4, 1.5, 1.6, 2.2, 2.3, 2.4, 2.5, 3.1, 3.2, 3.5, 14.8_
 
   - [ ] 2.3 `RoomService` を `GameService` につなぐ
     - 触るファイル: `packages/core/src/room-service.ts`、`room-service.game.test.ts`(新規)、`room-service.create.test.ts` ほかの既存テスト(必要なら)
@@ -143,30 +163,33 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 2.6, 2.7, 3.2, 3.7, 13.4_
 
-  - [ ] 2.4 ボットを、ゲームに参加させる(`story`)
-    - 触るファイル: `packages/core/src/bot-service.ts`、`game/bot-brain.ts`(新規)、`game/bot-brain.test.ts`(新規)、`bot-service.game.test.ts`(新規)
+  - [ ] 2.4 ボットを、ゲームに参加させる(`story`)。ゲーム中は AI 司会者を止める
+    - 触るファイル: `packages/core/src/bot-service.ts`、`game/bot-brain.ts`(新規)、`game/bot-brain.test.ts`(新規)、`bot-service.game.test.ts`(新規)、`bot-service.ai-host.test.ts`(新規)
     - `game_start` を受けたら、`RoomService` に渡す前に、`ensureBotsAtLeast(roomId, MIN_PLAYERS)`。`RoomService` の処理のあと、`playing` の部屋で `nextBotAction`(純関数)が行動を返したら、`scheduleDelay` で `GAME_BOT_DELAY_MS` ののちに、人と同じ `roomService.handleMessage` で実行し、終わったら、もう一度見る。1つのメッセージにつき、`MAX_BOT_ACTIONS` 回まで。`playing` の間は、人の絵にボットが返さない(`lobby` と `finished` は今までどおり)
     - `nextBotAction`(`story`): 自分の番なら、事前の絵を1枚選んで描く
+    - **ゲーム中の AI 司会者の停止**(要件 11.10、ai-host の要件 3.8、3.9): AI 司会者を呼ぶ唯一の場所 `askAiHost` の最初で、`store.getRoomById` で部屋を読み、`game?.phase === 'playing'` なら、PNG の検査も `claimAiSlot` も `aiHost.comment` も行わず、`null`(主題なし)を返す。人の絵のあとも、ボットの絵(ゲームの行動を含む)のあとも、同じ入口を通る。`sendAiComment` は、送る直前に読み直した部屋が `playing` なら、送らずに捨てる(呼び出しの途中でゲームが始まった場合。使った枠は戻さない)。`lobby`、`finished`、`game` のない古い部屋は、今までどおり(部屋ごとの 20 秒と1日の上限もそのまま)
+    - テスト(AI 司会者。`bot-service.ai-host.test.ts`): `MockAiHost` と偽の Bedrock クライアントの両方に、呼び出しの記録を付ける。`playing` の部屋で、人の絵、ボットの絵(`nextBotAction` の行動)を送っても、`aiHost.comment`、`claimAiSlot`、`ai_comment` が 0 回(Property 19)。`lobby` で始まった呼び出しが、`playing` になったあとに返っても、`ai_comment` が送られない。`lobby`、`finished`、`game` のない部屋では、今までどおり呼ばれ、`ai_comment` が届く(20 秒の間隔と1日の上限も守る。ai-host の既存のテストが通る)
     - テスト(手動のスケジューラー): Property 16(4人に補充、行動は 5 回以下)、人の絵のあとにボットが続けて描いて物語が完成する、`playing` の間は人の絵に返信しない、`lobby` では今までどおり返す、人が全員退出したらボットが全員消える
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
-    - _Requirements: 11.3, 11.5, 11.6, 11.7, 11.8, 11.9, 14.5_
+    - _Requirements: 11.3, 11.5, 11.6, 11.7, 11.8, 11.9, 11.10, 12.6, 14.5, 14.9_
 
   - [ ] 2.5 `local-server` と Lambda に配線する
     - 触るファイル: `packages/core/src/bot-services.ts`(工場)、`apps/local-server/src/server.ts`、`server.test.ts`、`backend/lambdas/src/handler.ts`、`index.ts`、`handler.test.ts`
     - 工場で `GameService` を作り、`RoomService` と `BotService` に渡す。`local-server` と Lambda は、同じ工場を使う。Lambda では、ボットの待ちの合計(5 × 1.2 秒)が、タイムアウト(15 秒)に収まることを、`sleep` を差し替えたテストで確かめる。`local-server` のログに、`comment_submit` の本文が出ないこと(今のログは type とバイト数だけ)をテストで固定する
-    - テスト: `local-server` で、人1人 + ボットで `story` が完成する(統合テスト。`ws` のクライアント)、Lambda ハンドラーの回帰
+    - テスト: `local-server` で、人1人 + ボットで `story` が完成する(統合テスト。`ws` のクライアント)。そのとき、ロビーの間の `room_created` と `room_joined` の `mode` は `null` で、`game_state`(Start のあと)の `mode` が `story`。ゲーム中(`playing`)は、絵を送っても `ai_comment` が届かず、`MockAiHost` が呼ばれない。ゲームが `finished` になったあとは、絵を送ると、今までどおり `ai_comment` が届く。Lambda ハンドラーの回帰(`game_start` のあと、`playing` の間に AI 司会者が呼ばれないことを含む)
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`、`npm.cmd run synth -w infra`
-    - _Requirements: 13.6, 3.6_
+    - _Requirements: 1.2, 1.6, 3.6, 11.10, 13.6, 14.9_
 
   - [ ] 2.6 画面: Start、役割ごとの下の画面、`story` の進行と結果
-    - 触るファイル: `apps/web/src/game/role.ts`(新規)、`role.test.ts`、`apps/web/src/components/game-panel.tsx`(新規)、`story-result.tsx`(新規)、`room-screen.tsx`、`apps/web/src/state/app-state.ts`、`labels.ts`、`styles/room.css`、各テスト
+    - 触るファイル: `apps/web/src/game/role.ts`(新規)、`role.test.ts`、`apps/web/src/components/game-panel.tsx`(新規)、`story-result.tsx`(新規)、`mode-banner.tsx`、`mode-banner.test.tsx`、`room-screen.tsx`、`apps/web/src/state/app-state.ts`、`labels.ts`、`styles/room.css`、各テスト
+    - `ModeBanner`(1.6 で作ったもの)を直す(要件 1.7、1.8): `game` が lobby のときは、「The game is chosen when someone presses Start」(英語。モード名は出さない)。`playing` と `finished` のときは、`game.mode` のモード名と一行の説明(英語)。`game` がない古い部屋では出さない。モードは `game.mode` を正とし、`room.mode` は使わない(`game_state` が届く前は、バナーを出さない)。バナーを足しても、上下の画面の比(各 45〜55%)は変えない
     - `roleOf(view, you)`(`drawer` / `answerer` / `voter` / `waiting` / `spectator` / `lobby` / `finished`)。`GamePanel`: lobby は、キャンバスと Start ボタン。`drawer` は、既存のキャンバスとツールバー(コマの段階の名前を出す)。`waiting` と `spectator` は、状況の表示(待っている人の名札)。スキップは `skipAvailableAt` 以降だけ出す。`finished` は、キャンバス(自由な描画)と、結果(コマを順番に並べ、段階の名前を付ける。飛ばしたコマは空き)
-    - テスト: `roleOf` の全部の場合、役割ごとの下の画面、Start は lobby だけ、スキップの出る条件、結果の並び、文字入力欄が無いこと
+    - テスト: `roleOf` の全部の場合、役割ごとの下の画面、Start は lobby だけ、スキップの出る条件、結果の並び、文字入力欄が無いこと。バナー: lobby ではモード名が出ず Start の案内が出ること、`playing` と `finished` では5つのモードそれぞれの名前と説明が出ること、`game` がなければ何も出ないこと
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`。見た目は PC とスマホで目視する
-    - _Requirements: 2.1, 4.3, 4.6, 4.7, 10.1, 10.2, 10.3, 10.5_
+    - _Requirements: 1.6, 1.7, 1.8, 2.1, 4.3, 4.6, 4.7, 10.1, 10.2, 10.3, 10.5_
 
   - [ ] 2.7 チェックポイント(段階2)
-    - 5つの確認コマンド(1.8 と同じ)が通ること。ローカルで、1台 + ボットで `story` を最後まで遊べること。2台で、順番に描けること。途中で1人が抜けても進むこと。段階2の PR を出す前に、`main` を取り込み、確認をやり直す
+    - 5つの確認コマンド(1.8 と同じ)が通ること。ローカルで、1台 + ボットで `story` を最後まで遊べること。部屋を作ったあと、ロビーの間は「The game is chosen when someone presses Start」が出て、Start のあとにモード名が出ること。ゲーム中は絵を送っても AI のコメントが出ず、ゲームが終わると出ること。2台で、順番に描けること。途中で1人が抜けても進むこと。段階2の PR を出す前に、`main` を取り込み、確認をやり直す
     - 段階2の PR をマージしたあとは、デプロイしてよい(要件のとおり、`story` が動くため)。デプロイは、所有者に確認してから行う
 
 - [ ] 3. 【段階3】描いて投票(`theme_contest`、`find_the_one`)
@@ -186,7 +209,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
 
   - [ ] 3.3 画面: お題の表示、拡大表示、投票、結果
     - 触るファイル: `apps/web/src/components/enlarged-drawing.tsx`(新規)、`vote-result.tsx`(新規)、`shared-board.tsx`、`game-panel.tsx`、`app-state.ts`、各テスト、`styles/board.css`
-    - 共有ボードの絵をタップすると拡大して、閉じられる。`voter` のときは、拡大表示から投票できる。お題または条件を、全員に見せる。投票の進み(`cast / needed`)を出す。結果は、勝者の名札と票数
+    - 共有ボードの絵をタップすると拡大して、閉じられる。`voter` のときは、拡大表示から投票できる。お題または条件を、全員に見せる。投票の進み(`cast / needed`)を出す。結果は、勝者の名札と票数。画面が整ったら、`ENABLED_MODES` に `theme_contest` と `find_the_one` を足す(ここから、Start で選ばれる)。テスト: `ENABLED_MODES` が `story`、`theme_contest`、`find_the_one` になること
     - テスト: 拡大と閉じる、投票のボタンが `voter` だけに出ること、自分の絵には出ないこと、結果の表示、文字入力欄が無いこと
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`。見た目は PC とスマホで目視する
     - _Requirements: 5.7, 5.8, 9.2, 10.6_
@@ -219,9 +242,9 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
   - [ ] 4.4 `GameService` の Comment と、秘密の扱い
     - 触るファイル: `packages/core/src/game-service.ts`、`game-service.comment.test.ts`(新規)、`game-service.secret.test.ts`(新規)、`apps/local-server/src/server.test.ts`
     - `comment_submit`: モードと場面の検査(`wrong_phase`)→ 連投制限(`ConnectionState.lastCommentAt`。受け付けたときだけ更新。`rate_limited`)→ 整形と長さ(`invalid_field`)→ 禁止語(`comment_blocked`。配信しない、保存しない、ログに出さない)→ `reduceGame`。間違いは状態を変えず、全員へ `comment_added`。正解は CAS で書く。`game_secret` は、出題者の接続だけへ送る。`sendViewTo` は、途中参加者に秘密を渡さない
-    - テスト(手動の時計): Property 11(2,000 ミリ秒の境目。拒否は記録を更新しない)、禁止語、モードと場面による拒否(`whats_this` と `picture_chain` 以外)、2人の同時の正解で1人だけが勝つ(Property 13 の一部)、**Property 12**(ゲームの進行を再現し、出題者以外の接続へ送られたすべてのメッセージの JSON に、秘密の言葉も Alias も含まれない。途中参加者も含む)、`local-server` のログに本文が出ない
+    - テスト(手動の時計): Property 11(2,000 ミリ秒の境目。拒否は記録を更新しない)、禁止語、モードと場面による拒否(`whats_this` と `picture_chain` 以外)、2人の同時の正解で1人だけが勝つ(Property 13 の一部)、**Property 12**(ゲームの進行を再現し、出題者以外の接続へ送られた、`ai_comment` を含むすべてのメッセージの JSON に、秘密の言葉も Alias も含まれない。途中参加者も含む。AI 司会者の偽物が、秘密の言葉をそのままコメントとして返すようにして、それでも漏れないこと、つまりゲーム中に `ai_comment` が送られないことも確かめる)、`local-server` のログに本文が出ない
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
-    - _Requirements: 6.4, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 12.1, 12.2, 12.3, 14.2, 14.4_
+    - _Requirements: 6.4, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 12.1, 12.2, 12.3, 12.6, 14.2, 14.4_
 
   - [ ] 4.5 ボットの出題
     - 触るファイル: `packages/core/src/game/bot-brain.ts`、`bot-drawing-picker.ts`、各テスト
@@ -233,6 +256,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
   - [ ] 4.6 画面: 答えの入力、流れるコメント、自動の拡大、結果
     - 触るファイル(新規): `apps/web/src/components/answer-bar.tsx`、`comment-overlay.tsx`、`scores-result.tsx`、各 `*.test.tsx`。`enlarged-drawing.tsx`、`game-panel.tsx`、`app-state.ts`、`index.html`、`styles/*.css`、既存のテスト(3つ)
     - `AnswerBar`: `<input type="text">`(`maxLength` は 20、`font-size: 16px`)と送信ボタン。送ったあとの2秒は、送信ボタンを無効にする。`textarea` と `contenteditable` は使わない。答える人(出題者以外)の下の画面は、キャンバスの代わりに `AnswerBar` だけにする(キーボードで画面の高さが縮むため)。`CommentOverlay`: 右から左へ約6秒、4つのレーン、同時に6つまで、`pointer-events: none`、`prefers-reduced-motion` では静止した一覧。本文は、必ずテキストとして出す。推測の場面で、今の絵を自動で拡大する。ラウンドの終わりに、答えと正解者を出す。結果は、点数と勝者
+    - 画面が整ったら、`ENABLED_MODES` に `whats_this` を足す(ここから、人が2人以上のときの Start で選ばれる)。テスト: `ENABLED_MODES` が `picture_chain` 以外の4つになること
     - 「入力欄がない」ことを確認する既存の3つのテストを、「`whats_this` と `picture_chain` の答えの場面以外にはない」に直す。ソースに `dangerouslySetInnerHTML` がないことの検査を足す
     - 実機で、キーボードが出たときの送信ボタンの見え方を確かめる(`interactive-widget=resizes-content` を試す。6.3 でも確認する)
     - テスト: 入力欄がある場面と無い場面の全部、長さの上限、送信後2秒の無効、`CommentOverlay`(偽の時計。6つを超える分は出ない)、`prefers-reduced-motion`、拡大の自動と閉じる
@@ -280,7 +304,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
 
   - [ ] 5.5 画面: しりとりの進行と結果
     - 触るファイル: `apps/web/src/components/answer-bar.tsx`、`game-panel.tsx`、`chain-result.tsx`(新規)、`app-state.ts`、`labels.ts`、各テスト
-    - 言葉を答える人には、`AnswerBar`(4.6 と同じ)と、「Draw something that starts with X」の案内(`hint` があるとき)。`invalid_word` の文言。結果は、絵と言葉を交互に並べる
+    - 言葉を答える人には、`AnswerBar`(4.6 と同じ)と、「Draw something that starts with X」の案内(`hint` があるとき)。`invalid_word` の文言。結果は、絵と言葉を交互に並べる。画面が整ったら、`ENABLED_MODES` に `picture_chain` を足す。このとき `ENABLED_MODES` が `ROOM_MODES` と同じ5つになることを、`room-modes.test.ts` のテストで固定する(足し忘れを検出する)
     - テスト: 案内の表示、`AnswerBar` が言葉の場面だけにあること、結果の並び、`invalid_word` の表示
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`。見た目は PC とスマホで目視する
     - _Requirements: 7.4, 7.6, 10.2_
@@ -291,25 +315,25 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
 - [ ] 6. 【段階6】仕上げ
   - [ ] 6.1 `docs/judges.md` に、モードの説明を足す
     - 触るファイル: `docs/judges.md`(英語)
-    - 5つのモードの遊び方と、1人(1台)でボットと遊ぶ方法、テキストが使われる場面と制限(20 文字、2 秒に1回、禁止語)
+    - 5つのモードの遊び方と、1人(1台)でボットと遊ぶ方法、テキストが使われる場面と制限(20 文字、2 秒に1回、禁止語)。モードは Start を押したときに決まること。人が1人のときは `whats_this`(人が2人以上必要)が出ず、2人以上のときは5つのどれかが出ること。ゲーム中は AI のコメントが出ないこと
     - 完了の確認: `npm.cmd run lint`(Prettier)
     - _Requirements: 15.3_
 
   - [ ] 6.2 ai-host の Spec に、ボットの複数化を追記する(Spec の修正。別のコミット)
     - 触るファイル: `.kiro/specs/ai-host/requirements.md`、`design.md`
-    - 要件 1(ボットは1体)と Property 1・2 に、「ゲーム開始時に、4人以上になるまで複数」を足す。`botConnectionId` の形、`playing` の間は人の絵に返さないことを書く
+    - 要件 1(ボットは1体)と Property 1・2 に、「ゲーム開始時に、4人以上になるまで複数」を足す。`botConnectionId` の形、`playing` の間は人の絵に返さないことを書く。ゲーム中の AI 司会者の停止は、requirements.md に、要件 3.8、3.9、7.8 として足し済み(room-modes の Spec の修正と同じコミット)。ここでは `design.md` に、`askAiHost` の門と、呼び出しの途中で `playing` になった結果を捨てることを書く(room-modes の design の「8. ボット」と同じ内容)
     - 完了の確認: `npm.cmd run lint`(Prettier)
     - _Requirements: 15.4_
 
   - [ ] 6.3 実機で確認する(手動。コーディングのタスクではない)
-    - iPhone で、答えの入力欄にキーボードが出ても、送信ボタンが隠れないこと。拡大表示と流れるコメント。2台で `whats_this` を1回。1台(ボット込み)で5つのモードを1回ずつ。位置情報を許可しない端末でも遊べること
-    - **完了の条件**: 1台の端末で、5つのモードがそれぞれ最後まで遊べること。2台で、`whats_this` の答えが相手の絵の上に流れること
+    - iPhone で、答えの入力欄にキーボードが出ても、送信ボタンが隠れないこと。拡大表示と流れるコメント。2台で `whats_this` を1回。1台(ボット込み)で、`whats_this` 以外の4つのモードを1回ずつ(人が1人のときは `whats_this` が選ばれない)。ロビーで「The game is chosen when someone presses Start」が出て、Start のあとにモード名が出ること。ゲーム中は AI のコメントが出ないこと。位置情報を許可しない端末でも遊べること
+    - **完了の条件**: 1台の端末で、`whats_this` 以外の4つのモードがそれぞれ最後まで遊べること。2台で、`whats_this` の答えが相手の絵の上に流れること
     - _Requirements: 9.1, 9.2, 9.3, 10.4_
 
   - [ ]\* 6.4 ボットが `whats_this` で答える(任意)
     - 触るファイル: `packages/core/src/game/bot-brain.ts`、`bot-service.ts`、テスト
     - 人の出題者の番に、ボットが、AI 司会者(`AiHost`)が読み取った主題で答える。枠(`claimAiSlot`)が取れないときは、間違った答えを送る。実際の Bedrock の呼び出しは、所有者に確認してから
-    - この Spec の範囲外(後続)。やる場合は、先に design を直す(別のコミット)
+    - この Spec の範囲外(後続)。やる場合は、先に design を直す(別のコミット)。ボットが答えられるようになれば、`MIN_HUMANS.whats_this` を 1 に下げて、1人でも `whats_this` を試せる(その場合は、先に要件 1.1 と design を直す)
     - _Requirements: (範囲外)_
 
   - [ ] 6.5 最終チェックポイント
@@ -320,7 +344,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
 
 - 各タスクは、1つ終えるごとに、チェックが通ってコミットできる大きさにしてある。コミットの手順は `.kiro/steering/git.md` に従う(チェックが通ったら、先に `tasks.md` でそのタスクを完了にして、変更を指定したファイルだけ `git add` してコミット。1行目は英語で `Task <番号>: <要約>`)
 - 画面のタスクでは、設計書を先に出して承認をもらってから実装する(`implementation-workflow.md`)。サーバー側のタスクも、同じ
-- `GameData` の保存には、`mode` を避けた属性名 `roomMode` を使う(DynamoDB の予約語の可能性があるため)
+- モードは `game`(`GameData`)の中に持つ。段階1で足した `Room.roomMode` と DynamoDB の `roomMode` 属性は、タスク 2.0 で廃止する(書かない。読んでも無視する)
 - 範囲外: 部屋の目的の変更、ゲームのやり直し、複数ラウンド制、AI による判定、常駐のタイマー、「ん」で終わると負けなどの細かい規則、部屋の一覧へのモードの表示
 
 ## Task Dependency Graph
@@ -333,19 +357,20 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     { "id": 2, "tasks": ["1.4", "1.6"] },
     { "id": 3, "tasks": ["1.5"] },
     { "id": 4, "tasks": ["1.8"] },
-    { "id": 5, "tasks": ["2.1"] },
-    { "id": 6, "tasks": ["2.2"] },
-    { "id": 7, "tasks": ["2.3", "2.4", "2.6"] },
-    { "id": 8, "tasks": ["2.5"] },
-    { "id": 9, "tasks": ["2.7"] },
-    { "id": 10, "tasks": ["3.1", "4.1", "5.1"] },
-    { "id": 11, "tasks": ["3.2", "3.3", "4.2", "4.3"] },
-    { "id": 12, "tasks": ["3.4", "4.4", "4.5", "5.2"] },
-    { "id": 13, "tasks": ["4.6", "4.7", "5.3", "5.4"] },
-    { "id": 14, "tasks": ["4.8", "5.5"] },
-    { "id": 15, "tasks": ["5.6", "6.1", "6.2"] },
-    { "id": 16, "tasks": ["6.3", "6.4"] },
-    { "id": 17, "tasks": ["6.5"] }
+    { "id": 5, "tasks": ["2.0"] },
+    { "id": 6, "tasks": ["2.1"] },
+    { "id": 7, "tasks": ["2.2"] },
+    { "id": 8, "tasks": ["2.3", "2.4", "2.6"] },
+    { "id": 9, "tasks": ["2.5"] },
+    { "id": 10, "tasks": ["2.7"] },
+    { "id": 11, "tasks": ["3.1", "4.1", "5.1"] },
+    { "id": 12, "tasks": ["3.2", "3.3", "4.2", "4.3"] },
+    { "id": 13, "tasks": ["3.4", "4.4", "4.5", "5.2"] },
+    { "id": 14, "tasks": ["4.6", "4.7", "5.3", "5.4"] },
+    { "id": 15, "tasks": ["4.8", "5.5"] },
+    { "id": 16, "tasks": ["5.6", "6.1", "6.2"] },
+    { "id": 17, "tasks": ["6.3", "6.4"] },
+    { "id": 18, "tasks": ["6.5"] }
   ]
 }
 ```
