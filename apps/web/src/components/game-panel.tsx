@@ -121,11 +121,13 @@ export function GamePanel({
   return (
     <div className="status-panel">
       <p className="status-panel__text">
-        {role === 'voter'
-          ? LABELS.tapToVote
-          : role === 'spectator'
-            ? LABELS.watching
-            : LABELS.waitingFor}
+        {game.step === 'judging'
+          ? LABELS.judging
+          : role === 'voter'
+            ? LABELS.tapToVote
+            : role === 'spectator'
+              ? LABELS.watching
+              : LABELS.waitingFor}
       </p>
       {role === 'voter' ? null : (
         <div className="status-panel__tags">

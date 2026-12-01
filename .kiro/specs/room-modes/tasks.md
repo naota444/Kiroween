@@ -248,6 +248,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 5.9, 5.10, 5.11, 5.12, 5.13, 11.6, 12.6_
   - [ ] 3.8 画面と確認
+    - ※ 確認コマンド(lint、typecheck、test、build、synth)は、1つずつ順に実行して、すべて通った(1248 件)。画面での確認(2つのタブで 	heme_contest を最後まで。Mock の審査員が勝者を1人選ぶ)は、所有者が行う。本物の Bedrock での確認は、CONFIRM_BEDROCK=yes AWS_REGION=<Region> npx tsx tests/smoke/bedrock-judge.ts(呼び出しは2回まで。実行していない)。
     - 触るファイル: `apps/web/src/components/game-panel.tsx`、`room-screen.tsx`、`vote-result.tsx`、`labels.ts`、各テスト
     - `judging` の間は全員に「The AI judge is deciding…」(スキップが使えるときは、ボタンも)。結果は、勝者の名札に「AI judge's pick」と reason(React のテキストだけ)。`judge` が `null` のときは今までどおり
     - テスト: 待ちの表示、結果の表示、`judge = null` のときの表示、reason が HTML として解釈されないこと

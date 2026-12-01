@@ -369,3 +369,27 @@
   opacity: 0.6;
   font-style: italic;
 }
+
+/* AI 審査員の選び(同点のとき) */
+.vote-result__judge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 8px;
+  margin: 4px 0 8px;
+}
+.vote-result__badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fff3c4;
+  color: #5a4300;
+  font-size: 12px;
+  font-weight: 700;
+}
+.vote-result__reason {
+  flex-basis: 100%;
+  text-align: center;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}

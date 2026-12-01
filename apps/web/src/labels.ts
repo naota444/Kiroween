@@ -28,6 +28,7 @@ export const LABELS = {
   drawStartsWith: 'Draw something that starts with',
   tapToVote: 'Tap a drawing in the upper screen, then vote.',
   votes: 'Votes',
+  judging: 'The AI judge is deciding\u2026',
   vote: 'Vote for this',
   close: 'Close',
   enlargedDrawing: 'Enlarged drawing',
