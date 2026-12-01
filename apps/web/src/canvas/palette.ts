@@ -13,8 +13,8 @@ export const PEN_COLORS = [
 ] as const;
 export type PenColor = (typeof PEN_COLORS)[number];
 
-/** Stroke widths in pixels: [thin, thick] */
-export const WIDTHS = [4, 10] as const;
+/** Stroke widths in pixels: [thin, thick, extra thick] */
+export const WIDTHS = [4, 10, 20] as const;
 export type PenWidth = (typeof WIDTHS)[number];
 
 /** White background colour */

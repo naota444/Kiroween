@@ -58,6 +58,38 @@ describe('PadEngine', () => {
     expect(width).toBe(10); // index 1 = thick
   });
 
+  it('極太(3番目の太さ)は 20px で、ペンも消しゴムも同じ太さで描く', () => {
+    const r = makeRenderer();
+    const engine = new PadEngine(r, W, H);
+
+    engine.set('pen', 0, 2);
+    engine.pointerDown(100, 100);
+    engine.pointerUp();
+    engine.set('eraser', 0, 2);
+    engine.pointerDown(200, 200);
+    engine.pointerUp();
+
+    const dots = (r.drawDot as ReturnType<typeof vi.fn>).mock.calls;
+    expect(dots[0]![3]).toBe(20);
+    expect(dots[1]![3]).toBe(20);
+  });
+
+  it('太さは細い順に 4、10、20 の3種類', () => {
+    const r = makeRenderer();
+    const engine = new PadEngine(r, W, H);
+    const widths: number[] = [];
+
+    for (const widthIndex of [0, 1, 2]) {
+      engine.set('pen', 0, widthIndex);
+      engine.pointerDown(100, 100);
+      engine.pointerUp();
+    }
+    for (const call of (r.drawDot as ReturnType<typeof vi.fn>).mock.calls) {
+      widths.push(call[3] as number);
+    }
+    expect(widths).toEqual([4, 10, 20]);
+  });
+
   it('消しゴムは白色で描画される', () => {
     const r = makeRenderer();
     const engine = new PadEngine(r, W, H);

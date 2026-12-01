@@ -92,17 +92,18 @@
   gap: 4px;
 }
 
+/* 太さのボタンは幅を詰める。高さは 44px のまま(押しやすさのため) */
 .toolbar__tool {
-  min-width: 40px;
-  padding: 0 6px;
+  min-width: 36px;
+  padding: 0 4px;
   font-size: 11px;
 }
 
 /* 文字のボタンは詰めて、幅360pxの端末でも1行に収める */
 .toolbar__eraser,
 .toolbar__clear {
-  min-width: 44px;
-  padding: 0 4px;
+  min-width: 40px;
+  padding: 0 3px;
   font-size: 10px;
   letter-spacing: 0;
 }
@@ -121,8 +122,9 @@
 
 .toolbar__send {
   flex: 1;
-  min-width: 96px;
+  min-width: 64px;
   max-width: 140px;
+  padding: 0 8px;
 }
 
 /*

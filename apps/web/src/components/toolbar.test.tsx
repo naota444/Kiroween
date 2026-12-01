@@ -21,9 +21,9 @@ function render(overrides: Partial<Parameters<typeof Toolbar>[0]> = {}): string 
 }
 
 describe('Toolbar', () => {
-  it('太さ2種類、消しゴム、全消し、送信のボタンがある', () => {
+  it('太さ3種類、消しゴム、全消し、送信のボタンがある', () => {
     const html = render();
-    expect(html.match(/toolbar__width-sample/g)).toHaveLength(2);
+    expect(html.match(/toolbar__width-sample/g)).toHaveLength(3);
     expect(html).toContain('Erase');
     expect(html).toContain('Clear');
     expect(html).toContain('Send');
@@ -37,6 +37,20 @@ describe('Toolbar', () => {
     const html = render({ tool: 'pen', widthIndex: 1 });
     expect(html.match(/toolbar__tool--active/g)).toHaveLength(1);
     expect(html).toMatch(/aria-label="width 10" aria-pressed="true"/);
+  });
+
+  it('極太(20)を選ぶと、極太のボタンだけに active が付く', () => {
+    const html = render({ tool: 'pen', widthIndex: 2 });
+    expect(html.match(/toolbar__tool--active/g)).toHaveLength(1);
+    expect(html).toMatch(/aria-label="width 20" aria-pressed="true"/);
+  });
+
+  it('太さの見本は、実際の線の太さに合わせた四角になる', () => {
+    const html = render();
+    // 細 4px、太 10px、極太 20px。見本はそれぞれ +2px で、ボタンの中に収まる大きさ
+    expect(html).toContain('width:6px;height:6px');
+    expect(html).toContain('width:12px;height:12px');
+    expect(html).toContain('width:22px;height:22px');
   });
 
   it('消しゴムを選ぶと、消しゴムだけに active が付く', () => {

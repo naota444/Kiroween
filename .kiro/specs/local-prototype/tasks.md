@@ -472,7 +472,7 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`。見た目は PC とスマホで目視する
     - _Requirements: 1.1, 1.2, 2.1, 2.9_
 
-  - [ ] 6.5 太い線(極太)を足す
+  - [x] 6.5 太い線(極太)を足す
     - 触るファイル: `apps/web/src/canvas/palette.ts`、`apps/web/src/components/toolbar.tsx`、`apps/web/src/styles/room.css`、各テスト
     - 太さを `[4, 10, 20]` の3種類にする(極太は 20px)。ツールバーは `WIDTHS` を並べているので、ボタンが1つ増える。390px 幅でツールバーが1行に収まるように、ボタンの幅を詰める
     - テスト: 太さのボタンが3つあること、選んだ太さだけが強調されること、既存のテストが通ること(太さが2つ前提のテストは3つに直す)
