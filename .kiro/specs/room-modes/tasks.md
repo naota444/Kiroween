@@ -166,7 +166,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 1.3, 1.4, 1.5, 1.6, 2.2, 2.3, 2.4, 2.5, 2.8, 3.1, 3.2, 3.5, 11.3, 14.8_
 
-  - [ ] 2.3 `RoomService` を `GameService` につなぐ
+  - [x] 2.3 `RoomService` を `GameService` につなぐ
     - 触るファイル: `packages/core/src/room-service.ts`、`room-service.game.test.ts`(新規)、`room-service.create.test.ts` ほかの既存テスト(必要なら)
     - 1.2 の仮の分岐を、`GameService.handle` への配線に置き換える。`handleDrawingSubmit`: 既存の検査のあとで `gateDrawing`。`wrong_phase` なら、エラーを返して、保存も配信もしない。`drawingId` があれば、それで `appendDrawing` する。`leaveRoom` のあとで `onLeft`。`pickIdentity` に渡す `taken` に `game.involved` を足す。`GameService` を渡さない構成(既存のテスト)でも、今までどおり動く
     - 入室した人が、`playing` の部屋では Spectator になる(操作は `wrong_phase`)
