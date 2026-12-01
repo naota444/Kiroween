@@ -52,8 +52,8 @@ describe('GamePanel', () => {
     const html = render(storyView(4, 2), KEYS[2], 0);
     expect(html).toContain('<canvas');
     expect(html).toContain('Your turn');
-    expect(html).toContain('3/4');
-    expect(html).toContain('Twist');
+    // お題が出る。コマの案内(Panel 3 of 4: Twist)は、タスク 2.9 で足す
+    expect(html).toContain('A cat goes on an adventure');
   });
 
   it('待っている人には、いま描く人の名札が出て、キャンバスは出ない', () => {

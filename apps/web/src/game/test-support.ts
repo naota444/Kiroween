@@ -22,8 +22,11 @@ export function storyView(n: number, cursor: number, stepStartedAt = 1_000): Gam
     stepStartedAt,
     order,
     mode: 'story',
+    prompt: 'A cat goes on an adventure',
     cursor,
-    panels: order.map(() => null),
+    turn: cursor % n,
+    left: [],
+    panels: Array.from({ length: Math.max(n, 4) }, () => null),
   };
   return toGameView(state, n);
 }

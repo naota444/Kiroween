@@ -47,7 +47,7 @@ export function decideStartMode(ctx: GameContext): RoomMode {
 function modeStart(mode: RoomMode, order: readonly PlayerKey[], ctx: GameContext): ModeState {
   switch (mode) {
     case 'story':
-      return storyStart(order);
+      return storyStart(order, ctx);
     case 'theme_contest':
     case 'find_the_one':
       return drawAndVoteStart(mode, ctx);
@@ -93,6 +93,7 @@ function finishWithoutWinner(state: Extract<GameData, { phase: 'playing' }>): Re
       mode: state.mode,
       version: state.version + 1,
       involved: state.involved,
+      ...(state.mode === 'story' ? { prompt: state.prompt } : {}),
       result: { winners: [], scores: null, tally: null, panels, words: null },
     },
   };

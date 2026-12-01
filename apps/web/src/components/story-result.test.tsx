@@ -21,7 +21,7 @@ describe('StoryResult', () => {
         drawings={[drawing('d1', 'AAAA'), drawing('d3', 'BBBB'), drawing('d4', 'CCCC')]}
       />,
     );
-    const order = ['1. Beginning', '2. Development', '3. Twist', '4. Ending'].map((s) =>
+    const order = ['1. Beginning', '2. Middle', '3. Twist', '4. Ending'].map((s) =>
       html.indexOf(s),
     );
     expect(order.every((i) => i >= 0)).toBe(true);
@@ -31,12 +31,12 @@ describe('StoryResult', () => {
     expect(html).toContain('data:image/png;base64,AAAA');
   });
 
-  it('2人の story は Beginning と Ending', () => {
+  it('2人の story も4コマで、Beginning、Middle、Twist、Ending', () => {
     const html = renderToString(
-      <StoryResult game={finishedStoryView(['d1', 'd2'])} drawings={[]} />,
+      <StoryResult game={finishedStoryView(['d1', 'd2', 'd3', 'd4'])} drawings={[]} />,
     );
     expect(html).toContain('1. Beginning');
-    expect(html).toContain('2. Ending');
+    expect(html).toContain('4. Ending');
   });
 
   it('文字入力欄がない', () => {

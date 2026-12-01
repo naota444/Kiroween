@@ -203,7 +203,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - ※ 確認コマンド(lint、typecheck、test、build、synth)は、すべて通った(954 件)。画面での確認(1つのタブで Start が押せず案内が出ること、2つのタブで story を最後まで、途中で1人が抜けても進むこと)は、所有者が行う。
     - 段階2の PR をマージしたあとは、デプロイしてよい(要件のとおり、`story` が動くため)。デプロイは、所有者に確認してから行う
 
-  - [ ] 2.8 `story` を、お題つきの4コマ以上の物語にする(規則。Spec の修正に続くタスク)
+  - [x] 2.8 `story` を、お題つきの4コマ以上の物語にする(規則。Spec の修正に続くタスク)
     - 背景: 所有者が遊んだ結果、`story` は、お題がなく、2人だと2コマで終わるので、何を描けばよいか分からなかった。要件 4(4.1、4.2、4.3、4.6、4.8、4.9)と design の 4.1 を直した
     - 触るファイル: `packages/core/src/game/content.ts`(`STORY_PROMPTS` を 20 個ほど。英語の短い文で、子ども向け。`promptsFor('story')`)、`game/story.ts`、`game/types.ts`(`story` の状態に `prompt`、`turn`、`left`。`finished` に story だけが入れる任意の `prompt`)、`game/view.ts`(`prompt`、今の人、コマ数)、`game/index.ts`(`modeStart` と、`finished` へ `prompt` を引き継ぐ)、`packages/core/src/room-modes.ts`(`PANEL_LABELS` の `Development` を `Middle` に)と、それぞれのテスト。`game-service.test.ts` ほか、`story` を2コマ前提にしているテスト、`apps/local-server/src/server.game.test.ts`
     - 規則: コマ数は `max(人の数, 4)`(最大 8)。順番を繰り返す(2人は A, B, A, B)。`start` でお題を `ctx.random` だけで選び、`GameView.prompt` に入れる。抜けた人の番は飛ばして、残りの人で回す。今の人が抜けたコマは空。残りが 2 人未満なら、そこまでで `finished`。`GameService` は変えない(`reduceGame` の結果を使うだけ)
