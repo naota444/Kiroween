@@ -94,7 +94,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 13.3, 13.4, 13.5, 13.9, 14.3_
 
-  - [ ] 1.5 `RoomService` で、モードを割り当て、`mode` と lobby の状態を送る
+  - [x] 1.5 `RoomService` で、モードを割り当て、`mode` と lobby の状態を送る
     - 触るファイル: `packages/core/src/room-service.ts`、`room-service.create.test.ts`(追記)、`room-service.join.test.ts`(新規。なければ既存の適切なテスト)
     - `handleCreateRoom`: `pickRoomMode(this.random)` で `roomMode` を決め、`game: { phase: 'lobby', version: 0, involved: [] }` を持つ `Room` を作る。`room_created` に `mode`。`room_joined` に `mode`。絵の再送のあとで、`game` があれば `game_state`(`toGameView`)を、入室した人へ送る。`roomMode` が `null` の古い部屋は、`mode: null` を送り、`game_state` は送らない
     - テスト: 作成のたびにモードが付く(乱数を固定)、`room_created`/`room_joined` が同じ `mode`、2人目の入室でも同じ `mode`、`game_state` が lobby、古い部屋(`roomMode` なし)は今までどおり(Property 18)、`roomMode` が部屋の間は変わらないこと(Property 1 の後半)
