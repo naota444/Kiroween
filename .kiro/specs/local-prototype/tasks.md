@@ -481,8 +481,8 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
 
   - [ ] 6.6 塗りつぶしツールを足す
     - 触るファイル: `apps/web/src/canvas/fill.ts`(新規)、`apps/web/src/canvas/fill.test.ts`(新規)、`apps/web/src/canvas/pad-engine.ts`、`apps/web/src/components/canvas-pad.tsx`、`apps/web/src/components/toolbar.tsx`、`apps/web/src/labels.ts`、`apps/web/src/styles/room.css`、各テスト
-    - `fill.ts`: タップした画素とつながった(上下左右の4方向)似た色の範囲を、選んだ色に置き換える純関数。スキャンライン方式で、再帰を使わない。「似た色」は、各色成分の差の和が一定(約 60)以下。線の縁の中間色も塗り、白い隙間を残さない。塗る色と同じ色の上では何もしない
-    - `PadEngine`: `Tool` に `'fill'` を足し、`Renderer` に `fill(x, y, color)` を足す。`fill` のとき `pointerDown` が `Renderer.fill` を1回呼び、`pointerMove` では何も描かない。範囲外のタップでは呼ばない。塗ったら `hasContent` を true にする。太さは使わない
+    - `fill.ts`: タップした画素とつながった(上下左右の4方向)範囲を、選んだパレットの色に置き換える純関数。スキャンライン方式で、再帰を使わない。範囲は、書き出し(`quantizeToPalette`)でタップした画素と同じパレット番号になる画素。線の縁の中間色も、混ざり具合が半分未満なら白と同じ番号なので塗られ、塗った色と線の間に白い隙間が残らない(色成分の差に許容差を置く方式は、黒い線の縁が残って隙間になるので使わない)。塗る色と同じ番号の上では何もしない
+    - `PadEngine`: `Tool` に `'fill'` を足し、`Renderer` に `fill(x, y, colorIndex)`(ペンの色の番号)を足す。`fill` のとき `pointerDown` が `Renderer.fill` を1回呼び、`pointerMove` では何も描かない。範囲外のタップでは呼ばない。塗ったら `hasContent` を true にする。太さは使わない
     - `canvas-pad.tsx`: `Renderer.fill` を、キャンバスの画素を読み書きして実装する(`getImageData` → `fill` → `putImageData`)。ツールバーに `FILL` ボタンを足す
     - テスト: 閉じた図形の中だけが塗られること、隙間があると外へ漏れること、縁の中間色も塗られること、画像の端と全面同色の 512×512 でも終わること、`PadEngine` が `fill` を正しく呼ぶこと、`FILL` ボタンの強調、塗りつぶした絵が 30,000 文字以内に書き出せること
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`。見た目は PC とスマホで目視する
