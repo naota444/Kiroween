@@ -63,7 +63,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - _Requirements: 15.1_
 
 - [ ] 1. 【段階1】土台: モードの割り当てと表示、保存、メッセージ、ボットを複数にする仕組み
-  - [ ] 1.1 モードと定数を作る
+  - [x] 1.1 モードと定数を作る
     - 触るファイル(新規): `packages/core/src/room-modes.ts`、`packages/core/src/room-modes.test.ts`。`packages/core/src/index.ts`(再エクスポート)
     - `ROOM_MODES`、`RoomMode`、`MIN_PLAYERS`(4)、`COMMENT_MAX_CHARS`(20)、`COMMENT_INTERVAL_MS`(2,000)、`SKIP_AFTER_MS`(45,000)、`GAME_BOT_DELAY_MS`(500〜1,200)、`MAX_BOT_ACTIONS`(5)、`PANEL_LABELS`、`pickRoomMode(random)`、`panelLabelIndex(i, n)`(`floor(i * 4 / n)`)
     - テスト: Property 1(`random()` を等間隔に動かすと、5つが同じ数ずつ選ばれる。結果は `ROOM_MODES` のどれか)、Property 3(N が 4〜8 で、値が減らない。0 から 3 がすべて現れる。N = 4 では各値が1回。N = 5 は 0,0,1,2,3)
