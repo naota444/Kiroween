@@ -60,3 +60,82 @@
 .enlarged__actions .btn {
   pointer-events: auto;
 }
+
+/* ---- 投票の結果(VoteResult) ---- */
+.vote-result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  color: var(--lcd-ink);
+  font: 700 13px/1.3 var(--font-mono);
+}
+
+.vote-result__title {
+  margin: 0;
+  font-size: 15px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.vote-result__prompt {
+  margin: 0;
+}
+
+.vote-result__winners {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.vote-result__list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vote-result__item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+  border: 2px solid var(--ink);
+  background: var(--lcd-hi);
+}
+
+.vote-result__item--winner {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px var(--blue);
+}
+
+.vote-result__thumb {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.vote-result__img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: var(--paper);
+  image-rendering: pixelated;
+}
+
+.vote-result__missing {
+  padding: 8px;
+}
+
+.vote-result__meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
