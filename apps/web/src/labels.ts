@@ -19,22 +19,27 @@ export const LABELS = {
   // Room modes (banner under the room header)
   modes: {
     theme_contest: {
+      icon: '\u{1F3C6}',
       name: 'Theme Contest',
       rule: 'Everyone draws the same topic. Vote for the best one.',
     },
     picture_chain: {
+      icon: '\u{1F517}',
       name: 'Picture Chain',
       rule: 'Name the last picture, then draw a word that starts with its last letter.',
     },
     whats_this: {
+      icon: '\u2753',
       name: "What's This?",
       rule: 'One person draws a secret word. Everyone else guesses it.',
     },
     story: {
+      icon: '\u{1F4D6}',
       name: 'Story Time',
       rule: 'Take turns drawing one panel each to tell a story.',
     },
     find_the_one: {
+      icon: '\u{1F50D}',
       name: 'Find the One',
       rule: 'Everyone draws something that fits the same clue. Vote for the best fit.',
     },

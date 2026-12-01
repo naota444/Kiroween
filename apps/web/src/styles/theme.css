@@ -27,6 +27,12 @@
   --blue-hi: #6a9bea;
   --blue-lo: #1c4590;
   --danger: #9b1c14;
+  /* モードのタイルの色(モードバナー) */
+  --mode-theme-contest: #f2c230;
+  --mode-picture-chain: #3f86e0;
+  --mode-whats-this: #9a5fd8;
+  --mode-story: #3fb36a;
+  --mode-find-the-one: #ee8a2e;
 
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Courier New', monospace;
   --tap: 44px;

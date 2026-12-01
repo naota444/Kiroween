@@ -58,26 +58,72 @@
   font-weight: 700;
 }
 
-/* ---- モードのバナー(ヘッダーの下。名前と一行の説明) ---- */
+/* ---- モードのバナー(ヘッダーの下)。暗い帯に、モードの色のタイルと大きな名前 ---- */
 .mode-banner {
   flex-shrink: 0;
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 8px;
-  padding: 3px 8px;
-  color: var(--lcd-ink);
-  background: var(--lcd);
-  border-bottom: 2px solid var(--lcd-lo);
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  color: var(--lcd-hi);
+  background: var(--bezel);
+  border-bottom: 3px solid var(--ink);
+}
+.mode-banner__tile {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  font-size: 22px;
+  line-height: 1;
+  background: var(--tile, var(--lcd));
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  box-shadow:
+    inset -2px -2px 0 rgb(0 0 0 / 25%),
+    inset 2px 2px 0 rgb(255 255 255 / 35%);
+}
+.mode-banner__text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.mode-banner__label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  color: var(--lcd-lo);
 }
 .mode-banner__name {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 18px;
   font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--lcd-hi);
 }
 .mode-banner__rule {
   font-size: 12px;
   line-height: 1.25;
+  color: var(--shell);
+}
+.mode-banner--theme_contest {
+  --tile: var(--mode-theme-contest);
+}
+.mode-banner--picture_chain {
+  --tile: var(--mode-picture-chain);
+}
+.mode-banner--whats_this {
+  --tile: var(--mode-whats-this);
+}
+.mode-banner--story {
+  --tile: var(--mode-story);
+}
+.mode-banner--find_the_one {
+  --tile: var(--mode-find-the-one);
 }
 .room-screen__board {
   flex: 1;
