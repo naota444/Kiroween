@@ -218,7 +218,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 5.4, 5.5_
 
-  - [ ] 3.3 画面: お題の表示、拡大表示、投票、結果
+  - [x] 3.3 画面: お題の表示、拡大表示、投票、結果
     - 触るファイル: `apps/web/src/components/enlarged-drawing.tsx`(新規)、`vote-result.tsx`(新規)、`shared-board.tsx`、`game-panel.tsx`、`app-state.ts`、各テスト、`styles/board.css`
     - 共有ボードの絵をタップすると拡大して、閉じられる。`voter` のときは、拡大表示から投票できる。お題または条件を、全員に見せる。投票の進み(`cast / needed`)を出す。結果は、勝者の名札と票数。画面が整ったら、`ENABLED_MODES` に `theme_contest` と `find_the_one` を足す(ここから、Start で選ばれる)。テスト: `ENABLED_MODES` が `story`、`theme_contest`、`find_the_one` になること
     - テスト: 拡大と閉じる、投票のボタンが `voter` だけに出ること、自分の絵には出ないこと、結果の表示、文字入力欄が無いこと

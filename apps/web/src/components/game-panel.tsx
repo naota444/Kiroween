@@ -80,12 +80,17 @@ export function GamePanel({ game, role, roomId, sendStatus, onAction, onSendMess
   }
 
   if (role === 'drawer') {
-    const panel = game.panels[game.round - 1];
+    // 描いて投票のモードでは、全員に見せるお題があり、story では段階の名前が付く
+    const panel = game.mode === 'story' ? game.panels[game.round - 1] : undefined;
+    const detail =
+      game.prompt !== null
+        ? `${LABELS.drawPrompt} ${game.prompt}`
+        : `${game.round}/${game.rounds}${panel?.label ? ` ${panel.label}` : ''}`;
     return (
       <>
         <div className="turn-bar">
           <span className="turn-bar__title">{LABELS.yourTurn}</span>
-          <span>{`${game.round}/${game.rounds}${panel?.label ? ` ${panel.label}` : ''}`}</span>
+          <span>{detail}</span>
           {skip}
         </div>
         {pad}
@@ -93,17 +98,27 @@ export function GamePanel({ game, role, roomId, sendStatus, onAction, onSendMess
     );
   }
 
-  // waiting / spectator / (answerer, voter は段階3〜5で作る): 状況の表示
+  // voter / waiting / spectator / (answerer は段階4〜5で作る): 状況の表示
+  const voting = game.step === 'voting' && game.votes !== null;
   return (
     <div className="status-panel">
       <p className="status-panel__text">
-        {role === 'spectator' ? LABELS.watching : LABELS.waitingFor}
+        {role === 'voter'
+          ? LABELS.tapToVote
+          : role === 'spectator'
+            ? LABELS.watching
+            : LABELS.waitingFor}
       </p>
-      <div className="status-panel__tags">
-        {game.actors.map((p) => (
-          <NameTag key={`${p.color}:${p.icon}`} identity={p} size={36} />
-        ))}
-      </div>
+      {role === 'voter' ? null : (
+        <div className="status-panel__tags">
+          {game.actors.map((p) => (
+            <NameTag key={`${p.color}:${p.icon}`} identity={p} size={36} />
+          ))}
+        </div>
+      )}
+      {voting && game.votes !== null ? (
+        <p className="status-panel__votes">{`${LABELS.votes} ${game.votes.cast}/${game.votes.needed}`}</p>
+      ) : null}
       {skip}
     </div>
   );

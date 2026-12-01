@@ -474,7 +474,7 @@ describe('createWsHandler with the bot', () => {
     expect(t.connections.states.has('conn-aaaa')).toBe(false);
     expect(botAttempts(t)).toEqual([]);
   });
-  it('game: one person cannot start; with two people a story starts and the AI host and the bot stay quiet while playing', async () => {
+  it('game: one person cannot start; with two people a game starts and the AI host and the bot stay quiet while playing', async () => {
     const t = setup();
     const { roomId, code } = await createRoomFor(t, 'conn-aaaa');
     const errorCodes = (id: string) =>
@@ -488,7 +488,7 @@ describe('createWsHandler with the bot', () => {
     await t.send('conn-aaaa', { type: 'game_start', roomId });
     const room = await t.store.getRoomById(roomId);
     const game = room?.game;
-    if (game?.phase !== 'playing' || game.mode !== 'story') throw new Error('story did not start');
+    if (game?.phase !== 'playing') throw new Error('the game did not start');
     expect(game.order).toHaveLength(2); // the bot is not in the order
 
     const first = room?.participants.find(

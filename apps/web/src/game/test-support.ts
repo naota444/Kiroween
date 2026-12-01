@@ -40,3 +40,49 @@ export function finishedStoryView(panels: (string | null)[]): GameView {
     panels.length,
   );
 }
+
+/** theme_contest が投票の場面。drawings は、人 i 番目(0 から)が出した絵の drawingId(`d<i>`) */
+export function votingView(n: number, voted: number[] = [], prompt = 'a cat'): GameView {
+  const order = KEYS.slice(0, n) as unknown as string[];
+  const drawings = Object.fromEntries(order.map((k, i) => [k, `d${i}`]));
+  const votes = Object.fromEntries(voted.map((i) => [order[i] as string, `d${(i + 1) % n}`]));
+  return toGameView(
+    {
+      phase: 'playing',
+      version: 3,
+      involved: order,
+      stepStartedAt: 1_000,
+      order,
+      mode: 'theme_contest',
+      step: 'voting',
+      prompt,
+      drawings,
+      votes,
+    },
+    n,
+  );
+}
+
+/** theme_contest が終わった。winners は人の番号、tally は drawingId ごとの票数 */
+export function finishedVoteView(
+  n: number,
+  winners: number[],
+  tally: Record<string, number>,
+): GameView {
+  return toGameView(
+    {
+      phase: 'finished',
+      mode: 'theme_contest',
+      version: 6,
+      involved: [...KEYS].slice(0, n),
+      result: {
+        winners: winners.map((i) => KEYS[i] as string),
+        scores: null,
+        tally,
+        panels: null,
+        words: null,
+      },
+    },
+    n,
+  );
+}

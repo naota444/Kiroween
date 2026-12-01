@@ -155,6 +155,7 @@ export function createBotHarness(options: HarnessOptions = {}): Harness {
         clock,
         random,
         newId: createSequentialIds('drawing'),
+        enabledModes: ['story'], // ボットのテストは、story の進行を前提にする
       })
     : undefined;
   const roomService = new RoomService({

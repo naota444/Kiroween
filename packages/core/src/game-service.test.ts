@@ -63,7 +63,7 @@ async function setup(options: {
     clock,
     random: options.random ?? (() => 0.5),
     newId: createSequentialIds('drawing'),
-    ...(options.enabledModes === undefined ? {} : { enabledModes: options.enabledModes }),
+    enabledModes: options.enabledModes ?? ['story'], // 既定は story の進行を前提にする
   });
   const room = makeRoom(
     options.humans,
@@ -129,7 +129,7 @@ describe('GameService: game_start', () => {
     expect(new Set(seen).size).toBe(5);
   });
 
-  it('既定では、story だけが選ばれる', async () => {
+  it('enabledModes が story だけなら、乱数がどんな値でも story が選ばれる', async () => {
     const { store, service } = await setup({ humans: 2, random: () => 0.99 });
     await service.handle(conn(1), start);
     const game = (await store.getRoomById(ROOM_ID))?.game;

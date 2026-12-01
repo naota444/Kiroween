@@ -409,3 +409,110 @@
   font-weight: 400;
   opacity: 0.6;
 }
+
+/* ---- 拡大表示、お題、投票の結果 ---- */
+.screen--top {
+  position: relative;
+}
+.prompt-bar {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 3px 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--lcd-ink);
+  background: var(--lcd-hi);
+  border-bottom: 2px solid var(--lcd-ink);
+}
+.shared-board__tap {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.enlarged {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  background: var(--lcd);
+}
+.enlarged__img {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  object-fit: contain;
+  background: var(--paper);
+  border: 3px solid var(--lcd-ink);
+}
+.enlarged__img--missing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--lcd-ink);
+}
+.enlarged__bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.vote-result {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 6px 8px;
+  color: var(--lcd-ink);
+}
+.vote-result__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.vote-result__winners {
+  display: inline-flex;
+  gap: 4px;
+}
+.vote-result__list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vote-result__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.vote-result__img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: var(--paper);
+  border: 2px solid var(--lcd-ink);
+}
+.vote-result__img--missing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.vote-result__count {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

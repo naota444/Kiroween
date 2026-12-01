@@ -26,9 +26,9 @@ describe('MIN_HUMANS', () => {
   });
 });
 
-describe('ENABLED_MODES(段階2)', () => {
-  it('story だけ', () => {
-    expect(ENABLED_MODES).toEqual(['story']);
+describe('ENABLED_MODES(段階3)', () => {
+  it('story と、描いて投票の2つ', () => {
+    expect([...ENABLED_MODES].sort()).toEqual(['find_the_one', 'story', 'theme_contest']);
   });
 });
 
@@ -49,8 +49,8 @@ describe('pickRoomMode (Property 1)', () => {
   });
   it('enabled が story だけなら、必ず story。既定は ENABLED_MODES', () => {
     expect([...sweep(['story'], 100).keys()]).toEqual(['story']);
-    expect(pickRoomMode(() => 0.5)).toBe('story');
-    expect(pickRoomMode(() => 0.9)).toBe('story');
+    expect(ENABLED_MODES).toContain(pickRoomMode(() => 0.5));
+    expect(ENABLED_MODES).toContain(pickRoomMode(() => 0.9));
   });
   it('enabled の一部だけが対象になる', () => {
     const counts = sweep(['story', 'whats_this'], 100);
