@@ -235,7 +235,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 8.2, 8.4, 6.5_
 
-  - [ ] 4.2 秘密の言葉の一覧(Alias つき)
+  - [x] 4.2 秘密の言葉の一覧(Alias つき)
     - 触るファイル: `packages/core/src/game/content.ts`(追記)、`game/content.test.ts`
     - 描きやすい名詞を 50 個以上。各言葉に、英語と日本語の Alias を付ける。不適切になるものは入れない
     - テスト: 各言葉に Alias が1つ以上ある、正規化したあと言葉と Alias が重複しない、空がない、禁止語を含まない、Property 8 の後半(言葉も Alias も、答えると正解になる)
