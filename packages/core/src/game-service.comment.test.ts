@@ -344,6 +344,17 @@ describe('GameService: picture_chain の言葉', () => {
     expect(added(env.ports.sent.map((s) => s.message))).toEqual([]);
   });
 
+  it('受け付けた言葉は、全員の game_state(panels[].word)に同じ内容で届く', async () => {
+    const env = await chainUntilLastWord();
+    for (const c of env.clients) {
+      const view = env.ports
+        .messagesTo(c.state.connectionId)
+        .flatMap((m) => (m.type === 'game_state' ? [m.view] : []))
+        .at(-1);
+      expect(view?.panels.map((p) => p.word)).toEqual(['りんご', null]);
+      expect(view?.hint).toBe('ご');
+    }
+  });
   it('ヒントと合わない言葉は invalid_word で、状態は変わらず、もう一度送れる', async () => {
     const env = await chainUntilLastWord();
     const last = await env.who();

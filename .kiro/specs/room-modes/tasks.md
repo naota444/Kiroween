@@ -294,7 +294,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 7.1, 7.3, 7.5_
 
-  - [ ] 5.3 `GameService` で、言葉を受け付ける
+  - [x] 5.3 `GameService` で、言葉を受け付ける
     - 触るファイル: `packages/core/src/game-service.ts`、`game-service.comment.test.ts`(追記)
     - `picture_chain` の `comment_submit` は、同じ整形・連投制限・禁止語の検査を通して、`reduceGame` へ渡し、CAS で書き、`game_state` を全員へ送る
     - テスト: 同じ検査(長さ、連投、禁止語)が効くこと、`invalid_word`、言葉が `game_state`(`panels[].word`)で配られて、`comment_added` が送られないこと、`lobby` での `wrong_phase`
