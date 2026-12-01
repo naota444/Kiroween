@@ -1,16 +1,26 @@
-import type { ClientMessage, ParticipantIdentity, RoomMode } from '@doodle-nearby/core';
-import { MAX_PARTICIPANTS } from '@doodle-nearby/core';
+import type { ClientMessage, GameView, ParticipantIdentity } from '@doodle-nearby/core';
+import { MAX_PARTICIPANTS, identityFromKey } from '@doodle-nearby/core';
+import { useEffect, useState } from 'react';
+import { roleOf } from '../game/role.js';
+import { useNow } from '../game/use-now.js';
 import { LABELS } from '../labels.js';
 import type { AppAction, BoardDrawing } from '../state/app-state.js';
 import { AiComment } from './ai-comment.js';
-import { CanvasPad } from './canvas-pad.js';
+import { ChainResult } from './chain-result.js';
+import { CommentOverlay, type FlowingComment } from './comment-overlay.js';
+import { EnlargedDrawing } from './enlarged-drawing.js';
+import { GamePanel } from './game-panel.js';
 import { ModeBanner } from './mode-banner.js';
+import { NameTag } from './name-tag.js';
+import { SCORES_LABELS, ScoresResult } from './scores-result.js';
 import { SharedBoard } from './shared-board.js';
+import { StoryResult } from './story-result.js';
+import { VoteResult, type VoteEntry } from './vote-result.js';
 
 type Props = {
   roomId: string;
   roomCode: string;
-  mode: RoomMode | null;
+  game: GameView | null; // null = game がない古い部屋(バナーなし、今までどおり)
   you: ParticipantIdentity | null;
   participants: ParticipantIdentity[];
   drawings: BoardDrawing[];
@@ -18,12 +28,45 @@ type Props = {
   sendStatus: 'idle' | 'sending' | 'failed';
   onAction: (action: AppAction) => void;
   onSendMessage: (msg: ClientMessage) => void;
+  /** 流れる答え。省略すると、なし */
+  comments?: readonly FlowingComment[];
+  /** 出題者だけが受け取る秘密の言葉 */
+  secret?: { round: number; word: string } | null;
+  /** 答えの送信で返ったエラーの文言 */
+  answerError?: string | null;
+  /** テスト用: 現在時刻を固定する */
+  now?: number;
 };
 
+const same = (a: ParticipantIdentity, b: ParticipantIdentity): boolean =>
+  a.color === b.color && a.icon === b.icon;
+
+/** 描いて投票の結果の、絵ごとの並び(票数と、勝者の絵かどうか) */
+function voteEntries(game: GameView, drawings: BoardDrawing[]): VoteEntry[] {
+  const winners = game.result?.winners ?? [];
+  return Object.entries(game.result?.tally ?? {}).map(([drawingId, votes]) => {
+    const drawing = drawings.find((d) => d.drawingId === drawingId);
+    const owner = drawing === undefined ? null : `${drawing.sender.color}:${drawing.sender.icon}`;
+    return {
+      drawingId,
+      sender: drawing?.sender ?? null,
+      imageData: drawing?.imageData ?? null,
+      votes,
+      winner: owner !== null && winners.includes(owner),
+    };
+  });
+}
+
+function winnersOf(game: GameView): ParticipantIdentity[] {
+  return (game.result?.winners ?? []).flatMap((key) => {
+    const identity = identityFromKey(key);
+    return identity === null ? [] : [identity];
+  });
+}
 export function RoomScreen({
   roomId,
   roomCode,
-  mode,
+  game,
   you,
   participants,
   drawings,
@@ -31,7 +74,63 @@ export function RoomScreen({
   sendStatus,
   onAction,
   onSendMessage,
+  comments = [],
+  secret = null,
+  answerError = null,
+  now,
 }: Props) {
+  const [enlargedId, setEnlargedId] = useState<string | null>(null);
+  const role = roleOf(game, you);
+  const clock = useNow(now, 500);
+  // 推測の場面になったら、答える人には今の絵を自動で拡大する(閉じられる。ラウンドごとに1回)
+  // whats_this: 推測の場面の絵。picture_chain: 言葉をつける絵(まだ言葉のない、いちばん新しい絵)
+  const guessKey =
+    role === 'answerer' && game !== null && game.mode === 'whats_this' && game.step === 'guessing'
+      ? `w${game.round}`
+      : role === 'answerer' && game !== null && game.mode === 'picture_chain'
+        ? `c${game.round}`
+        : null;
+  const guessDrawingId =
+    game === null
+      ? null
+      : game.mode === 'picture_chain'
+        ? ([...game.panels].reverse().find((p) => p.drawingId !== null && p.word === null)
+            ?.drawingId ?? null)
+        : (game.panels[0]?.drawingId ?? null);
+  useEffect(() => {
+    if (guessKey !== null && guessDrawingId !== null) setEnlargedId(guessDrawingId);
+  }, [guessKey, guessDrawingId]);
+  const secretWord =
+    secret !== null && game !== null && game.phase === 'playing' && secret.round === game.round
+      ? secret.word
+      : null;
+  const enlarged =
+    enlargedId === null ? undefined : drawings.find((d) => d.drawingId === enlargedId);
+  // 投票できるのは、投票の場面で、まだ票を入れていない人が、ゲームの絵のうち、自分以外の絵を見ているとき
+  const canVote =
+    enlarged !== undefined &&
+    game !== null &&
+    role === 'voter' &&
+    game.step === 'voting' &&
+    game.panels.some((p) => p.drawingId === enlarged.drawingId) &&
+    !(you !== null && same(enlarged.sender, you));
+  // すでに票を入れた人が、ゲームの絵(自分以外)を見ているとき: 「Voted」と出す
+  const voted =
+    enlarged !== undefined &&
+    game !== null &&
+    role === 'waiting' &&
+    game.step === 'voting' &&
+    game.panels.some((p) => p.drawingId === enlarged.drawingId) &&
+    !(you !== null && same(enlarged.sender, you));
+  const showStory = game !== null && game.phase === 'finished' && game.mode === 'story';
+  const showVotes =
+    game !== null &&
+    game.phase === 'finished' &&
+    (game.mode === 'theme_contest' || game.mode === 'find_the_one');
+  const showChain = game !== null && game.phase === 'finished' && game.mode === 'picture_chain';
+  const showScores = game !== null && game.phase === 'finished' && game.mode === 'whats_this';
+  // 前のラウンドの答え(次のラウンドの描く場面の間、出しておく)
+  const reveal = game !== null && game.phase === 'playing' ? game.reveal : null;
   return (
     <div className="room-screen">
       {/* 上画面: ヘッダーと共有ボード */}
@@ -45,23 +144,84 @@ export function RoomScreen({
             {LABELS.leave}
           </button>
         </header>
-        <ModeBanner mode={mode} />
+        <ModeBanner game={game} />
+        {game !== null && game.phase === 'playing' && game.prompt !== null ? (
+          <p className="prompt-bar">{`${LABELS.drawPrompt} ${game.prompt}`}</p>
+        ) : null}
+        {reveal !== null ? (
+          <p className="prompt-bar prompt-bar--reveal">
+            {SCORES_LABELS.answerWas} <strong>{reveal.word}</strong>
+            {' \u2013 '}
+            {reveal.winner === null ? (
+              SCORES_LABELS.nobodyGuessed
+            ) : (
+              <>
+                {SCORES_LABELS.guessedBy} <NameTag identity={reveal.winner} size={20} />
+              </>
+            )}
+          </p>
+        ) : null}
         <div className="room-screen__board">
           <AiComment comment={comment} />
-          <SharedBoard drawings={drawings} you={you} />
+          {showStory ? (
+            <StoryResult game={game} drawings={drawings} />
+          ) : showChain ? (
+            <ChainResult
+              panels={game.panels}
+              images={Object.fromEntries(drawings.map((d) => [d.drawingId, d.imageData]))}
+              order={game.order}
+            />
+          ) : showScores ? (
+            <ScoresResult scores={game.scores} winners={winnersOf(game)} reveal={null} />
+          ) : showVotes ? (
+            <VoteResult
+              prompt={null}
+              entries={voteEntries(game, drawings)}
+              winners={winnersOf(game)}
+              onEnlarge={setEnlargedId}
+            />
+          ) : (
+            <SharedBoard
+              drawings={drawings}
+              you={you}
+              onSelect={(d) => setEnlargedId(d.drawingId)}
+            />
+          )}
         </div>
+        {enlarged !== undefined ? (
+          <EnlargedDrawing
+            imageData={enlarged.imageData}
+            sender={enlarged.sender}
+            onClose={() => setEnlargedId(null)}
+            {...(canVote || voted
+              ? {
+                  voted,
+                  onVote: () => {
+                    onSendMessage({ type: 'vote_submit', roomId, drawingId: enlarged.drawingId });
+                    setEnlargedId(null);
+                  },
+                }
+              : {})}
+          />
+        ) : null}
+        {comments.length > 0 && game !== null && game.phase === 'playing' ? (
+          <CommentOverlay comments={comments} now={clock} />
+        ) : null}
       </section>
-
       {/* 2画面の間の折りたたみ部分(飾り) */}
       <div className="hinge" aria-hidden="true" />
-
-      {/* 下画面: 額縁つきのキャンバスとツールバー */}
+      {/* 下画面: 役割ごとの操作 */}
       <section className="screen screen--bottom">
-        <CanvasPad
+        <GamePanel
+          game={game}
+          role={role}
           roomId={roomId}
+          you={you}
           sendStatus={sendStatus}
           onAction={onAction}
           onSendMessage={onSendMessage}
+          secretWord={secretWord}
+          answerError={answerError}
         />
       </section>
     </div>

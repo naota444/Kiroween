@@ -1,0 +1,167 @@
+import { MIN_HUMANS, SKIP_AFTER_MS, pickRoomMode, type RoomMode } from '../room-modes.js';
+import {
+  drawAndVoteDrawing,
+  drawAndVoteLeft,
+  drawAndVoteSkip,
+  drawAndVoteStart,
+  drawAndVoteVote,
+  type DrawAndVotePlaying,
+} from './draw-and-vote.js';
+import {
+  pictureChainComment,
+  pictureChainDrawing,
+  pictureChainLeft,
+  pictureChainSkip,
+  pictureChainStart,
+  type PictureChainPlaying,
+} from './picture-chain.js';
+import {
+  whatsThisComment,
+  whatsThisDrawing,
+  whatsThisLeft,
+  whatsThisSkip,
+  whatsThisStart,
+  type WhatsThisPlaying,
+} from './whats-this.js';
+import { storyDrawing, storyLeft, storySkip, storyStart, type StoryPlaying } from './story.js';
+import type { GameContext, GameData, GameEvent, ModeState, PlayerKey, Reduced } from './types.js';
+
+/** Fisher-Yates。ctx.random を使い、元の配列は変えない */
+function shuffle<T>(items: readonly T[], random: () => number): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.min(i, Math.max(0, Math.floor(random() * (i + 1))));
+    [out[i], out[j]] = [out[j] as T, out[i] as T];
+  }
+  return out;
+}
+
+/** Start で決まるモードを選ぶ。5つから(段階の途中は enabledModes から)等確率で1つ */
+export function decideStartMode(ctx: GameContext): RoomMode {
+  return pickRoomMode(ctx.random, ctx.enabledModes);
+}
+/**
+ * モードごとの最初の状態。5つのモードすべてが規則を持つ。ただし、
+ * ENABLED_MODES に入るまで、本番では選ばれない
+ */
+function modeStart(mode: RoomMode, order: readonly PlayerKey[], ctx: GameContext): ModeState {
+  switch (mode) {
+    case 'story':
+      return storyStart(order);
+    case 'theme_contest':
+    case 'find_the_one':
+      return drawAndVoteStart(mode, ctx);
+    case 'whats_this':
+      return whatsThisStart(order, ctx);
+    case 'picture_chain':
+      return pictureChainStart();
+  }
+}
+
+function start(
+  state: GameData,
+  event: Extract<GameEvent, { type: 'start' }>,
+  ctx: GameContext,
+): Reduced {
+  if (state.phase !== 'lobby') return { ok: false, error: 'wrong_phase' };
+  // players は人の参加者だけ(ボットを除く)。人が MIN_HUMANS 未満なら、始めない
+  if (event.players.length < MIN_HUMANS) return { ok: false, error: 'not_enough_players' };
+  const mode = decideStartMode(ctx);
+  const order = shuffle(event.players, ctx.random);
+  return {
+    ok: true,
+    effects: [],
+    state: {
+      phase: 'playing',
+      version: state.version + 1,
+      involved: [...event.players],
+      stepStartedAt: ctx.now,
+      order,
+      ...modeStart(mode, order, ctx),
+    },
+  };
+}
+
+/** 人が全員いなくなった。ゲームは勝者なしで終わる */
+function finishWithoutWinner(state: Extract<GameData, { phase: 'playing' }>): Reduced {
+  const panels = 'panels' in state ? state.panels : null;
+  return {
+    ok: true,
+    effects: [],
+    state: {
+      phase: 'finished',
+      mode: state.mode,
+      version: state.version + 1,
+      involved: state.involved,
+      result: { winners: [], scores: null, tally: null, panels, words: null },
+    },
+  };
+}
+
+function isDrawAndVote(
+  state: Extract<GameData, { phase: 'playing' }>,
+): state is DrawAndVotePlaying {
+  return state.mode === 'theme_contest' || state.mode === 'find_the_one';
+}
+
+function isWhatsThis(state: Extract<GameData, { phase: 'playing' }>): state is WhatsThisPlaying {
+  return state.mode === 'whats_this';
+}
+
+function isPictureChain(
+  state: Extract<GameData, { phase: 'playing' }>,
+): state is PictureChainPlaying {
+  return state.mode === 'picture_chain';
+}
+
+function isStory(state: Extract<GameData, { phase: 'playing' }>): state is StoryPlaying {
+  return state.mode === 'story';
+}
+
+/**
+ * ゲームの規則。純関数で、保存も送信もしない。
+ * 状態が変わらないときは、同じ state(同じ参照)を返す。変わるときは version が 1 増える
+ */
+export function reduceGame(state: GameData, event: GameEvent, ctx: GameContext): Reduced {
+  if (event.type === 'start') return start(state, event, ctx);
+  if (state.phase === 'lobby') {
+    return event.type === 'left'
+      ? { ok: true, effects: [], state }
+      : { ok: false, error: 'wrong_phase' };
+  }
+  if (state.phase === 'finished') {
+    return event.type === 'left'
+      ? { ok: true, effects: [], state }
+      : { ok: false, error: 'wrong_phase' };
+  }
+  switch (event.type) {
+    case 'left':
+      if (event.humansLeft <= 0) return finishWithoutWinner(state);
+      if (isStory(state)) return storyLeft(state, event.who, ctx);
+      if (isDrawAndVote(state)) return drawAndVoteLeft(state, event.who, ctx);
+      if (isWhatsThis(state)) return whatsThisLeft(state, event.who, ctx);
+      if (isPictureChain(state)) return pictureChainLeft(state, event.who, ctx);
+      return { ok: true, effects: [], state };
+    case 'skip':
+      if (ctx.now - state.stepStartedAt < SKIP_AFTER_MS) return { ok: false, error: 'wrong_phase' };
+      if (isStory(state)) return storySkip(state, ctx);
+      if (isDrawAndVote(state)) return drawAndVoteSkip(state, ctx);
+      if (isWhatsThis(state)) return whatsThisSkip(state, ctx);
+      if (isPictureChain(state)) return pictureChainSkip(state, ctx);
+      return { ok: false, error: 'wrong_phase' };
+    case 'drawing':
+      if (isStory(state)) return storyDrawing(state, event.by, event.drawingId, ctx);
+      if (isDrawAndVote(state)) return drawAndVoteDrawing(state, event.by, event.drawingId, ctx);
+      if (isWhatsThis(state)) return whatsThisDrawing(state, event.by, event.drawingId, ctx);
+      if (isPictureChain(state)) return pictureChainDrawing(state, event.by, event.drawingId, ctx);
+      return { ok: false, error: 'wrong_phase' };
+    case 'vote':
+      return isDrawAndVote(state)
+        ? drawAndVoteVote(state, event.by, event.drawingId, ctx)
+        : { ok: false, error: 'wrong_phase' };
+    case 'comment':
+      if (isWhatsThis(state)) return whatsThisComment(state, event.by, event.text, ctx);
+      if (isPictureChain(state)) return pictureChainComment(state, event.by, event.text, ctx);
+      return { ok: false, error: 'wrong_phase' };
+  }
+}

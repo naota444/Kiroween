@@ -6,9 +6,11 @@ import { isBotConnectionId, guardBotPorts } from './bot-ports.js';
 import type { BotDrawingAsset } from './bot-drawing-picker.js';
 import { BotService } from './bot-service.js';
 import { createManualClock } from './clock.js';
+import { GameService } from './game-service.js';
 import { MemoryRoomStore } from './memory-room-store.js';
 import type { ClientMessage, ServerMessage } from './messages.js';
 import { RoomService } from './room-service.js';
+import type { RoomMode } from './room-modes.js';
 import type { ConnectionState } from './room-types.js';
 import {
   createFakePorts,
@@ -135,6 +137,9 @@ export type HarnessOptions = {
   /** true なら、scheduleDelay を渡さず BotService の既定(setTimeout)を使う */
   defaultScheduler?: boolean;
   botDelayMs?: { min: number; max: number };
+  /** true なら、RoomService に GameService をつなぐ(ゲームの Start と進行が使える) */
+  withGame?: boolean;
+  enabledModes?: readonly RoomMode[];
 };
 
 export function createBotHarness(options: HarnessOptions = {}): Harness {
@@ -145,6 +150,16 @@ export function createBotHarness(options: HarnessOptions = {}): Harness {
   const logs: string[] = [];
   const scheduled: Harness['scheduled'] = [];
   const random = createSeededRandom(options.seed ?? 7);
+  const gameService = options.withGame
+    ? new GameService({
+        store,
+        ports: guardBotPorts(ports),
+        clock,
+        random,
+        newId: createSequentialIds('drawing'),
+        enabledModes: options.enabledModes ?? ['story'], // 既定は story
+      })
+    : undefined;
   const roomService = new RoomService({
     store,
     ports: guardBotPorts(ports),
@@ -152,6 +167,7 @@ export function createBotHarness(options: HarnessOptions = {}): Harness {
     clock,
     random,
     newId: createSequentialIds('room'),
+    ...(gameService === undefined ? {} : { gameService }),
   });
   const botService = new BotService({
     roomService,

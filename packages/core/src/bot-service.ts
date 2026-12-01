@@ -44,12 +44,18 @@ function isJoinMessage(message: ClientMessage): boolean {
   }
 }
 
+/** ゲームが playing の部屋(ボットも AI 司会者も止める) */
+function isPlaying(room: Room): boolean {
+  return room.game !== null && room.game.phase === 'playing';
+}
+
 /**
  * RoomService の外側でボットを動かす薄い層。
  * 人のメッセージ(参加・退出・切断・絵)をきっかけにだけ動き、自分では何も起動しない
  * (常駐のタイマーを持たない。Lambda には常駐の処理がないため)。
  * ボットは bot:<roomId> という接続 ID の参加者として、人と同じ RoomService の経路を通る。
  */
+
 export class BotService {
   private readonly roomService: RoomService;
   private readonly store: RoomStore;
@@ -161,6 +167,8 @@ export class BotService {
     const room = await this.readLiveRoom(message.roomId);
     if (room === null) return;
     if (!room.participants.some((p) => p.connectionId === state.connectionId)) return;
+    // ゲーム中は、AI も、ボットの返信もない(要件 11.3、11.6)
+    if (isPlaying(room)) return;
     const botIsHere = this.hasBot(room);
     const subject = await this.askAiHost(room.roomId, imageData);
     if (!botIsHere) return;
@@ -180,6 +188,8 @@ export class BotService {
         const room = await this.readLiveRoom(roomId);
         // 人が全員出ていた、またはボットがいない部屋には送らない
         if (room === null || !this.hasBot(room) || this.humansIn(room) === 0) return null;
+        // 予約したあとにゲームが始まったときは、描かない(ボットはゲーム中に何もしない)
+        if (isPlaying(room)) return null;
         const asset = pickBotDrawing(subject, this.preparedDrawings, this.random);
         if (asset.imageData.length > MAX_IMAGE_DATA_CHARS) return null;
         const drawer = this.botsOf(room)[0];
@@ -211,6 +221,9 @@ export class BotService {
    */
   private async askAiHost(roomId: string, imageData: string): Promise<AiHostSubject | null> {
     try {
+      // ゲーム中は、AI 司会者を呼ばない(枠も使わない)。コメントが、答えを漏らすおそれがあるため
+      const room = await this.readLiveRoom(roomId);
+      if (room === null || isPlaying(room)) return null;
       // PNG でない・大きすぎる画像は、枠も AiHost も使わない
       if (!isAcceptableForAi(imageData)) return null;
       const slot = await this.store.claimAiSlot(roomId, this.clock.now(), this.aiLimits);
@@ -234,6 +247,8 @@ export class BotService {
   private async sendAiComment(roomId: string, text: string): Promise<void> {
     const room = await this.store.getRoomById(roomId);
     if (room === null) return;
+    // 呼び出しの途中でゲームが始まったときは、結果を捨てる(使った枠は戻さない)
+    if (isPlaying(room)) return;
     for (const participant of room.participants) {
       try {
         await this.ports.send(participant.connectionId, { type: 'ai_comment', roomId, text });

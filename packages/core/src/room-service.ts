@@ -1,5 +1,8 @@
 import { systemClock, type Clock } from './clock.js';
 import { isBotConnectionId } from './bot-ports.js';
+import { ERROR_TEXT } from './error-text.js';
+import type { GameService } from './game-service.js';
+import { identityFromKey } from './game/types.js';
 import { toGameView } from './game/view.js';
 import { neighborCells } from './geohash.js';
 import {
@@ -48,27 +51,25 @@ export type RoomServiceOptions = {
   maxParticipants?: number; // 既定 MAX_PARTICIPANTS
   maxDrawings?: number; // 既定 MAX_DRAWINGS_PER_ROOM
   acceptImageKey?: boolean; // 既定 false
+  /** ゲームの進行。渡さない構成(既存のテストなど)では、game_* は wrong_phase で、絵の門番もない */
+  gameService?: GameService;
 };
 
 const CODE_RANDOM_TRIES = 20;
 const CODE_FALLBACK_TRIES = 5;
 const IDENTITY_TRIES = 5;
 
-const ERROR_TEXT: Record<ErrorCode, string> = {
-  invalid_json: 'The message is not valid JSON.',
-  unknown_type: 'Unknown message type.',
-  missing_field: 'A required field is missing.',
-  invalid_field: 'A field has an invalid value.',
-  message_too_large: 'The message is too large.',
-  room_not_found: 'Room not found.',
-  room_full: 'The room is full.',
-  internal_error: 'Internal error.',
-  rate_limited: 'You are sending too fast.',
-  comment_blocked: 'That comment cannot be used.',
-  wrong_phase: 'That action is not available right now.',
-  invalid_word: 'That word cannot be used.',
-  not_enough_players: 'Need 2 or more players to start.',
-};
+/**
+ * ゲーム中(lobby でない間)は、参加した人の識別を、退出後も使わせない(要件 3.7)。
+ * ゲームの役割が、あとから入った別の人に移らないようにする
+ */
+function involvedIdentities(room: Room): ParticipantIdentity[] {
+  if (room.game === null || room.game.phase === 'lobby') return [];
+  return room.game.involved.flatMap((key) => {
+    const identity = identityFromKey(key);
+    return identity === null ? [] : [identity];
+  });
+}
 
 /** 部屋の人の参加者数(ボットは数えない)。ボットかどうかは接続 ID の接頭辞で決まる */
 function humanCount(room: Room): number {
@@ -91,6 +92,7 @@ export class RoomService {
   private readonly maxParticipants: number;
   private readonly maxDrawings: number;
   private readonly acceptImageKey: boolean;
+  private readonly games: GameService | null;
 
   constructor(options: RoomServiceOptions) {
     this.store = options.store;
@@ -103,6 +105,7 @@ export class RoomService {
     this.maxParticipants = options.maxParticipants ?? MAX_PARTICIPANTS;
     this.maxDrawings = options.maxDrawings ?? MAX_DRAWINGS_PER_ROOM;
     this.acceptImageKey = options.acceptImageKey ?? false;
+    this.games = options.gameService ?? null;
   }
 
   /** 1 通を処理し、新しい接続状態を返す。例外を投げない(エラーは ErrorMessage として送信者へ送る) */
@@ -119,12 +122,14 @@ export class RoomService {
           return await this.handleLeave(state, message);
         case 'drawing_submit':
           return await this.handleDrawingSubmit(state, message);
-        // 仮の分岐。タスク 2.3 で GameService につなぐときに置き換える
         case 'game_start':
         case 'game_skip':
         case 'comment_submit':
         case 'vote_submit':
-          return await this.fail(state, 'wrong_phase');
+          // GameService がない構成では、ゲームの操作は受け付けない
+          return this.games === null
+            ? await this.fail(state, 'wrong_phase')
+            : await this.games.handle(state, message);
         default: {
           const unreachable: never = message;
           void unreachable;
@@ -263,6 +268,16 @@ export class RoomService {
       return this.fail(state, 'message_too_large');
     }
 
+    // ゲーム中は、描いてよい人だけが送れる。許されなければ、保存も配布もしない(要件 3.2)
+    let drawingId = this.newId();
+    let publish = async (): Promise<void> => {};
+    if (this.games !== null) {
+      const gate = await this.games.gateDrawing(state, room.roomId);
+      if (!gate.ok) return this.fail(state, gate.error);
+      if (gate.drawingId !== null) drawingId = gate.drawingId;
+      publish = gate.publish;
+    }
+
     const image: DrawingImage =
       message.imageData !== null
         ? { imageData: message.imageData, imageKey: null }
@@ -270,7 +285,7 @@ export class RoomService {
     const appended = await this.store.appendDrawing(
       room.roomId,
       {
-        drawingId: this.newId(),
+        drawingId,
         sender: sender.identity,
         image,
         createdAt: this.clock.now(),
@@ -283,6 +298,7 @@ export class RoomService {
     for (const participant of room.participants) {
       await this.send(participant.connectionId, added);
     }
+    await publish();
     return state;
   }
 
@@ -324,7 +340,7 @@ export class RoomService {
         room = reloaded;
       }
       const identity = pickIdentity(
-        room.participants.map((p) => p.identity),
+        [...room.participants.map((p) => p.identity), ...involvedIdentities(room)],
         this.random,
       );
       if (identity === null) return { state: await this.fail(current, 'internal_error') };
@@ -413,6 +429,8 @@ export class RoomService {
     }
     if (after !== null && !isBotConnectionId(connectionId))
       await this.sendHumansChanged(after, connectionId);
+    // ゲーム中に、順番の人が抜けたら進める(要件 3.3)
+    await this.games?.onLeft(roomId, leaver.identity);
     if (before.geohash !== null) await this.notifyChanged(before.geohash);
   }
 

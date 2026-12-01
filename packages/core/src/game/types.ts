@@ -72,7 +72,7 @@ export type GameData =
 // ---- 規則を決める純関数(2.1 以降)の入出力 ----
 
 export type GameEvent =
-  | { type: 'start'; players: PlayerKey[]; bots: PlayerKey[] }
+  | { type: 'start'; players: PlayerKey[] } // 人の参加者だけ(ボットを除く)
   | { type: 'drawing'; by: PlayerKey; drawingId: string }
   | { type: 'comment'; by: PlayerKey; text: string; commentId: string }
   | { type: 'vote'; by: PlayerKey; drawingId: string }
@@ -82,8 +82,8 @@ export type GameEvent =
 export type GameContext = {
   now: number;
   random: () => number;
-  /** 事前のボットの絵の subject の一覧。出題者がボットのときの、秘密の言葉の候補 */
-  botSubjects: readonly string[];
+  /** start でモードを選ぶ対象。段階の途中は ENABLED_MODES。要件のテストは ROOM_MODES を渡す */
+  enabledModes: readonly RoomMode[];
 };
 
 /** 送るもの。to が 'all' なら全員、PlayerKey ならその人だけ */

@@ -26,12 +26,15 @@ describe('MIN_HUMANS', () => {
   });
 });
 
-describe('ENABLED_MODES(段階2)', () => {
-  it('story だけ', () => {
-    expect(ENABLED_MODES).toEqual(['story']);
+describe('ENABLED_MODES(段階5)', () => {
+  it('picture_chain を作り直すまで、picture_chain だけを除く(足し忘れの検出)', () => {
+    expect([...ENABLED_MODES].sort()).toEqual(
+      ROOM_MODES.filter((m) => m !== 'picture_chain').sort(),
+    );
+    expect(ENABLED_MODES).not.toContain('picture_chain');
+    expect(ENABLED_MODES).toHaveLength(4);
   });
 });
-
 describe('pickRoomMode (Property 1)', () => {
   it('random() を等間隔に動かすと、5つが同じ数ずつ選ばれる', () => {
     const steps = 1000;
@@ -49,8 +52,8 @@ describe('pickRoomMode (Property 1)', () => {
   });
   it('enabled が story だけなら、必ず story。既定は ENABLED_MODES', () => {
     expect([...sweep(['story'], 100).keys()]).toEqual(['story']);
-    expect(pickRoomMode(() => 0.5)).toBe('story');
-    expect(pickRoomMode(() => 0.9)).toBe('story');
+    expect(ENABLED_MODES).toContain(pickRoomMode(() => 0.5));
+    expect(ENABLED_MODES).toContain(pickRoomMode(() => 0.9));
   });
   it('enabled の一部だけが対象になる', () => {
     const counts = sweep(['story', 'whats_this'], 100);
@@ -70,29 +73,36 @@ describe('pickRoomMode (Property 1)', () => {
   });
 });
 describe('panelLabelIndex (Property 3)', () => {
-  for (let n = 4; n <= 8; n++) {
-    it(`n=${n}: 値が減らず、0〜3 がすべて現れる`, () => {
+  for (let n = 2; n <= 8; n++) {
+    it(`n=${n}: 値が減らず、最初が 0(Beginning)、最後が 3(Ending)`, () => {
       const values = Array.from({ length: n }, (_, i) => panelLabelIndex(i, n));
       for (let i = 1; i < values.length; i++) {
         expect(values[i]).toBeGreaterThanOrEqual(values[i - 1] as number);
       }
-      expect(new Set(values)).toEqual(new Set([0, 1, 2, 3]));
+      expect(values[0]).toBe(0);
+      expect(values[n - 1]).toBe(3);
+      if (n >= 4) expect(new Set(values)).toEqual(new Set([0, 1, 2, 3]));
     });
   }
-
+  it('n=2 は 0,3、n=3 は 0,2,3', () => {
+    expect([0, 1].map((i) => panelLabelIndex(i, 2))).toEqual([0, 3]);
+    expect([0, 1, 2].map((i) => panelLabelIndex(i, 3))).toEqual([0, 2, 3]);
+  });
   it('n=4 では各値が1回ずつ', () => {
     expect([0, 1, 2, 3].map((i) => panelLabelIndex(i, 4))).toEqual([0, 1, 2, 3]);
   });
-
   it('n=5 は 0,0,1,2,3', () => {
     expect([0, 1, 2, 3, 4].map((i) => panelLabelIndex(i, 5))).toEqual([0, 0, 1, 2, 3]);
   });
-
   it('範囲外の i は 0〜3 に収める', () => {
     expect(panelLabelIndex(10, 4)).toBe(3);
     expect(panelLabelIndex(-1, 4)).toBe(0);
+    expect(panelLabelIndex(5, 2)).toBe(3);
   });
-
+  it('n が 1 以下でも 0(落ちない)', () => {
+    expect(panelLabelIndex(0, 1)).toBe(0);
+    expect(panelLabelIndex(0, 0)).toBe(0);
+  });
   it('PANEL_LABELS は4段階', () => {
     expect(PANEL_LABELS).toHaveLength(4);
   });

@@ -16,6 +16,26 @@ export const LABELS = {
   // Room screen
   leave: 'Leave',
   aiHost: 'AI host',
+  // Game (lobby, turns, result)
+  lobbyBanner: 'The game is chosen when someone presses Start.',
+  start: 'Start',
+  needPlayers: 'Need 2 or more players. Open this room in another tab or device.',
+  yourTurn: 'Your turn',
+  waitingFor: 'Waiting for',
+  watching: 'A game is in progress. You are watching.',
+  skip: 'Skip',
+  drawPrompt: 'Draw:',
+  drawStartsWith: 'Draw something that starts with',
+  tapToVote: 'Tap a drawing in the upper screen, then vote.',
+  votes: 'Votes',
+  vote: 'Vote for this',
+  close: 'Close',
+  enlargedDrawing: 'Enlarged drawing',
+  winner: 'Winner',
+  tie: 'Tie',
+  noWinner: 'No winner this time.',
+  storyResultTitle: 'The story',
+  skippedPanel: 'Skipped',
 
   // Room modes (banner under the room header)
   modes: {
