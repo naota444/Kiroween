@@ -228,7 +228,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 5つの確認コマンドが通ること。ローカルで、2つのタブで、2つのモードを最後まで遊べること(モードは、乱数を固定して選ぶ)。`main` を取り込み、確認をやり直す
 
 - [ ] 4. 【段階4】`whats_this`(テキストと流れるコメント)
-  - [ ] 4.1 Comment の整形・制限・禁止語
+  - [x] 4.1 Comment の整形・制限・禁止語
     - 触るファイル(新規): `packages/core/src/game/text.ts`、`game/banned-words.ts`、`game/text.test.ts`
     - `normalizeAnswer`(NFKC → 小文字 → 空白と記号を除く → カタカナをひらがな)、`sanitizeComment`(制御文字を除き、連続する空白を1つにし、前後を削る)、`isValidCommentLength`(1 以上 20 以下のコードポイント)、`containsBannedWord`。禁止語の一覧は、英語と日本語の短いもの。**一覧の中身は、チームがレビューする**
     - テスト: Property 8(`normalizeAnswer` は冪等。大文字小文字、全角半角、空白、カタカナの違いが結果に影響しない)、Property 10(`sanitizeComment` は冪等。結果に制御文字、連続する空白、前後の空白がない)、20 文字ちょうどと21文字、サロゲートペア(絵文字)の数え方、禁止語の検出
