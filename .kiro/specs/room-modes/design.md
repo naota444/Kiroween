@@ -1,0 +1,721 @@
+# Design Document
+
+## Overview
+
+この Spec は、部屋の作成時に5つのモードのどれかをランダムに割り当て、その部屋で1回きりのミニゲームを遊べるようにする設計である。requirements.md の要件 1〜15 を満たす。
+
+**この変更は、画面だけでは完結しない。** ゲームの状態の保存、順番、投票、秘密の言葉、判定、ボット、テキストの検査は、すべてサーバー側(`packages/core`、`apps/local-server`、`backend/lambdas`)で動く。次の節に、サーバー側で必要な実装を担当別にまとめる。
+
+| グループ         | 範囲                                                                                  | 主なパッケージ                                                     |
+| ---------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| W(画面)          | バナー、役割ごとの下の画面、答えの入力、投票、拡大表示、流れるコメント、結果         | `apps/web`                                                         |
+| S(サーバー)      | モードの割り当て、ゲームの進行(純関数)、`GameService`、`RoomService` の拡張、保存の追加 | `packages/core`、`apps/local-server`                               |
+| A(AWS)           | DynamoDB への保存(`roomMode`、`game`、`lastCommentAt`)、`updateGame`、Lambda の配線   | `backend/lambdas`                                                  |
+| B(ボット・AI)    | ボットの複数化、ゲーム中のボットの行動                                                | `packages/core`(`bot-service.ts` ほか)、ai-host の Spec            |
+
+### 用語の説明
+
+| 用語                  | 説明                                                                                                                                 |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| 純関数(reducer)       | 外の状態を読み書きせず、「今の状態 + 出来事」から「次の状態 + 送るメッセージ」を返す関数。テストしやすい                             |
+| 原子的(atomic)        | 途中の状態が他から見えず、成功か失敗のどちらかになる操作                                                                             |
+| compare-and-set(CAS)  | 「読んだときの Version と同じなら書く。違えば書かない」という更新。2つの更新が同時に来ても、片方だけが成功する                        |
+| Version               | ゲームの状態を更新するたびに1増える整数。CAS の比較に使う                                                                            |
+| 状態(Game_State)      | サーバーが持つ、ゲームの全部(秘密を含む)                                                                                            |
+| 見せる形(Game_View)   | 状態から秘密を除いた、全員に見せてよい部分。`game_state` メッセージで配る                                                             |
+| 接続状態              | `ConnectionState`。接続ごとに呼び出し側が保存する(local-server はメモリ、Lambda は DynamoDB)                                         |
+| インライン待ち        | Lambda には常駐のタイマーがないため、ボットの待ちを、その呼び出しの中で `await` して行うこと(ai-host で実装済み)                      |
+
+## サーバー側で実装が必要なもの
+
+画面(W)以外は、すべてサーバー側の作業である。各行に担当を付けた。
+
+| #   | 実装                                                                                                                                                                                  | 場所                                                                              | 担当  |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ----- |
+| 1   | `RoomMode` 型と定数、`pickRoomMode`、パネルの段階の計算                                                                                                                              | `packages/core/src/room-modes.ts`(新規)                                         | S     |
+| 2   | メッセージの追加(クライアント4、サーバー3)、`room_created`/`room_joined` への `mode`、エラーコード4つ、パーサー、`MESSAGE_SPECS`、README の表                                     | `messages.ts`、`parser.ts`、`message-specs.ts`、core の README                    | S     |
+| 3   | ゲームの状態の型(`GameState`、`GameView`)と、秘密を除く `toGameView`                                                                                                                | `packages/core/src/game/types.ts`、`game/view.ts`(新規)                         | S     |
+| 4   | 4つのゲームの規則を、純関数にしたもの(story、draw-and-vote、whats-this、picture-chain)と、共通の入口 `reduceGame`                                                                    | `packages/core/src/game/*.ts`(新規)                                              | S     |
+| 5   | 答えの正規化、秘密の言葉の一覧と Alias、しりとりの文字の規則、Comment の整形、禁止語、お題と条件の一覧                                                                              | `packages/core/src/game/text.ts`、`game/content.ts`、`game/banned-words.ts`(新規) | S     |
+| 6   | `GameService`: 状態の読み出し → `reduceGame` → CAS 更新 → 送信。衝突の再試行。連投制限。`game_secret` を出題者の接続だけへ送る                                                       | `packages/core/src/game-service.ts`(新規)                                        | S     |
+| 7   | `RoomService` の拡張: 作成時のモード割り当て、`room_created`/`room_joined` に `mode`、入室時の `game_state` の送信、`drawing_submit` の門番、退出・切断での再計算、識別の再利用の禁止 | `packages/core/src/room-service.ts`                                               | S     |
+| 8   | `RoomStore` の拡張: `Room.roomMode`、`Room.game`、`updateGame`(CAS)。メモリ実装と契約テスト                                                                                          | `room-store.ts`、`room-types.ts`、`memory-room-store.ts`、`testing/room-store-contract.ts` | S     |
+| 9   | `ConnectionState.lastCommentAt`(連投制限)                                                                                                                                          | `room-types.ts`                                                                   | S     |
+| 10  | ボットの複数化(`bot:<roomId>`、`bot:<roomId>:<n>`)、開始時の補充、ゲーム中の行動(`nextBotAction` と、行動の予約)、ボットの絵の選び方の追加                                         | `bot-service.ts`、`bot-ports.ts`、`bot-drawing-picker.ts`、`game/bot-brain.ts`    | B     |
+| 11  | `local-server` の配線(`GameService` の生成と注入)。ログに Comment の本文を出さないことの確認                                                                                        | `apps/local-server/src/server.ts`、`logger.ts`                                    | S     |
+| 12  | DynamoDB: `roomMode`、`game` の保存、`updateGame` の条件付き更新、`ConnectionItem.lastCommentAt`、契約テスト                                                          | `backend/lambdas/src/dynamodb-room-store.ts`、`dynamo-keys.ts`、`connection-store.ts` | A     |
+| 13  | Lambda ハンドラーの配線、ボットの待ちの上限(タイムアウト 15 秒)の確認                                                                                                              | `backend/lambdas/src/handler.ts`、`index.ts`                                      | A     |
+| 14  | 方針と文書: `product.md`、local-prototype の要件 1.3、`docs/judges.md`、ai-host の Spec の追記                                                                                       | `.kiro/steering/product.md` ほか                                                  | 全員  |
+
+**CDK(インフラ)の変更は要らない。** 新しい AWS のリソースも、IAM の権限も増えない。DynamoDB の項目に属性が増えるだけで、キーの設計は変わらない。
+
+## Architecture
+
+### 全体構成
+
+```mermaid
+flowchart LR
+  subgraph web["apps/web"]
+    ui["画面: バナー、役割ごとの下の画面、拡大とコメント"]
+    red["AppState リデューサー"]
+  end
+  subgraph srv["local-server / Lambda ハンドラー"]
+    h["メッセージの入口 parseClientMessage"]
+    bs["BotService: ボットの補充と行動の予約"]
+  end
+  subgraph core["packages/core"]
+    rs["RoomService"]
+    gs["GameService"]
+    rg["reduceGame: 純関数(4つのゲーム)"]
+    bb["nextBotAction: 純関数"]
+    store[("RoomStore: Room.roomMode と Room.game")]
+  end
+  ui --> red
+  red -- "WebSocket" --> h
+  h --> bs
+  bs --> rs
+  rs --> gs
+  gs --> rg
+  gs --> store
+  bs --> bb
+  rs --> store
+  gs -- "送信。game_secret は出題者だけ" --> h
+```
+
+### 層と責務
+
+| 層               | 責務                                                                                                                                   |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `reduceGame`     | 「状態 + 出来事」から「次の状態 + 送るもの」を決める。時計と乱数は引数で受け取る。保存も送信もしない                                    |
+| `GameService`    | 状態を読み、`reduceGame` を呼び、CAS で書き、送る。衝突したら読み直して最大3回やり直す                                                  |
+| `RoomService`    | 部屋の作成・参加・退出・絵。ゲームに関わる3か所(作成、絵の受付、退出)で `GameService` を呼ぶ                                          |
+| `BotService`     | 人のメッセージのあとに、ボットの行動を予約する。ボットの行動は、人と同じ `RoomService` の経路を通る                                    |
+| `nextBotAction`  | 「今のゲームの状態で、ボットが次にする1つの行動」を返す純関数                                                                          |
+
+### ゲームの流れ(全モード共通)
+
+```mermaid
+stateDiagram-v2
+  [*] --> lobby: create_room (モードをランダムに決める)
+  lobby --> playing: game_start (ボットで4人以上にしてから)
+  playing --> playing: 絵 / 投票 / コメント / スキップ (モードの規則)
+  playing --> finished: 最後の場面が終わる / 人が全員いなくなる
+  finished --> [*]: 部屋の期限切れ(3 時間)
+```
+
+### 1通のメッセージの処理(`whats_this` の正解の例)
+
+1. 入口が `comment_submit` を検査して、`BotService.handleMessageWithBot` に渡す(既存の経路)
+2. `RoomService` が `GameService` に渡す。連投制限を `ConnectionState.lastCommentAt` で調べる(保存先の読み書きはいらない)
+3. `GameService` が、文字の整形、禁止語、場面の検査をして、部屋を読む
+4. 間違い: 状態は変わらない。全員へ `comment_added` を送る(保存しない)
+5. 正解: `reduceGame` が次の状態(点数、答えの公開、次のラウンド)を返し、`updateGame`(CAS)で書く。成功した1通だけが勝つ。全員へ `game_state` を送る。次の出題者へ `game_secret` を送る
+6. `BotService` が、次がボットの番かを見て、ボットの行動を予約する
+
+## 設計判断の要約
+
+| #   | 判断                                                 | 結論                                                                                                                                                  | 理由                                                                                                                                                           |
+| --- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | ゲームの規則の書き方                                 | モードごとの**純関数**(`reduceGame`)と、保存と送信をする薄い `GameService` に分ける                                                                  | 4つのゲームの規則を、時計・乱数・保存なしでテストできる(property-based test を使える)。ローカルと Lambda で同じコードを使える                                  |
+| 2   | ゲームの状態の置き場所                               | `Room` の項目の属性 `roomMode` と `game`(Version は `game.version`)。別の項目にしない                                                                                       | 読み取りが1回で済む。小さい(数 KB)。部屋の期限切れで一緒に消える(要件 13.9)                                                                                    |
+| 3   | 更新の衝突                                           | `RoomStore.updateGame(roomId, expectedVersion, next)` の CAS。Lambda は並行して動くため                                                              | 正解を2人が同時に送っても勝者は1人。`claimAiSlot` と同じ「原子的な操作を `RoomStore` に足す」やり方(ai-host の前例)                                            |
+| 4   | 絵の受付の順番                                       | ① `GameService` が `drawingId` を決めて CAS で状態を進める → ② `appendDrawing`(同じ `drawingId`)→ ③ 配信                                           | 門番を原子的にするため。②が失敗しても、ゲームは進み、その絵は「空き」として結果に出る。絵だけが先に見えて、ゲームが進まない状態を作らない                       |
+| 5   | 時間で進めない                                       | すべての進行は、メッセージで進む。止まったときは `game_skip`(その場面の開始から 45 秒後に、人なら誰でも)                                           | Lambda には常駐のタイマーがない(ai-host と同じ制約)。サーバーが `stepStartedAt` と時計で、45 秒たったかを判断する                                              |
+| 6   | 連投制限の置き場所                                   | `ConnectionState.lastCommentAt`                                                                                                                       | 接続ごとの状態は、すでに毎メッセージで保存される。部屋の項目への書き込みを増やさず、CAS の衝突も増えない                                                       |
+| 7   | Comment の保存                                       | `whats_this` は保存しない(配って終わり)。`picture_chain` の言葉は、結果に出すので、状態に持つ                                                       | 流れて消えるコメントを保存する必要がない。書き込みと費用が減る                                                                                                 |
+| 8   | 正解の判定                                           | サーバーが、正規化した答えを、秘密の言葉と Alias と照合する(出題者の判定ではなく)                                                                  | 利用者が決めたとおり。言語の違いは Alias の一覧(英語と日本語)で吸収する。一覧にない言葉は不正解になるので、一覧を大きめに作る                                 |
+| 9   | 秘密の言葉の送り方                                   | `game_secret` を出題者の接続だけへ送る。`game_state`、`room_joined`、ログには出さない                                                               | 要件 12。途中参加の人にも渡さない                                                                                                                              |
+| 10  | 投票の判定                                           | `theme_contest` と `find_the_one` は同じ「描いて投票」の仕組み。違いは、お題の一覧と、投票の問いの文言だけ                                          | 実装が1つで済む。判定は参加者の投票(利用者が決めたとおり)                                                                                                      |
+| 11  | ボットの数                                           | ゲーム開始時に、`max(0, 4 - 参加者数)` 体を足す。1体目は今までの `bot:<roomId>`、2体目からは `bot:<roomId>:<n>`                                      | 既存の1体のボットの ID を変えない(保存済みの部屋と、ボットの判定 `isBotConnectionId` が壊れない)                                                               |
+| 12  | ボットの待ちの上限                                   | 1つのメッセージにつき、ボットの行動は最大 5 回、待ちは 0.5〜1.2 秒                                                                                  | Lambda のタイムアウトは 15 秒(`infra/lib/api-stack.ts`)。5 × 1.2 = 6 秒で、余裕がある                                                                          |
+| 13  | ゲーム中の人の絵に、ボットが返す動作                 | `playing` の間は止める(ゲームの規則だけが動く)。`lobby` と `finished` は今までどおり                                                                  | ゲーム中に、ボットが決まりにない絵を送ると、規則が崩れる                                                                                                       |
+| 14  | 識別の再利用                                         | ゲーム中は、参加した人の識別を、退出後も、新しい参加者へ割り当てない                                                                                  | 今は退出した人の識別が、後から入った人に再び割り当たる(local-prototype の設計)。ゲームの役割が別の人に移るのを防ぐ                                             |
+| 15  | `find_the_one` の意味                                | 描く前に、全員へ「条件」を見せる(例: something round)。判定は投票。つまり `theme_contest` の「お題」が「条件」になったもの                           | 「条件を隠して当てる」方式は、判定に AI か計算が要る。利用者は判定を投票に決めたため。違う意味にしたいときは、レビューで決める(下の「決めたい点」)               |
+| 16  | テキストを許す場面                                   | `whats_this` と `picture_chain` の答えの場面だけ。サーバーが、モードと場面で受け付ける                                                             | 画面で隠すだけでは足りない。サーバーも拒否する(要件 8.1)                                                                                                       |
+
+### 調査で確認した事項(2026-11-28、現在の `main` のコード)
+
+- `BotService` は、部屋に**ボットを1体**だけ置く(`bot:<roomId>`)。人の参加をきっかけに `join_by_code` で加える。人のメッセージのあとに、`scheduleDelay`(local-server は `setTimeout`、Lambda はインライン待ち)で、事前の絵を1枚返す。常駐のタイマーは持たない
+- `isBotConnectionId` は、`bot:` の接頭辞で判定する。複数のボットにしても、判定は変えずに済む
+- 事前の絵 `BOT_DRAWINGS` は、`{ imageData, subject }`(主題の単語付き)。`pickBotDrawing(subject, assets, random)` は、主題が合うものを選ぶ
+- `ServicePorts.send(connectionId, message)` は、接続ごとに送れる。出題者だけに送る `game_secret` は、新しい仕組みなしで実現できる
+- `RoomService.handleMessage` は、`ClientMessage` の `switch` を `never` で網羅している。新しいメッセージを足すと、足し忘れがコンパイルエラーになる
+- `RoomStore` は、`claimAiSlot`(原子的な更新)の前例がある。DynamoDB では、`UpdateItem` の条件付き更新で実装済み
+- Lambda のタイムアウトは 15 秒、メモリは 256 MB(`infra/lib/api-stack.ts`)。部屋の項目は、1つの項目に `participants` の Map、`identities` の Set、`nextSeq`、`lastAiCallAt` を持つ(`dynamo-keys.ts` の `RoomItem`)
+- `ConnectionState` は、接続ごとに DynamoDB(`DynamoDbConnectionStore.put`)へ保存される
+- 部屋の人数の上限は 8(`MAX_PARTICIPANTS`)。ボットも数える
+
+### 未確認の点(実装時に確認する)
+
+| 点                                                                                                     | 確認方法                                                                                                                     |
+| ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| iPhone の Safari で、答えの入力欄にキーボードが出ても、送信ボタンが隠れないこと                        | 実機。`<meta name="viewport">` に `interactive-widget=resizes-content` を足す案と、入力欄の `scrollIntoView` の案を試す      |
+| DynamoDB の予約語。`mode` は予約語の可能性があるため、属性名を `roomMode` にし、式では `ExpressionAttributeNames` を使う | DynamoDB の予約語一覧と、契約テスト                                                                                          |
+| 事前のボットの絵の `subject` の一覧(しりとりで、頭文字が合う絵があるか)                                | `generated.ts` の `subject` の頭文字の分布を調べる。足りなければ、絵を足す(ai-host の担当)                                   |
+| Lambda で、ボットの行動を5回続けたときの実時間                                                         | `sleep` を差し替えた単体テストと、実環境の1回の確認                                                                          |
+
+## Components and Interfaces
+
+### 1. モードと定数(`packages/core/src/room-modes.ts`)
+
+```ts
+export const ROOM_MODES = [
+  'theme_contest',
+  'picture_chain',
+  'whats_this',
+  'story',
+  'find_the_one',
+] as const;
+export type RoomMode = (typeof ROOM_MODES)[number];
+
+export const MIN_PLAYERS = 4;
+export const COMMENT_MAX_CHARS = 20; // コードポイント
+export const COMMENT_INTERVAL_MS = 2_000;
+export const SKIP_AFTER_MS = 45_000;
+export const GAME_BOT_DELAY_MS = { min: 500, max: 1_200 } as const;
+export const MAX_BOT_ACTIONS = 5;
+export const PANEL_LABELS = ['Beginning', 'Development', 'Twist', 'Ending'] as const;
+
+/** random() は 0 以上 1 未満。5つを等確率で選ぶ */
+export function pickRoomMode(random: () => number): RoomMode;
+/** i 番目(0 から)のコマの段階の番号。floor(i * 4 / n) */
+export function panelLabelIndex(i: number, n: number): 0 | 1 | 2 | 3;
+```
+
+### 2. メッセージの追加(契約。3人のレビュー対象)
+
+既存メッセージの名前、型、意味は変えない。`room_created` と `room_joined` に、必須のフィールド `mode`(`RoomMode | null`。古い部屋は `null`)を足す。
+
+| 型                 | 方向            | 新規か変更か | フィールド                                                                              |
+| ------------------ | --------------- | ------------ | --------------------------------------------------------------------------------------- |
+| `GameStart`        | client → server | 新規         | `type: 'game_start'`、`roomId`                                                          |
+| `GameSkip`         | client → server | 新規         | `type: 'game_skip'`、`roomId`                                                           |
+| `CommentSubmit`    | client → server | 新規         | `type: 'comment_submit'`、`roomId`、`text`(整形前の文字列。上限は 200 文字で、先に弾く) |
+| `VoteSubmit`       | client → server | 新規         | `type: 'vote_submit'`、`roomId`、`drawingId`                                            |
+| `GameState`        | server → client | 新規         | `type: 'game_state'`、`roomId`、`view`(`GameView`)                                     |
+| `GameSecret`       | server → client | 新規         | `type: 'game_secret'`、`roomId`、`round`、`word`                                        |
+| `CommentAdded`     | server → client | 新規         | `type: 'comment_added'`、`roomId`、`commentId`、`drawingId`、`sender`、`text`          |
+| `RoomCreated`      | server → client | 変更         | `mode` を足す                                                                           |
+| `RoomJoined`       | server → client | 変更         | `mode` を足す                                                                           |
+| `ErrorCode`        | —               | 変更         | `rate_limited`、`comment_blocked`、`wrong_phase`、`invalid_word` を足す                 |
+| `ConnectionState`  | (内部の型)      | 変更         | `lastCommentAt: number \| null` を足す(省略可。保存済みは `null` として読む)            |
+
+- **`comment_submit.text` の上限を 200 文字にするのは、検査の前に巨大な文字列を処理しないため**。20 文字の上限(要件 8.2)は、整形のあとの文字数で検査する。
+- **`GameView`** は、公開してよい情報だけ。概形を示す(正確な型は実装で確定する)。
+
+```ts
+export type GameView = {
+  mode: RoomMode;
+  phase: 'lobby' | 'playing' | 'finished';
+  version: number;
+  step: 'drawing' | 'voting' | 'guessing' | 'word' | 'turn' | null;
+  prompt: string | null; // お題または条件。whats_this では常に null(秘密)
+  order: ParticipantIdentity[]; // 順番。lobby では空
+  actors: ParticipantIdentity[]; // 今、何かをするはずの人
+  round: number; // 1 から。whats_this は何ラウンド目、story と picture_chain は何コマ目
+  rounds: number;
+  hint: string | null; // picture_chain の Hint_Char
+  panels: { drawingId: string | null; label: (typeof PANEL_LABELS)[number] | null; word: string | null }[];
+  votes: { cast: number; needed: number } | null; // 誰が誰に入れたかは含めない
+  scores: { identity: ParticipantIdentity; points: number }[] | null;
+  reveal: { word: string; winner: ParticipantIdentity | null } | null; // ラウンドの終わりだけ
+  skipAvailableAt: number | null; // epoch ミリ秒。この時刻以降に game_skip が使える
+  result: GameResult | null; // finished のとき
+};
+```
+
+### 3. ゲームの状態(`packages/core/src/game/types.ts`)
+
+参加者は、部屋の中で一意な**識別のキー**(`identityToken(identity)` = `色:アイコン`)で指す。接続 ID は、状態に入れない(再接続で変わるため。また、外へ出さないため)。
+
+```ts
+type PlayerKey = string; // 'red:cat'
+type Common = { version: number; involved: PlayerKey[] }; // involved: 参加した全員(退出した人も含む)
+
+export type GameState =
+  | ({ phase: 'lobby' } & Common)
+  | ({ phase: 'finished'; mode: RoomMode; result: GameResult } & Common)
+  | ({ phase: 'playing'; mode: RoomMode; stepStartedAt: number; order: PlayerKey[] } & Common &
+      ModeState);
+
+type ModeState =
+  | { mode: 'story'; cursor: number; panels: (string | null)[] }
+  | {
+      mode: 'theme_contest' | 'find_the_one';
+      step: 'drawing' | 'voting';
+      prompt: string;
+      drawings: Record<PlayerKey, string>; // 提出した絵の drawingId
+      votes: Record<PlayerKey, string>; // 票: 誰が、どの絵に
+    }
+  | {
+      mode: 'whats_this';
+      round: number;
+      step: 'drawing' | 'guessing';
+      secretWord: string;
+      aliases: string[];
+      roundDrawingId: string | null;
+      scores: Record<PlayerKey, number>;
+      reveal: { word: string; winner: PlayerKey | null } | null;
+    }
+  | {
+      mode: 'picture_chain';
+      cursor: number;
+      step: 'draw' | 'word';
+      hint: string | null;
+      drawings: (string | null)[];
+      words: (string | null)[];
+    };
+```
+
+終了時の結果 `GameResult` の概形:
+
+```ts
+export type GameResult = {
+  winners: PlayerKey[]; // 同点は全員。勝者なしは空
+  scores: Record<PlayerKey, number> | null; // whats_this の点数
+  tally: Record<string, number> | null; // 投票のモード: drawingId ごとの票数
+  panels: (string | null)[] | null; // story / picture_chain: 絵の drawingId を順番に。飛ばしたコマは null
+  words: (string | null)[] | null; // picture_chain の言葉
+};
+```
+
+### 4. 規則を決める純関数(`packages/core/src/game/`)
+
+```ts
+export type GameEvent =
+  | { type: 'start'; players: PlayerKey[]; bots: PlayerKey[] }
+  | { type: 'drawing'; by: PlayerKey; drawingId: string }
+  | { type: 'comment'; by: PlayerKey; text: string; commentId: string }
+  | { type: 'vote'; by: PlayerKey; drawingId: string }
+  | { type: 'skip'; by: PlayerKey }
+  | { type: 'left'; who: PlayerKey; humansLeft: number };
+
+export type GameContext = {
+  now: number;
+  random: () => number;
+  /** 事前のボットの絵の subject の一覧。出題者がボットのときの、秘密の言葉の候補 */
+  botSubjects: readonly string[];
+};
+
+/** 送るもの。to が 'all' なら全員、PlayerKey ならその人だけ */
+export type GameEffect = { to: 'all' | PlayerKey; message: ServerMessage };
+
+export type Reduced =
+  | { ok: true; state: GameState; effects: GameEffect[] }
+  | { ok: false; error: ErrorCode };
+
+/** 純関数。state が lobby でも playing でも finished でも、同じ入口で扱う */
+export function reduceGame(state: GameState, event: GameEvent, ctx: GameContext): Reduced;
+```
+
+#### 4.1 story
+
+| 出来事            | 条件                         | 次の状態                                                                                                      |
+| ----------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `start`           | lobby                        | `order` を乱数で並べる。`cursor = 0`。コマは参加者数 N                                                        |
+| `drawing`         | `by` が `order[cursor]`      | そのコマに `drawingId`。`cursor + 1`。最後なら `finished`                                                     |
+| `drawing`         | 上以外                       | `wrong_phase`                                                                                                 |
+| `skip`            | 開始から 45 秒以上           | 今の人のコマを空(`null`)にして、`cursor + 1`                                                                  |
+| `left`            | 今の人が抜けた               | `skip` と同じ(45 秒を待たない)                                                                              |
+
+- 段階の名前は、`panelLabelIndex(i, N)` で決める。N = 4 なら、起・承・転・結が1コマずつ。N = 5 なら、Beginning、Beginning、Development、Twist、Ending
+
+#### 4.2 theme_contest と find_the_one(描いて投票)
+
+| 出来事     | 条件                                              | 次の状態                                                                                                 |
+| ---------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `start`    | lobby                                             | `prompt` を一覧から選ぶ。`step = 'drawing'`                                                              |
+| `drawing`  | `step = 'drawing'`、まだ出していない              | `drawings[by]`。全員が出したら、絵が2枚以上なら `voting`、そうでなければ `finished`(勝者なし)           |
+| `vote`     | `step = 'voting'`、まだ票がない、自分の絵ではない | `votes[by]`。出した人全員が票を入れたら `finished`                                                       |
+| `skip`     | 45 秒以上                                         | `drawing` なら提出を締め切って上と同じ。`voting` なら今ある票で `finished`                              |
+| `left`     | 抜けた人                                          | その人を、待つ人から除く。除いて全員がそろったら、上と同じ                                               |
+
+- 勝者は、票の最大の絵を描いた人(同数は全員)。票が0なら勝者なし
+- 票の中身(誰が誰に)は、`finished` になるまで `GameView` に入れない(`votes: { cast, needed }` だけ)
+
+#### 4.3 whats_this
+
+| 出来事     | 条件                                                                          | 次の状態                                                                                                                       |
+| ---------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `start`    | lobby                                                                         | ラウンド数は参加者数。1ラウンド目の出題者は `order[0]`。`secretWord` を一覧から選び、出題者だけに `game_secret`              |
+| `drawing`  | `step = 'drawing'`、`by` が出題者                                             | `roundDrawingId`。`step = 'guessing'`                                                                                          |
+| `comment`  | `guessing`、出題者でない、間違い                                              | 状態は変えない。全員へ `comment_added`                                                                                         |
+| `comment`  | `guessing`、出題者でない、**正解**                                            | 勝者と出題者に +1。`reveal` を入れる。次のラウンド(新しい出題者へ `game_secret`)、または最後なら `finished`                  |
+| `comment`  | 出題者、または `drawing` の間                                                 | `wrong_phase`                                                                                                                  |
+| `skip`     | 45 秒以上                                                                     | `reveal` に答えだけ入れる(勝者なし)。次のラウンドへ                                                                          |
+| `left`     | 出題者が抜けた                                                                | `skip` と同じ(45 秒を待たない)                                                                                               |
+
+- 出題者がボットのときは、`ctx.botSubjects`(事前の絵の `subject` の一覧)から秘密の言葉を選ぶ。ボットは、その `subject` の絵を描く(`nextBotAction` が `secretWord` と同じ `subject` の絵を選ぶ)ので、絵と答えが合う
+- 正解の判定は、`normalizeAnswer` で整形した文字列の一致。`aliases` も同じ整形をして比べる
+
+#### 4.4 picture_chain
+
+| 出来事     | 条件                                              | 次の状態                                                                                                                                    |
+| ---------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `start`    | lobby                                             | `cursor = 0`、`step = 'draw'`、`hint = null`。1人目は何を描いてもよい                                                                       |
+| `drawing`  | `step = 'draw'`、`by = order[cursor]`             | `drawings[cursor]`。次は、`order[cursor + 1]` が前の絵の言葉を答える(`step = 'word'`)。最後の人が描いたあとは、1人目が最後の絵の言葉を答える |
+| `comment`  | `step = 'word'`、答える人、言葉の最初の文字が `hint` と合う(最初の言葉は何でもよい) | `words[...]`。`hint` を、この言葉の最後の文字にする。次は `step = 'draw'`(答えた人が描く)。最後の言葉なら `finished`                       |
+| `comment`  | 上で、最初の文字が合わない                        | `invalid_word`(状態は変えず、もう一度送れる)                                                                                              |
+| `skip`     | 45 秒以上                                         | 今の場面を飛ばす。言葉は `'-'`、`hint = null`                                                                                               |
+| `left`     | 今の人が抜けた                                    | `skip` と同じ(45 秒を待たない)                                                                                                            |
+
+- 言葉は `picture_chain` では**状態に保存する**(結果に出すため)。`comment_added` は送らず、`game_state`(`panels[].word`)で配る
+- `hintChar(word)`: 整形したあと、末尾の「ー」を除き、小さい仮名を大きい仮名にして、最後の1文字を返す。英語は最後の1文字
+
+#### 4.5 共通の部品(`game/text.ts`)
+
+```ts
+/** NFKC → 小文字 → 空白と記号を除く → カタカナをひらがなに */
+export function normalizeAnswer(text: string): string;
+/** Comment の整形。制御文字を除き、連続する空白を1つにし、前後を削る */
+export function sanitizeComment(text: string): string;
+/** 整形したあとの文字数(コードポイント)が 1 以上 COMMENT_MAX_CHARS 以下か */
+export function isValidCommentLength(text: string): boolean;
+/** 整形した文字列に、禁止語が含まれるか */
+export function containsBannedWord(text: string): boolean;
+export function hintChar(word: string): string | null;
+export function startsWithHint(word: string, hint: string): boolean;
+```
+
+- 禁止語の一覧(`banned-words.ts`)は、英語と日本語。**短い一覧をチームが管理し、レビューする**。部分一致なので、無害な言葉を弾くことがある(許容する)。一覧がすべての不適切な内容を防ぐわけではない。公開のデモでは、長さと頻度の制限が主な歯止めである
+- 秘密の言葉の一覧(`content.ts`)は、描きやすい名詞を50個以上。各言葉に、英語と日本語の Alias を付ける。お題の一覧は、`theme_contest` に30個以上(名詞)、`find_the_one` に20個以上(条件)。どれも英語の短い文で、不適切にならないものにする
+
+### 5. `GameService`(`packages/core/src/game-service.ts`)
+
+```ts
+export type GameServiceOptions = {
+  store: RoomStore;
+  ports: ServicePorts;
+  clock?: Clock;
+  random?: () => number;
+  newId?: () => string;
+  maxRetries?: number; // 既定 3
+};
+
+export class GameService {
+  constructor(options: GameServiceOptions);
+
+  /** game_start / game_skip / comment_submit / vote_submit を処理する。新しい接続状態(lastCommentAt の更新)を返す */
+  handle(state: ConnectionState, message: GameClientMessage): Promise<ConnectionState>;
+
+  /** drawing_submit の門番。許されるなら drawingId を返し、ゲームの状態は進め済み(CAS 成功)。許されなければエラーのコード */
+  gateDrawing(state: ConnectionState, roomId: string): Promise<{ ok: true; drawingId: string | null } | { ok: false; error: ErrorCode }>;
+
+  /** 退出・切断のあとに呼ぶ。待っている人が抜けたら、進める */
+  onLeft(roomId: string, who: ParticipantIdentity): Promise<void>;
+
+  /** 入室した人へ、見せる形を送る(room_joined の直後) */
+  sendViewTo(connectionId: string, room: Room): Promise<void>;
+}
+```
+
+- 「`drawingId` を決めて CAS → `appendDrawing` → 配信」の順にするため、`gateDrawing` が `newId()` で決めた `drawingId` を返し、`RoomService` が、その `drawingId` で `appendDrawing` する(`NewDrawing` が `drawingId` を持っている)。ゲームがない部屋・`lobby`・`finished` では、`drawingId` は `null` で、今までの経路をそのまま通る
+- CAS が衝突したら、読み直して `reduceGame` をやり直す(最大 3 回)。3回とも負けたら `internal_error`
+- 送信の失敗は、ほかの参加者への送信を止めない(`RoomService` の既存の方針)
+
+### 6. `RoomService` の変更
+
+| 場所                         | 変更                                                                                                                                                                       |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `handleCreateRoom`           | `pickRoomMode(this.random)` で `roomMode` を決め、`game: { phase: 'lobby', version: 0, involved: [] }` を持つ `Room` を作る。`room_created` に `mode` を足す            |
+| `room_joined` の送信         | `mode` を足す。絵の再送のあとで、`GameService.sendViewTo` を呼ぶ(出題者の再接続はない。新しい接続は Spectator)                                                           |
+| `handleDrawingSubmit`        | 既存の検査(部屋、参加者、画像の長さ)のあとで `gateDrawing`。`wrong_phase` ならエラーを返して終わる。`drawingId` があれば、それで `appendDrawing` する                    |
+| `handleMessage` の `switch`  | `game_start`、`game_skip`、`comment_submit`、`vote_submit` の4つを `GameService.handle` へ渡す(網羅の `never` 検査で、足し忘れはコンパイルエラー)                          |
+| `leaveRoom`                  | `removeParticipant` のあと、`GameService.onLeft` を呼ぶ                                                                                                                  |
+| 識別の選択                   | `pickIdentity` に渡す `taken` に、`game.involved`(識別のキーを `ParticipantIdentity` に戻したもの)を足す(要件 3.7)                                                                                                       |
+| ゲームがない部屋             | `game` がない古い部屋は、今までどおり動く。`GameService` を渡さない構成(既存のテスト)でも、今までどおり動く                                                             |
+
+### 7. `RoomStore` の変更
+
+```ts
+// room-types.ts
+export type Room = {
+  /* 既存 */
+  roomMode: RoomMode | null; // 古い部屋は null
+  game: GameState | null; // 古い部屋は null
+};
+export type ConnectionState = {
+  /* 既存 */
+  lastCommentAt?: number | null; // 省略は null と同じ
+};
+
+// room-store.ts
+export type UpdateGameResult =
+  | { ok: true; room: Room }
+  | { ok: false; reason: 'not_found' | 'conflict' };
+
+export interface RoomStore {
+  /* 既存 */
+  /**
+   * 原子的。部屋があり、game.version が expectedVersion と等しいときだけ、game を next にする
+   * (next.version は expectedVersion + 1 であること。呼び出し側が守る)。
+   * 部屋に game がない(古い部屋)ときは、expectedVersion が -1 のときだけ書ける。
+   * 期限切れは見ない(呼び出し側が expiresAt で判定する)
+   */
+  updateGame(roomId: string, expectedVersion: number, next: GameState): Promise<UpdateGameResult>;
+}
+```
+
+- メモリ実装は、`await` を挟まず、同期的に比べて更新する(`appendDrawing` と同じ)
+- 契約テスト(`testing/room-store-contract.ts`)に追加する: 同じ Version で2回書くと、1回目だけ成功する。`not_found`。古い部屋(`game` なし)への書き込み。`createRoom` で `roomMode` と `game` が保存される。**メモリと DynamoDB の両方で同じテストを通す**
+
+### 8. ボット(`bot-service.ts`、`bot-ports.ts`、`game/bot-brain.ts`)
+
+```ts
+// bot-ports.ts
+/** n = 1 は今までどおり bot:<roomId>。n >= 2 は bot:<roomId>:<n> */
+export const botConnectionId = (roomId: string, n = 1): string => ...;
+
+// game/bot-brain.ts: 純関数
+export type BotAction =
+  | { kind: 'drawing'; botKey: PlayerKey; subjectHint: string | null }
+  | { kind: 'vote'; botKey: PlayerKey; drawingId: string }
+  | { kind: 'word'; botKey: PlayerKey; text: string };
+
+export function nextBotAction(
+  game: GameState,
+  botKeys: readonly PlayerKey[],
+  assets: readonly BotDrawingAsset[],
+  random: () => number,
+): BotAction | null;
+```
+
+| 変更                         | 内容                                                                                                                                                                                                                                       |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 開始時の補充                 | `handleMessageWithBot` が `game_start` を受けたら、`RoomService` に渡す**前**に、`max(0, MIN_PLAYERS - 参加者数)` 体を、人と同じ `join_by_code` の経路で足す。`n` は、いない番号の最小から使う                                              |
+| ゲーム中の行動               | `RoomService` の処理のあと、`playing` の部屋で `nextBotAction` が行動を返したら、`scheduleDelay` で `GAME_BOT_DELAY_MS` ののちに実行する。実行は、人と同じ `roomService.handleMessage`(絵・票・言葉)。終わったら、もう一度 `nextBotAction` を見る |
+| 上限                         | 1つのメッセージにつき、`MAX_BOT_ACTIONS`(5)回まで。残りは、次の人のメッセージのときにする。**止まったときの出口は `game_skip`(45 秒後)**                                                                                                |
+| `lobby` と `finished`        | 今までどおり(人の絵に、ボットが1枚返す)。`playing` の間は、人の絵に返さない                                                                                                                                                             |
+| 退出                         | 人が0人になったら、ボットを全員退出させる(今は1体。全員に広げる)                                                                                                                                                                       |
+| ボットの絵の選び方           | `theme_contest`/`find_the_one`: お題の言葉に合う `subject` を優先する。`picture_chain`: `hint` で始まる `subject` を優先する(なければ任意)。ほかは任意                                                                                    |
+| ボットの言葉(`picture_chain`) | 前の絵がボットの絵なら、その `subject`。それ以外は、言葉の一覧から `hint` で始まるもの(なければ任意の言葉)。ボットの言葉は、`hint` の検査を受けない(ボットが詰まるのを避けるため)                                                          |
+| ボットの票                   | 自分以外の絵から、乱数で1つ                                                                                                                                                                                                                |
+| ボットの答え(`whats_this`)   | この Spec では出さない。人の出題者の番で、ボットは答えない(人が全員に勝つ。後続の段階で、AI の主題を使って答える案がある)                                                                                                                |
+
+### 9. `apps/local-server` と Lambda の変更
+
+| 場所                                  | 変更                                                                                                                                                                        |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createBotServices`(core の工場)    | `GameService` を作り、`RoomService` に渡す。`BotService` にも、同じ部屋の読み取りと `nextBotAction` を渡す                                                                  |
+| `local-server/server.ts`              | 工場の戻りを使うだけ。**ログに `comment_submit` の本文を出さない**ことをテストで確かめる(今のログは、type とバイト数だけ)                                                 |
+| `local-server/logger.ts`              | 変更なし(Comment の本文、`game_secret` の言葉を出さない規則を、テストで固定する)                                                                                          |
+| Lambda `handler.ts`、`index.ts`       | 同じ工場を使う。ボットの待ちの合計が、15 秒のタイムアウトを超えないこと(5 × 1.2 秒 = 6 秒)を、`sleep` を差し替えたテストで確かめる                                        |
+| Lambda の `ConnectionStore`           | `lastCommentAt` を保存・読み込みする(`ConnectionItem` に属性を足す)                                                                                                       |
+| CDK                                   | 変更なし                                                                                                                                                                    |
+
+### 10. `apps/web` の変更
+
+| ファイル                                  | 内容                                                                                                                                                                       |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `state/app-state.ts`                      | `room.mode`、`room.game`(`GameView | null`)、`room.secret`、`room.comments`(流れ中のコメント)、`room.enlargedDrawingId` を足す。`game_state`、`game_secret`、`comment_added`、拡大・閉じる・コメントの期限切れの処理 |
+| `game/role.ts`(新規)                    | `roleOf(view, you)`: `drawer` / `answerer` / `voter` / `waiting` / `spectator` / `lobby` / `finished` を返す純関数。下の画面の切り替えに使う                               |
+| `components/mode-banner.tsx`(新規)      | 上の画面のヘッダーの下に、モード名と一行の説明(英語)。古い部屋(`mode: null`)では出さない                                                                                |
+| `components/game-panel.tsx`(新規)       | 下の画面の切り替え。`drawer` → 既存の `CanvasPad`、`answerer` → `AnswerBar`、`voter` → 投票の案内、`lobby` → `CanvasPad` と Start ボタン、それ以外 → 状況の表示             |
+| `components/answer-bar.tsx`(新規)       | `<input type="text">`(`maxLength` は 20、`font-size: 16px`)と送信ボタン。送ったあと、2秒は送信ボタンを無効にする。`textarea` と `contenteditable` は使わない                 |
+| `components/enlarged-drawing.tsx`(新規) | 絵の拡大表示。閉じるボタン。投票のボタン(`voter` のとき)。`CommentOverlay` を重ねる                                                                                      |
+| `components/comment-overlay.tsx`(新規)  | コメントを右から左へ流す。4つのレーン、同時に6つまで、約6秒。`pointer-events: none`。`prefers-reduced-motion` では、静止した一覧にする。本文は、必ずテキストとして出す     |
+| `components/result-view.tsx`(新規)      | `story` は、コマを順番に並べて、段階の名前を付ける。`picture_chain` は、絵と言葉を交互に並べる。投票のモードは、勝者の名札と票数。`whats_this` は、点数                    |
+| `components/shared-board.tsx`             | 絵をタップすると拡大する。ゲーム中は、今の絵を自動で拡大する                                                                                                               |
+| `error-messages.ts`、`labels.ts`          | 新しいエラーコード4つの英語の文言。モード名、説明、ボタンの文言                                                                                                           |
+| `index.html`                              | `viewport` の `interactive-widget=resizes-content` を試す(実機で確かめる)                                                                                                 |
+| 既存のテスト                              | 「入力欄がない」ことの3つの確認を、「答えの場面以外にはない」に直す                                                                                                       |
+
+## Data Models
+
+### DynamoDB(aws-deploy の表に足す)
+
+| 項目               | 属性                                                                                                 | 備考                                                                                              |
+| ------------------ | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| 部屋(`RoomItem`) | `roomMode?: string`、`game?: Map`(中に `version` を持つ)                                            | 属性名は `mode` を避ける(予約語の可能性)。更新の式は `ExpressionAttributeNames` を使う            |
+| 接続(`ConnectionItem`) | `lastCommentAt?: number`                                                                         | 省略なら、まだ Comment を送っていない                                                             |
+
+- `updateGame` の条件: 部屋が存在し、かつ(`#game.#version = :expected`、または `game` がなく `:expected = -1`)。成功したら `game` を、`version = :expected + 1` の新しい状態で書く(1回の `UpdateItem`)
+- `game` の大きさは、story で最大 8 つの `drawingId`、投票で最大 8 組、`whats_this` で Alias 十数個、`picture_chain` で言葉 8 個。**数 KB で、400 KB の上限に遠い**
+- 部屋の TTL(3時間)で、`game` も一緒に消える(要件 13.9)
+
+### 設定値
+
+| 名前                    | 値            | 場所                                       |
+| ----------------------- | ------------- | ------------------------------------------ |
+| `MIN_PLAYERS`           | 4             | `room-modes.ts`                            |
+| `COMMENT_MAX_CHARS`     | 20            | 同上                                       |
+| `COMMENT_INTERVAL_MS`   | 2,000         | 同上                                       |
+| `SKIP_AFTER_MS`         | 45,000        | 同上                                       |
+| `GAME_BOT_DELAY_MS`     | 500〜1,200    | 同上                                       |
+| `MAX_BOT_ACTIONS`       | 5             | 同上                                       |
+
+## Correctness Properties
+
+*プロパティは、すべての有効な入力で成り立つ性質である。fast-check の property-based test で確かめる。*
+
+### Property 1: モードは5つのどれか1つで、変わらない
+
+*For any* 乱数の列で、`pickRoomMode` の結果は `ROOM_MODES` のどれか1つ。`random()` を 0 から 1 未満まで等間隔に動かすと、5つが同じ数ずつ選ばれる。部屋を作ったあと、どんなメッセージの列でも `roomMode` は変わらない。
+
+**Validates: 要件 1.1、1.2**
+
+### Property 2: 開始の条件と順番
+
+*For any* 参加者の集合で、`game_start` は `lobby` のときだけ成功する。成功したあとの `order` は、参加者全員の並べ替え(重複も欠けもない)で、補充後の参加者数は 4 以上。
+
+**Validates: 要件 2.3、2.4**
+
+### Property 3: コマの段階の分け方
+
+*For any* N(4〜8)で、`panelLabelIndex(i, N)` は、i が増えても、値が減らない。0 から 3 までのすべての値が現れる。N = 4 のときは、各値がちょうど1回。
+
+**Validates: 要件 4.2**
+
+### Property 4: story はコマごとに1人
+
+*For any* 出来事の列(絵、スキップ、退出)で、1人が描くコマは高々1つ。ゲームが `finished` になるのは、すべてのコマが、描かれたか飛ばされたあと。
+
+**Validates: 要件 4.1、4.4、4.5**
+
+### Property 5: 描いて投票の規則
+
+*For any* 絵と票の列で、1人が提出する絵は高々1枚、1人が入れる票は高々1つ。自分の絵への票は受け付けない。勝者は、票が最大の絵の持ち主全員(同数は全員)。票がなければ勝者なし。
+
+**Validates: 要件 5.2、5.4、5.5**
+
+### Property 6: 投票の中身は終わるまで見えない
+
+*For any* 状態で、`toGameView` の結果に、誰が誰に投票したかの情報は含まれない。`votes` は、`cast` と `needed` の2つの数だけ。
+
+**Validates: 要件 5.6、12.5**
+
+### Property 7: 最初の正解だけが勝つ
+
+*For any* コメントの列で、1つのラウンドで、勝者になるのは最初の正解だけ。2つ目以降の正解は、点を増やさない。出題者は、各ラウンドで、点を高々1つ受け取る。
+
+**Validates: 要件 6.6**
+
+### Property 8: 答えの正規化
+
+*For any* 文字列で、`normalizeAnswer` は冪等(2回かけても同じ)。大文字小文字、全角半角、前後と途中の空白、カタカナとひらがなの違いは、結果に影響しない。秘密の言葉と、その Alias の正規化は、どれを答えても正解になる。
+
+**Validates: 要件 6.5**
+
+### Property 9: しりとりの文字の規則
+
+*For any* 言葉と `hint` で、`startsWithHint(word, hint)` は、`word` を整形した最初の文字が `hint` と等しいときだけ真。`hintChar` は、末尾の「ー」を除き、小さい仮名を大きくしたあとの最後の1文字。受け付けた言葉(最初以外)は、必ず `hint` で始まる。
+
+**Validates: 要件 7.2、7.3**
+
+### Property 10: Comment の整形
+
+*For any* 文字列で、`sanitizeComment` の結果に、制御文字(改行を含む)も、連続する空白も、前後の空白もない。冪等。整形後が 0 文字、または 20 文字を超えるものは拒否され、短くして受け付けることはない。
+
+**Validates: 要件 8.2**
+
+### Property 11: 連投制限
+
+*For any* 時刻の列で、同じ接続の Comment が受け付けられるのは、直前に受け付けた時刻から 2,000 ミリ秒以上あとのときだけ。拒否された Comment は、時刻の記録を更新しない。
+
+**Validates: 要件 8.3**
+
+### Property 12: 秘密は出題者だけ
+
+*For any* ゲームの進行で、ラウンドが終わるまでに、出題者の接続以外へ送られたすべてのメッセージ(全員宛て、途中参加者宛てを含む)の JSON に、秘密の言葉も、その Alias も含まれない。
+
+**Validates: 要件 6.2、12.1、12.2、12.3**
+
+### Property 13: CAS は片方だけ成功する
+
+*For any* 同じ Version を持つ2つの `updateGame` で、成功するのは高々1つ。成功するたびに、Version は 1 だけ増える。Version が合わないときは、状態を変えない。
+
+**Validates: 要件 3.1、13.5**
+
+### Property 14: 抜けても進む
+
+*For any* ゲームの途中で、今何かをするはずの人が退出したとき、ゲームは次の人へ進むか、終わる。人が0人になったら、`finished`(勝者なし)になる。
+
+**Validates: 要件 3.3、3.4**
+
+### Property 15: 識別は、ゲームの間、使い回されない
+
+*For any* 参加と退出の列で、ゲームが `lobby` でない間、新しい参加者に割り当てる識別は、`involved` に含まれない。
+
+**Validates: 要件 3.7**
+
+### Property 16: ボットの数と行動の上限
+
+*For any* 人数(1〜8)で、ゲームの開始後の参加者数は `max(人数, 4)`。1つのメッセージをきっかけに行うボットの行動は、5 回以下。ボットへのメッセージの送信は、ない。
+
+**Validates: 要件 11.3、11.6、11.9**
+
+### Property 17: 新しいメッセージの往復
+
+*For any* 有効な新しいメッセージで、JSON にしてパーサーに通すと、元と深く等しい。未知のフィールドは捨てられる。必須のフィールドがなければ `missing_field`、値が不正なら `invalid_field`。
+
+**Validates: 要件 13.7**
+
+### Property 18: 古い部屋は今までどおり
+
+*For any* `roomMode` と `game` を持たない部屋で、参加、絵の送信、退出は、今までと同じ結果になる。画面は、バナーを出さない。
+
+**Validates: 要件 1.5、13.4**
+
+## Error Handling
+
+| 状況                                                                         | エラーコード       | 備考                                                             |
+| ---------------------------------------------------------------------------- | ------------------ | ---------------------------------------------------------------- |
+| `game_start` を、`lobby` でないときに送った                                  | `wrong_phase`      | 状態は変えない                                                   |
+| 場面に合わない操作(描く番でない絵、出題者の Comment、2枚目の絵、2票目)       | `wrong_phase`      | 絵は保存も配信もしない                                           |
+| 参加者でない接続からのゲーム操作                                             | `invalid_field`    | 既存の絵の送信と同じ扱い                                         |
+| 自分の絵への投票、ゲームにない `drawingId`                                   | `invalid_field`    |                                                                  |
+| Comment が空、または 20 文字超                                               | `invalid_field`    | 短くして受け付けない                                             |
+| 2 秒以内の連続した Comment                                                   | `rate_limited`     | 記録を更新しない                                                 |
+| 禁止語を含む Comment                                                         | `comment_blocked`  | 配信しない、保存しない、ログに出さない                           |
+| しりとりで、最初の文字が `hint` と合わない                                   | `invalid_word`     | もう一度送れる                                                   |
+| `game_skip` が、45 秒より前                                                  | `wrong_phase`      |                                                                  |
+| CAS が3回続けて衝突した                                                      | `internal_error`   | 状態は変えない                                                   |
+| 部屋がない、期限切れ                                                         | `room_not_found`   | 既存と同じ                                                       |
+| ボットの行動の失敗                                                           | (送らない)       | 人の操作の結果は変えない(ai-host と同じ)。止まったら `game_skip` |
+
+## Testing Strategy
+
+| 層                     | テスト                                                                                                                                                                                         |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 純関数                 | `reduceGame` の4モードの例示テストと、Property 2〜10 の property-based test。時計と乱数は固定する                                                                                              |
+| 秘密                   | Property 12: ゲームの進行を再現し、出題者以外への送信を全部集めて、秘密の言葉を探す                                                                                                            |
+| `GameService`          | 偽の `RoomStore` と偽の送信先。CAS の衝突(2つの同時の正解)、再試行、連投制限(手動の時計)、禁止語、場面と、モードによる拒否                                                                 |
+| `RoomStore` の契約     | `updateGame` の契約テストを、メモリと DynamoDB(既存のテスト用の偽物)の両方に通す(Property 13)                                                                                              |
+| ボット                 | 手動のスケジューラー: 4人に補充、人のメッセージのあとの行動、5回の上限、全員退出(Property 16)                                                                                                 |
+| パーサー               | 新しいメッセージの往復と拒否(Property 17)。`MESSAGE_SPECS` と README の表の一致テスト(既存)が、足し忘れを検出する                                                                           |
+| 画面                   | リデューサーの新しいメッセージ、`roleOf`、バナー、役割ごとの下の画面、答えの入力欄が答えの場面だけにあること、`CommentOverlay`(偽の時計)、`prefers-reduced-motion`、`dangerouslySetInnerHTML` がないこと |
+| 古い部屋               | Property 18                                                                                                                                                                                    |
+| 手動(実機)           | iPhone で、答えの入力欄とキーボード、拡大表示とコメント、2台で `whats_this` を1回、1台で(ボット込みで)5つのモードを1回ずつ                                                                   |
+
+## 他の Spec と文書への影響
+
+| 対象                                 | 影響                                                                                                                                                                                |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| local-prototype                      | 要件 1.3(文字入力欄を含まない)に例外を足す。`room_created`/`room_joined` に `mode`。`Room`、`ConnectionState`、`RoomStore` の拡張。「入力欄がない」の画面のテスト3つを直す             |
+| aws-deploy                           | `RoomItem`、`ConnectionItem` に属性を足す。`updateGame` を実装する。契約テスト                                                                                                       |
+| ai-host                              | 「ボットは1体」(要件 1、Property 1・2)を、「複数」に広げる。`botConnectionId` の形。`playing` の間は、人の絵にボットが返さない。範囲外の「協力お題」「文字入力」を、この Spec が実現する |
+| `.kiro/steering/product.md`          | 「文字入力は作らない」に、例外として「`whats_this` の答えと `picture_chain` の言葉」を足す。**PR の説明に書く**                                                                       |
+| `docs/judges.md`                     | 5つのモードと、1人でボットと遊ぶ方法                                                                                                                                                  |
+
+## 段階(PR の分け方)
+
+| 段階 | 内容                                                                                                                                                                        | 規模     |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| 0    | この Spec のレビュー(3人)。`product.md` の例外の承認                                                                                                                     | —        |
+| 1    | 土台: `roomMode`、`game`(lobby)、`updateGame`、新しいメッセージ、`GameService` の骨組み、バナー、Start、ボットの複数化と補充                                               | 大       |
+| 2    | `story`(文字なし。最初に動くゲーム)                                                                                                                                        | 中       |
+| 3    | `theme_contest` と `find_the_one`(描いて投票)                                                                                                                              | 中       |
+| 4    | `whats_this`(Comment の整形・制限・禁止語、拡大表示、流れるコメント、秘密の言葉)                                                                                           | 大       |
+| 5    | `picture_chain`(言葉の入力、しりとりの規則、結果の並び)                                                                                                                    | 中       |
+| 6    | 仕上げ: `docs/judges.md`、実機の確認、(任意)ボットが `whats_this` で答える                                                                                                | 小       |
+
+段階1〜5は、それぞれ別の PR にする。段階1だけでは、目的を表示するだけで、ルールが動かない。**公開するのは、段階1と2を合わせた後が望ましい**。
+
+## レビューで決めたい点
+
+1. **`find_the_one` の意味(決定事項 15)**: 「描く前に、全員へ条件を見せて、投票で決める」でよいか。「条件を隠して、あとで当てる」方式にしたいか。
+2. **`picture_chain` のテキスト**: 利用者の指示で、言葉を文字で入力する。つまり、テキストの例外は、`whats_this` に加えて `picture_chain` にもなる(要件 8 と要件 15)。
+3. **ゲームの開始**: 人が Start を押す方式(要件 2.3)でよいか。誰でも押せる。
+4. **点数**: `whats_this` は、正解者 +1、出題者 +1。ほかのモードに点数はない。
+5. **しりとりの細かい規則**: 「ん」で終わると負け、などは入れない(範囲外)。
+6. **ボットの絵の `subject`**: しりとりで、頭文字が合う絵が足りないかもしれない。足りなければ、ボットの絵を増やす(ai-host の担当)。
