@@ -435,7 +435,7 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     - **完了の条件**: PC とスマホ(または2台のスマホ)で、同じ部屋に入り、片方が描いて送った絵が、もう片方の上の画面(共有ボード)に、送り主の名札つきで出ること。位置情報を許可しない端末でも、部屋番号で参加できること
     - Lambda 実装時にサーバーから32KB近いメッセージを `@connections` で送れること(後続の Spec で確認する。この Spec の対象外)
 
-- [ ] 6. 【グループ W: 追加】額縁、レトロ調 GUI、色の追加、キャンバスの拡大、太い線、塗りつぶし
+- [x] 6. 【グループ W: 追加】額縁、レトロ調 GUI、色の追加、キャンバスの拡大、太い線、塗りつぶし
   - 要件 1〜5 に加える追加作業。`apps/web` だけを触り、`packages/core` とサーバーには触れない。文字入力は作らない(`product.md` の方針どおり)。
 
   - [x] 6.1 描ける範囲を額縁で示す
@@ -479,7 +479,7 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`。見た目は PC とスマホで目視する
     - _Requirements: 2.2, 2.7_
 
-  - [ ] 6.6 塗りつぶしツールを足す
+  - [x] 6.6 塗りつぶしツールを足す
     - 触るファイル: `apps/web/src/canvas/fill.ts`(新規)、`apps/web/src/canvas/fill.test.ts`(新規)、`apps/web/src/canvas/pad-engine.ts`、`apps/web/src/components/canvas-pad.tsx`、`apps/web/src/components/toolbar.tsx`、`apps/web/src/labels.ts`、`apps/web/src/styles/room.css`、各テスト
     - `fill.ts`: タップした画素とつながった(上下左右の4方向)範囲を、選んだパレットの色に置き換える純関数。スキャンライン方式で、再帰を使わない。範囲は、書き出し(`quantizeToPalette`)でタップした画素と同じパレット番号になる画素。線の縁の中間色も、混ざり具合が半分未満なら白と同じ番号なので塗られ、塗った色と線の間に白い隙間が残らない(色成分の差に許容差を置く方式は、黒い線の縁が残って隙間になるので使わない)。塗る色と同じ番号の上では何もしない
     - `PadEngine`: `Tool` に `'fill'` を足し、`Renderer` に `fill(x, y, colorIndex)`(ペンの色の番号)を足す。`fill` のとき `pointerDown` が `Renderer.fill` を1回呼び、`pointerMove` では何も描かない。範囲外のタップでは呼ばない。塗ったら `hasContent` を true にする。太さは使わない

@@ -67,6 +67,15 @@ export function Toolbar({
           {LABELS.erase}
         </button>
 
+        {/* 塗りつぶし。選んでから、パレットで色を選び、キャンバスをタップする */}
+        <button
+          className={`toolbar__tool toolbar__fill${activeClass(tool === 'fill')}`}
+          onClick={() => onSet({ tool: 'fill' })}
+          aria-pressed={tool === 'fill'}
+        >
+          {LABELS.fill}
+        </button>
+
         {/* 全消し */}
         <button className="toolbar__tool toolbar__clear" onClick={onClearAll}>
           {LABELS.clear}

@@ -85,9 +85,72 @@ describe('quantizeToPalette with the 8 pen colours', () => {
     });
   });
 
-  it('maps a pixel that is not a mix of white and one pen colour to the nearest colour', () => {
+  it('maps a pixel that is not a mix of white and one pen colour to a pen colour, not white', () => {
     // Where a red stroke and a blue stroke overlap, the colour is a purple-ish mix of the two
     const result = quantizeToPalette(onePixelBuffer(150, 90, 150), APP_PALETTE)[0]!;
     expect(result).toBeGreaterThan(0);
+  });
+});
+
+/** The colour that is `t` of the way from `from` to `to` (t = 0 is `from`, t = 1 is `to`) */
+function mix(from: Rgb, to: Rgb, t: number): Rgb {
+  return [
+    Math.round(from[0] + t * (to[0] - from[0])),
+    Math.round(from[1] + t * (to[1] - from[1])),
+    Math.round(from[2] + t * (to[2] - from[2])),
+  ];
+}
+
+describe('quantizeToPalette with a mix of two pen colours', () => {
+  const index = (name: (typeof PEN_COLORS)[number]) => PEN_COLORS.indexOf(name) + 1;
+  const BLACK = index('black');
+  const GRAY = index('gray');
+  const RED = index('red');
+  const BLUE = index('blue');
+  const rgb = (i: number): Rgb => APP_PALETTE[i]!;
+  const quantize = (p: Rgb) => quantizeToPalette(onePixelBuffer(...p), APP_PALETTE)[0]!;
+
+  it('does not turn the middle of black and red into the gray pen (the bug found with the fill tool)', () => {
+    // (116, 39, 39) is 48% of the way from black to red; it used to become the bluish gray pen
+    expect(quantize([116, 39, 39])).toBe(BLACK);
+    // (121, 34, 34) is 51% of the way
+    expect(quantize([121, 34, 34])).toBe(RED);
+  });
+
+  // a stroke edge (dark gray) touching a fill keeps one of the two colours
+  PEN_COLORS.forEach((name, k) => {
+    const pen = k + 1;
+    if (pen === BLACK || pen === GRAY) return;
+    it(`black next to ${name}: every mix becomes black or ${name}, the larger share wins`, () => {
+      for (let step = 1; step <= 19; step++) {
+        const t = step / 20; // share of the pen colour
+        if (Math.abs(t - 0.5) < 0.06) continue; // the exact middle may round either way
+        const result = quantize(mix(rgb(BLACK), rgb(pen), t));
+        expect(result, `${name} at share ${t}`).toBe(t < 0.5 ? BLACK : pen);
+      }
+    });
+  });
+
+  it('red next to blue: the larger share wins', () => {
+    for (let step = 1; step <= 19; step++) {
+      const t = step / 20; // share of blue
+      if (Math.abs(t - 0.5) < 0.06) continue;
+      expect(quantize(mix(rgb(RED), rgb(BLUE), t)), `blue at share ${t}`).toBe(
+        t < 0.5 ? RED : BLUE,
+      );
+    }
+  });
+
+  it('a dark stroke edge (about 60% black) next to a red fill stays black or red', () => {
+    // the half-covered edge of a black stroke is a dark gray; after the red fill it touches red
+    for (const v of [16, 32, 48, 64, 80, 96, 112]) {
+      for (const share of [0.3, 0.5, 0.7]) {
+        const edge: Rgb = [v, v, v];
+        const result = quantize(mix(edge, rgb(RED), share));
+        expect([BLACK, RED], `edge ${v}, red share ${share} became index ${result}`).toContain(
+          result,
+        );
+      }
+    }
   });
 });

@@ -11,6 +11,8 @@ import type { PenColor, PenWidth } from './palette.js';
  * テストでは偽物を差し込み、本番では canvas の CanvasRenderingContext2D ラッパーを渡す。
  */
 export interface Renderer {
+  /** 塗りつぶし。(x, y) とつながった同じ色の範囲を、ペンの色 colorIndex(PEN_COLORS の番号)で塗る */
+  fill(x: number, y: number, colorIndex: number): void;
   drawDot(x: number, y: number, color: string, width: number): void;
   drawLine(x1: number, y1: number, x2: number, y2: number, color: string, width: number): void;
   clear(): void;
@@ -20,8 +22,16 @@ export interface Renderer {
 // Tool type
 // ---------------------------------------------------------------------------
 
-/** ツールの種類。pen = ペン、eraser = 消しゴム（白で塗る） */
-export type Tool = 'pen' | 'eraser';
+/** ツールの種類。pen = ペン、eraser = 消しゴム（白で塗る）、fill = 塗りつぶし */
+export type Tool = 'pen' | 'eraser' | 'fill';
+
+/**
+ * 色のパレットで色を選んだあとのツール。
+ * 塗りつぶしの最中は塗りつぶしのまま(色を選んでから塗る)。ペンと消しゴムは、色を選ぶとペンになる
+ */
+export function toolAfterColorPick(tool: Tool): Tool {
+  return tool === 'fill' ? 'fill' : 'pen';
+}
 
 // ---------------------------------------------------------------------------
 // PadEngine
@@ -78,6 +88,13 @@ export class PadEngine {
       return;
     }
 
+    // 塗りつぶしは、タップした点から1回だけ塗る。太さは使わず、ドラッグしても線は引かない
+    if (this.tool === 'fill') {
+      this.renderer.fill(x, y, this.colorIndex);
+      this._hasContent = true;
+      return;
+    }
+
     this.prevX = x;
     this.prevY = y;
     this.renderer.drawDot(x, y, this.currentColor(), this.currentWidth());
@@ -85,7 +102,7 @@ export class PadEngine {
   }
 
   pointerMove(x: number, y: number): void {
-    if (!this.pressing || this.outOfBounds) return;
+    if (!this.pressing || this.outOfBounds || this.tool === 'fill') return;
 
     if (!this.isInBounds(x, y)) {
       // クランプした境界点まで線を引いてから以降を無視する

@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PadEngine } from './pad-engine.js';
+import { PadEngine, toolAfterColorPick } from './pad-engine.js';
 import type { Renderer } from './pad-engine.js';
 
 /** 偽の Renderer — 呼び出しを記録するだけ */
 function makeRenderer(): Renderer {
   return {
+    fill: vi.fn(),
     drawDot: vi.fn(),
     drawLine: vi.fn(),
     clear: vi.fn(),
@@ -135,5 +136,117 @@ describe('PadEngine', () => {
     // 次のタップは正常に受け付ける
     engine.pointerDown(200, 200);
     expect(r.drawDot).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('PadEngine の塗りつぶし', () => {
+  it('タップした点から、選んだペンの色の番号で1回だけ塗る', () => {
+    const r = makeRenderer();
+    const engine = new PadEngine(r, W, H);
+
+    engine.set('fill', 5, 0); // 5番目の色(緑)
+    engine.pointerDown(120, 340);
+    engine.pointerUp();
+
+    expect(r.fill).toHaveBeenCalledOnce();
+    expect(r.fill).toHaveBeenCalledWith(120, 340, 5);
+  });
+
+  it('塗りつぶしでは点も線も描かない', () => {
+    const r = makeRenderer();
+    const engine = new PadEngine(r, W, H);
+
+    engine.set('fill', 2, 1);
+    engine.pointerDown(100, 100);
+    engine.pointerUp();
+
+    expect(r.drawDot).not.toHaveBeenCalled();
+    expect(r.drawLine).not.toHaveBeenCalled();
+  });
+
+  it('ドラッグしても、塗り直さず、線も引かない', () => {
+    const r = makeRenderer();
+    const engine = new PadEngine(r, W, H);
+
+    engine.set('fill', 2, 1);
+    engine.pointerDown(100, 100);
+    engine.pointerMove(150, 150);
+    engine.pointerMove(200, 200);
+    engine.pointerMove(600, 600); // 境界の外へ出ても何も起きない
+    engine.pointerUp();
+
+    expect(r.fill).toHaveBeenCalledOnce();
+    expect(r.drawLine).not.toHaveBeenCalled();
+    expect(r.drawDot).not.toHaveBeenCalled();
+  });
+
+  it('範囲の外をタップしても塗らない(境界ちょうどは塗る)', () => {
+    const r = makeRenderer();
+    const engine = new PadEngine(r, W, H);
+
+    engine.set('fill', 0, 0);
+    engine.pointerDown(-1, 100);
+    engine.pointerUp();
+    engine.pointerDown(100, H + 1);
+    engine.pointerUp();
+    expect(r.fill).not.toHaveBeenCalled();
+    expect(engine.hasContent).toBe(false);
+
+    engine.pointerDown(0, H);
+    engine.pointerUp();
+    expect(r.fill).toHaveBeenCalledOnce();
+  });
+
+  it('塗ったら hasContent が true になり、全消しで false に戻る', () => {
+    const r = makeRenderer();
+    const engine = new PadEngine(r, W, H);
+
+    engine.set('fill', 0, 0);
+    expect(engine.hasContent).toBe(false);
+    engine.pointerDown(10, 10);
+    engine.pointerUp();
+    expect(engine.hasContent).toBe(true);
+
+    engine.clearAll();
+    expect(engine.hasContent).toBe(false);
+  });
+
+  it('塗ったあと、ペンに戻すと、いつもどおり線が引ける', () => {
+    const r = makeRenderer();
+    const engine = new PadEngine(r, W, H);
+
+    engine.set('fill', 1, 2);
+    engine.pointerDown(10, 10);
+    engine.pointerUp();
+    engine.set('pen', 1, 2);
+    engine.pointerDown(50, 50);
+    engine.pointerMove(80, 80);
+    engine.pointerUp();
+
+    expect(r.fill).toHaveBeenCalledOnce();
+    expect(r.drawDot).toHaveBeenCalledOnce();
+    expect(r.drawLine).toHaveBeenCalledOnce();
+  });
+
+  it('消しゴムは塗らない', () => {
+    const r = makeRenderer();
+    const engine = new PadEngine(r, W, H);
+
+    engine.set('eraser', 0, 1);
+    engine.pointerDown(100, 100);
+    engine.pointerUp();
+
+    expect(r.fill).not.toHaveBeenCalled();
+  });
+});
+
+describe('toolAfterColorPick', () => {
+  it('塗りつぶしの最中に色を選んでも、塗りつぶしのまま', () => {
+    expect(toolAfterColorPick('fill')).toBe('fill');
+  });
+
+  it('ペンと消しゴムは、色を選ぶとペンになる', () => {
+    expect(toolAfterColorPick('pen')).toBe('pen');
+    expect(toolAfterColorPick('eraser')).toBe('pen');
   });
 });

@@ -1,11 +1,12 @@
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import type { Tool } from '../canvas/pad-engine.js';
 import { PEN_COLORS } from '../canvas/palette.js';
 import { ColorPalette } from './color-palette.js';
 
 const noop = vi.fn();
 
-function render(tool: 'pen' | 'eraser', colorIndex: number): string {
+function render(tool: Tool, colorIndex: number): string {
   return renderToString(<ColorPalette tool={tool} colorIndex={colorIndex} onSelect={noop} />);
 }
 
@@ -22,6 +23,12 @@ describe('ColorPalette', () => {
     const html = render('pen', 3);
     expect(html.match(/color-palette__swatch--active/g)).toHaveLength(1);
     expect(html).toMatch(/aria-label="orange" aria-pressed="true"/);
+  });
+
+  it('塗りつぶしを選んでいるときも、選んだ色に active が付く(その色で塗る)', () => {
+    const html = render('fill', 6);
+    expect(html.match(/color-palette__swatch--active/g)).toHaveLength(1);
+    expect(html).toMatch(/aria-label="blue" aria-pressed="true"/);
   });
 
   it('消しゴムを選んでいるときは、どの色にも active が付かない', () => {

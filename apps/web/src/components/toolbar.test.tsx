@@ -21,9 +21,10 @@ function render(overrides: Partial<Parameters<typeof Toolbar>[0]> = {}): string 
 }
 
 describe('Toolbar', () => {
-  it('太さ3種類、消しゴム、全消し、送信のボタンがある', () => {
+  it('太さ3種類、消しゴム、塗りつぶし、全消し、送信のボタンがある', () => {
     const html = render();
     expect(html.match(/toolbar__width-sample/g)).toHaveLength(3);
+    expect(html).toContain('Fill');
     expect(html).toContain('Erase');
     expect(html).toContain('Clear');
     expect(html).toContain('Send');
@@ -51,6 +52,13 @@ describe('Toolbar', () => {
     expect(html).toContain('width:6px;height:6px');
     expect(html).toContain('width:12px;height:12px');
     expect(html).toContain('width:22px;height:22px');
+  });
+
+  it('塗りつぶしを選ぶと、塗りつぶしだけに active が付き、太さには付かない', () => {
+    const html = render({ tool: 'fill', widthIndex: 1 });
+    expect(html.match(/toolbar__tool--active/g)).toHaveLength(1);
+    expect(html).toMatch(/toolbar__fill toolbar__tool--active/);
+    expect(html).not.toMatch(/aria-label="width 10" aria-pressed="true"/);
   });
 
   it('消しゴムを選ぶと、消しゴムだけに active が付く', () => {

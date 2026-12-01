@@ -101,6 +101,7 @@
 
 /* 文字のボタンは詰めて、幅360pxの端末でも1行に収める */
 .toolbar__eraser,
+.toolbar__fill,
 .toolbar__clear {
   min-width: 40px;
   padding: 0 3px;

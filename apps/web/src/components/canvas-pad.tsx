@@ -1,8 +1,9 @@
 import type { ClientMessage } from '@doodle-nearby/core';
 import { useEffect, useRef, useState } from 'react';
-import { PadEngine } from '../canvas/pad-engine.js';
-import type { Tool } from '../canvas/pad-engine.js';
-import { PALETTE } from '../canvas/palette.js';
+import { floodFill } from '../canvas/fill.js';
+import { PadEngine, toolAfterColorPick } from '../canvas/pad-engine.js';
+import type { Renderer, Tool } from '../canvas/pad-engine.js';
+import { PALETTE, penPaletteIndex } from '../canvas/palette.js';
 import { exportDrawing } from '../canvas/png/export-drawing.js';
 import { LABELS } from '../labels.js';
 import type { AppAction } from '../state/app-state.js';
@@ -51,7 +52,19 @@ export function CanvasPad({ roomId, sendStatus, onAction, onSendMessage }: Props
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, w, h);
 
-    const renderer = {
+    const renderer: Renderer = {
+      fill(x: number, y: number, colorIndex: number) {
+        // 画素を読み出して塗り、変わったときだけ書き戻す。範囲は、送る絵の色の丸め方と同じ
+        const image = ctx.getImageData(0, 0, w, h);
+        const changed = floodFill(
+          { data: image.data, width: w, height: h },
+          x,
+          y,
+          penPaletteIndex(colorIndex),
+          PALETTE,
+        );
+        if (changed > 0) ctx.putImageData(image, 0, 0);
+      },
       drawDot(x: number, y: number, color: string, width: number) {
         ctx.beginPath();
         ctx.arc(x, y, width / 2, 0, Math.PI * 2);
@@ -208,7 +221,9 @@ export function CanvasPad({ roomId, sendStatus, onAction, onSendMessage }: Props
         <ColorPalette
           tool={settings.tool}
           colorIndex={settings.colorIndex}
-          onSelect={(colorIndex) => handleSet({ tool: 'pen', colorIndex })}
+          onSelect={(colorIndex) =>
+            handleSet({ tool: toolAfterColorPick(settings.tool), colorIndex })
+          }
         />
       </div>
       <Toolbar
