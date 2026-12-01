@@ -1,5 +1,5 @@
 import type { ClientMessage, GameView, ParticipantIdentity } from '@doodle-nearby/core';
-import { MAX_PARTICIPANTS } from '@doodle-nearby/core';
+import { MAX_PARTICIPANTS, identityFromKey } from '@doodle-nearby/core';
 import { useState } from 'react';
 import { roleOf } from '../game/role.js';
 import { LABELS } from '../labels.js';
@@ -10,7 +10,7 @@ import { GamePanel } from './game-panel.js';
 import { ModeBanner } from './mode-banner.js';
 import { SharedBoard } from './shared-board.js';
 import { StoryResult } from './story-result.js';
-import { VoteResult } from './vote-result.js';
+import { VoteResult, type VoteEntry } from './vote-result.js';
 
 type Props = {
   roomId: string;
@@ -28,6 +28,28 @@ type Props = {
 const same = (a: ParticipantIdentity, b: ParticipantIdentity): boolean =>
   a.color === b.color && a.icon === b.icon;
 
+/** 描いて投票の結果の、絵ごとの並び(票数と、勝者の絵かどうか) */
+function voteEntries(game: GameView, drawings: BoardDrawing[]): VoteEntry[] {
+  const winners = game.result?.winners ?? [];
+  return Object.entries(game.result?.tally ?? {}).map(([drawingId, votes]) => {
+    const drawing = drawings.find((d) => d.drawingId === drawingId);
+    const owner = drawing === undefined ? null : `${drawing.sender.color}:${drawing.sender.icon}`;
+    return {
+      drawingId,
+      sender: drawing?.sender ?? null,
+      imageData: drawing?.imageData ?? null,
+      votes,
+      winner: owner !== null && winners.includes(owner),
+    };
+  });
+}
+
+function winnersOf(game: GameView): ParticipantIdentity[] {
+  return (game.result?.winners ?? []).flatMap((key) => {
+    const identity = identityFromKey(key);
+    return identity === null ? [] : [identity];
+  });
+}
 export function RoomScreen({
   roomId,
   roomCode,
@@ -49,6 +71,14 @@ export function RoomScreen({
     enlarged !== undefined &&
     game !== null &&
     role === 'voter' &&
+    game.step === 'voting' &&
+    game.panels.some((p) => p.drawingId === enlarged.drawingId) &&
+    !(you !== null && same(enlarged.sender, you));
+  // すでに票を入れた人が、ゲームの絵(自分以外)を見ているとき: 「Voted」と出す
+  const voted =
+    enlarged !== undefined &&
+    game !== null &&
+    role === 'waiting' &&
     game.step === 'voting' &&
     game.panels.some((p) => p.drawingId === enlarged.drawingId) &&
     !(you !== null && same(enlarged.sender, you));
@@ -79,7 +109,12 @@ export function RoomScreen({
           {showStory ? (
             <StoryResult game={game} drawings={drawings} />
           ) : showVotes ? (
-            <VoteResult game={game} drawings={drawings} />
+            <VoteResult
+              prompt={null}
+              entries={voteEntries(game, drawings)}
+              winners={winnersOf(game)}
+              onEnlarge={setEnlargedId}
+            />
           ) : (
             <SharedBoard
               drawings={drawings}
@@ -90,15 +125,20 @@ export function RoomScreen({
         </div>
         {enlarged !== undefined ? (
           <EnlargedDrawing
-            drawing={enlarged}
-            canVote={canVote}
+            imageData={enlarged.imageData}
+            sender={enlarged.sender}
             onClose={() => setEnlargedId(null)}
-            onVote={() => {
-              onSendMessage({ type: 'vote_submit', roomId, drawingId: enlarged.drawingId });
-              setEnlargedId(null);
-            }}
+            {...(canVote || voted
+              ? {
+                  voted,
+                  onVote: () => {
+                    onSendMessage({ type: 'vote_submit', roomId, drawingId: enlarged.drawingId });
+                    setEnlargedId(null);
+                  },
+                }
+              : {})}
           />
-        ) : null}
+        ) : null}{' '}
       </section>
       {/* 2画面の間の折りたたみ部分(飾り) */}
       <div className="hinge" aria-hidden="true" />

@@ -1,35 +1,85 @@
 import type { ParticipantIdentity } from '@doodle-nearby/core';
-import { LABELS } from '../labels.js';
-import type { BoardDrawing } from '../state/app-state.js';
+import { useEffect, useState } from 'react';
+import '../styles/game.css';
 import { NameTag } from './name-tag.js';
 
+export const ENLARGED_LABELS = {
+  close: 'Close',
+  vote: 'Vote for this',
+  voted: 'Voted',
+  cantShow: "Can't show this drawing",
+  dialog: 'Drawing',
+} as const;
+
 type Props = {
-  drawing: BoardDrawing;
-  canVote: boolean; // 投票できるのは、投票の場面で、まだ票を入れていない人が、他の人の絵を見ているときだけ
-  onVote: () => void;
+  /** 絵の PNG(base64。data: は付けない)。null なら、表示できないことを出す */
+  imageData: string | null;
+  /** 描いた人。null なら名札を出さない */
+  sender?: ParticipantIdentity | null;
+  /** 閉じる。閉じるボタンと Escape キーだけが呼ぶ(背景のタップでは閉じない) */
   onClose: () => void;
+  /** 渡したときだけ、投票のボタンを出す(投票する人で、自分の絵でないとき) */
+  onVote?: () => void;
+  /** 投票済み。投票のボタンを押せなくして、「Voted」と出す */
+  voted?: boolean;
 };
 
-/** 絵を大きく見せる。閉じられる。投票できるときは、ここから投票する */
-export function EnlargedDrawing({ drawing, canVote, onVote, onClose }: Props) {
-  const sender: ParticipantIdentity = drawing.sender;
+/**
+ * 共有ボードの絵を大きく見せる。props だけで動く。
+ * 触れるのは「閉じる」と(渡されたときだけ)「投票」のボタンだけで、絵と背景はタッチを受けない
+ */
+export function EnlargedDrawing({
+  imageData,
+  sender = null,
+  onClose,
+  onVote,
+  voted = false,
+}: Props) {
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
+
+  const showImage = imageData !== null && !imgError;
+
   return (
-    <div className="enlarged" role="dialog" aria-label={LABELS.enlargedDrawing}>
-      {drawing.imageData !== null ? (
-        <img className="enlarged__img" src={`data:image/png;base64,${drawing.imageData}`} alt="" />
-      ) : (
-        <div className="enlarged__img enlarged__img--missing">{LABELS.cantShowDrawing}</div>
-      )}
-      <div className="enlarged__bar">
-        <NameTag identity={sender} size={28} />
-        <button className="btn btn--secondary" onClick={onClose}>
-          {LABELS.close}
-        </button>
-        {canVote ? (
-          <button className="btn btn--primary" onClick={onVote}>
-            {LABELS.vote}
+    <div className="enlarged" role="dialog" aria-modal="true" aria-label={ENLARGED_LABELS.dialog}>
+      <div className="enlarged__frame">
+        {showImage ? (
+          <img
+            className="enlarged__img"
+            src={`data:image/png;base64,${imageData}`}
+            alt=""
+            onError={() => setImgError(true)}
+          />
+        ) : (
+          <p className="enlarged__missing">{ENLARGED_LABELS.cantShow}</p>
+        )}
+        {sender !== null && (
+          <span className="enlarged__sender">
+            <NameTag identity={sender} size={32} />
+          </span>
+        )}
+      </div>
+      <div className="enlarged__actions">
+        {onVote !== undefined && (
+          <button
+            type="button"
+            className="btn btn--primary enlarged__vote"
+            disabled={voted}
+            onClick={onVote}
+          >
+            {voted ? ENLARGED_LABELS.voted : ENLARGED_LABELS.vote}
           </button>
-        ) : null}
+        )}
+        <button type="button" className="btn btn--secondary enlarged__close" onClick={onClose}>
+          {ENLARGED_LABELS.close}
+        </button>
       </div>
     </div>
   );

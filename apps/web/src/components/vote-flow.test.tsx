@@ -95,6 +95,7 @@ describe('RoomScreen: 拡大と投票', () => {
     const { el } = mount(votingView(3, [0]), KEYS[0]);
     act(() => taps(el)[1]?.click());
     expect(el.textContent).not.toContain('Vote for this');
+    expect(el.textContent).toContain('Voted');
     expect(el.textContent).toContain('Votes 1/3');
   });
 
@@ -107,6 +108,6 @@ describe('RoomScreen: 拡大と投票', () => {
   it('終わると、結果が上画面に出る', () => {
     const { el } = mount(finishedVoteView(2, [0, 1], { d0: 1, d1: 1 }), KEYS[0]);
     expect(el.querySelector('.vote-result')).not.toBeNull();
-    expect(el.textContent).toContain('Tie');
+    expect(el.textContent).toContain('Winners');
   });
 });

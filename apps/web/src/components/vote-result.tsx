@@ -1,60 +1,99 @@
-import { identityFromKey } from '@doodle-nearby/core';
-import type { GameView } from '@doodle-nearby/core';
-import { LABELS } from '../labels.js';
-import type { BoardDrawing } from '../state/app-state.js';
+import type { ParticipantIdentity } from '@doodle-nearby/core';
+import '../styles/game.css';
 import { NameTag } from './name-tag.js';
 
-type Props = {
-  game: GameView; // theme_contest か find_the_one の finished
-  drawings: BoardDrawing[];
+export const VOTE_RESULT_LABELS = {
+  title: 'Result',
+  winner: 'Winner',
+  winners: 'Winners',
+  noWinner: 'No winner this time',
+  cantShow: "Can't show this drawing",
+  enlarge: 'Enlarge drawing',
+} as const;
+
+/** 結果に並べる絵1枚(theme_contest と find_the_one) */
+export type VoteEntry = {
+  drawingId: string;
+  /** 描いた人。分からなければ null */
+  sender: ParticipantIdentity | null;
+  /** 絵の PNG(base64)。null なら表示できない */
+  imageData: string | null;
+  /** もらった票の数(GameResult.tally[drawingId]) */
+  votes: number;
+  /** 票が最大の絵の持ち主か(GameResult.winners に入っている) */
+  winner: boolean;
 };
 
-/** 描いて投票の結果: 勝者を名札で、絵ごとの票数を並べる */
-export function VoteResult({ game, drawings }: Props) {
-  const result = game.result;
-  const winners = (result?.winners ?? []).flatMap((key) => {
-    const identity = identityFromKey(key);
-    return identity === null ? [] : [identity];
-  });
-  const tally = Object.entries(result?.tally ?? {});
-  const title = winners.length === 0 ? null : winners.length === 1 ? LABELS.winner : LABELS.tie;
+type Props = {
+  /** お題または条件(GameView.prompt)。なければ出さない */
+  prompt: string | null;
+  entries: VoteEntry[];
+  /** 勝者(同点は全員)。空なら勝者なし */
+  winners: ParticipantIdentity[];
+  /** 渡すと、絵をタップして拡大できる */
+  onEnlarge?: (drawingId: string) => void;
+};
+
+const votesText = (votes: number): string => `${votes} ${votes === 1 ? 'vote' : 'votes'}`;
+
+/** 描いて投票のゲームの結果。props だけで動く。票の多い順に並べる */
+export function VoteResult({ prompt, entries, winners, onEnlarge }: Props) {
+  const sorted = [...entries].sort((a, b) => b.votes - a.votes);
   return (
-    <section className="vote-result" aria-label={LABELS.winner}>
-      {title === null ? (
-        <p className="vote-result__title">{LABELS.noWinner}</p>
-      ) : (
-        <p className="vote-result__title">
-          {title}
-          <span className="vote-result__winners">
-            {winners.map((w) => (
-              <NameTag key={`${w.color}:${w.icon}`} identity={w} size={28} />
+    <section className="vote-result" aria-label={VOTE_RESULT_LABELS.title}>
+      <h2 className="vote-result__title">{VOTE_RESULT_LABELS.title}</h2>
+      {prompt !== null && <p className="vote-result__prompt">{prompt}</p>}
+      <p className="vote-result__winners">
+        {winners.length === 0 ? (
+          VOTE_RESULT_LABELS.noWinner
+        ) : (
+          <>
+            <span className="vote-result__crown" aria-hidden="true">
+              {'\u{1F451}'}
+            </span>
+            <span>
+              {winners.length === 1 ? VOTE_RESULT_LABELS.winner : VOTE_RESULT_LABELS.winners}
+            </span>
+            {winners.map((identity) => (
+              <NameTag key={`${identity.color}:${identity.icon}`} identity={identity} size={28} />
             ))}
-          </span>
-        </p>
-      )}
+          </>
+        )}
+      </p>
       <ul className="vote-result__list">
-        {tally.map(([drawingId, count]) => {
-          const drawing = drawings.find((d) => d.drawingId === drawingId);
-          return (
-            <li key={drawingId} className="vote-result__item">
-              {drawing?.imageData ? (
+        {sorted.map((entry) => (
+          <li
+            key={entry.drawingId}
+            className={`vote-result__item${entry.winner ? ' vote-result__item--winner' : ''}`}
+          >
+            {entry.imageData === null ? (
+              <span className="vote-result__missing">{VOTE_RESULT_LABELS.cantShow}</span>
+            ) : onEnlarge === undefined ? (
+              <img
+                className="vote-result__img"
+                src={`data:image/png;base64,${entry.imageData}`}
+                alt=""
+              />
+            ) : (
+              <button
+                type="button"
+                className="vote-result__thumb"
+                aria-label={VOTE_RESULT_LABELS.enlarge}
+                onClick={() => onEnlarge(entry.drawingId)}
+              >
                 <img
                   className="vote-result__img"
-                  src={`data:image/png;base64,${drawing.imageData}`}
+                  src={`data:image/png;base64,${entry.imageData}`}
                   alt=""
                 />
-              ) : (
-                <span className="vote-result__img vote-result__img--missing">
-                  {LABELS.cantShowDrawing}
-                </span>
-              )}
-              <span className="vote-result__count">
-                {drawing ? <NameTag identity={drawing.sender} size={22} /> : null}
-                {`${LABELS.votes} ${count}`}
-              </span>
-            </li>
-          );
-        })}
+              </button>
+            )}
+            <span className="vote-result__meta">
+              {entry.sender !== null && <NameTag identity={entry.sender} size={24} />}
+              <span className="vote-result__votes">{votesText(entry.votes)}</span>
+            </span>
+          </li>
+        ))}
       </ul>
     </section>
   );

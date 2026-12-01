@@ -1,0 +1,371 @@
+/*
+ * ゲームの部品(拡大表示、投票の結果、答えの入力、流れるコメント、点数、しりとりの結果)。
+ * 色と線は theme.css のトークンを使う。
+ */
+
+/* ---- 拡大表示(EnlargedDrawing) ---- */
+/* 触れるのはボタンだけ。絵と背景はタッチを受けない(下の画面を触れる状態を保つ) */
+.enlarged {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px;
+  background: rgb(34 37 43 / 0.85);
+  pointer-events: none;
+}
+
+.enlarged__frame {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.enlarged__img {
+  max-width: 100%;
+  max-height: 100%;
+  background: var(--paper);
+  border: var(--bevel) solid var(--ink);
+  image-rendering: pixelated;
+}
+
+.enlarged__missing {
+  margin: 0;
+  padding: 12px;
+  font: 700 13px/1.4 var(--font-mono);
+  color: var(--lcd-ink);
+  background: var(--lcd);
+  border: var(--bevel) solid var(--ink);
+}
+
+.enlarged__sender {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+}
+
+.enlarged__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.enlarged__actions .btn {
+  pointer-events: auto;
+}
+
+/* ---- 投票の結果(VoteResult) ---- */
+.vote-result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  color: var(--lcd-ink);
+  font: 700 13px/1.3 var(--font-mono);
+}
+
+.vote-result__title {
+  margin: 0;
+  font-size: 15px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.vote-result__prompt {
+  margin: 0;
+}
+
+.vote-result__winners {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.vote-result__list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vote-result__item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+  border: 2px solid var(--ink);
+  background: var(--lcd-hi);
+}
+
+.vote-result__item--winner {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px var(--blue);
+}
+
+.vote-result__thumb {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.vote-result__img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: var(--paper);
+  image-rendering: pixelated;
+}
+
+.vote-result__missing {
+  padding: 8px;
+}
+
+.vote-result__meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---- 答えの入力(AnswerBar) ---- */
+.answer-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  color: var(--lcd-ink);
+  font: 700 13px/1.3 var(--font-mono);
+}
+
+.answer-bar__hint,
+.answer-bar__error {
+  margin: 0;
+}
+
+.answer-bar__error {
+  color: var(--danger);
+}
+
+.answer-bar__row {
+  display: flex;
+  gap: 8px;
+}
+
+/* 16px 未満だと、iOS が入力のたびに画面を拡大する */
+.answer-bar__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0 10px;
+  font-family: var(--font-mono);
+  font-size: 16px;
+  line-height: 1.2;
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--bevel) solid var(--ink);
+  border-radius: 4px;
+}
+
+.answer-bar__input:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* ---- 流れるコメント(CommentOverlay) ---- */
+/* タッチは受けない(下の絵や画面を触れる状態を保つ) */
+.comment-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.comment-overlay__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 8px 2px 2px;
+  font: 700 16px/1.2 var(--font-mono);
+  color: #fff;
+  background: rgb(34 37 43 / 0.7);
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.comment-overlay--flow .comment-overlay__item {
+  position: absolute;
+  left: 100%;
+  animation-name: comment-flow;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+
+@keyframes comment-flow {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(calc(-100% - 100vw));
+  }
+}
+
+/* 動きを減らす設定: 流さずに、新しい順に積んだ止まった一覧にする */
+.comment-overlay--static {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comment-overlay__item {
+    animation: none;
+  }
+}
+
+/* ---- 点数(ScoresResult) ---- */
+.scores-result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  color: var(--lcd-ink);
+  font: 700 13px/1.3 var(--font-mono);
+}
+
+.scores-result__title {
+  margin: 0;
+  font-size: 15px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.scores-result__reveal,
+.scores-result__winners {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.scores-result__word {
+  font-size: 16px;
+}
+
+.scores-result__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scores-result__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px;
+  border: 2px solid var(--ink);
+  background: var(--lcd-hi);
+}
+
+.scores-result__row--winner {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px var(--blue);
+}
+
+/* ---- しりとりの結果(ChainResult) ---- */
+.chain-result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  color: var(--lcd-ink);
+  font: 700 13px/1.3 var(--font-mono);
+}
+
+.chain-result__title {
+  margin: 0;
+  font-size: 15px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.chain-result__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chain-result__step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.chain-result__picture {
+  position: relative;
+  width: min(100%, 220px);
+}
+
+.chain-result__picture [role='img'] {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+}
+
+.chain-result__img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  image-rendering: pixelated;
+}
+
+.chain-result__missing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--lcd-hi);
+  border: 2px dashed var(--ink);
+}
+
+.chain-result__word {
+  margin: 0;
+  font-size: 16px;
+}
+
+.chain-result__word--skipped {
+  opacity: 0.6;
+  font-style: italic;
+}
