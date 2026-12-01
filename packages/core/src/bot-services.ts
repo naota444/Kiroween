@@ -1,9 +1,14 @@
 import { BotService, type BotServiceOptions } from './bot-service.js';
 import { guardBotPorts } from './bot-ports.js';
+import { GameService } from './game-service.js';
+import type { RoomMode } from './room-modes.js';
 import { RoomService, type RoomServiceOptions } from './room-service.js';
 
-export type BotRoomServicesOptions = RoomServiceOptions &
-  Omit<BotServiceOptions, 'roomService' | 'store' | 'ports'>;
+export type BotRoomServicesOptions = Omit<RoomServiceOptions, 'gameService'> &
+  Omit<BotServiceOptions, 'roomService' | 'store' | 'ports'> & {
+    /** start でモードを選ぶ対象。既定は ENABLED_MODES(テストは ROOM_MODES を渡せる) */
+    enabledModes?: readonly RoomMode[];
+  };
 
 /**
  * RoomService と BotService を組み立てる唯一の場所。
@@ -13,13 +18,23 @@ export type BotRoomServicesOptions = RoomServiceOptions &
 export function createBotRoomServices(options: BotRoomServicesOptions): {
   roomService: RoomService;
   botService: BotService;
+  gameService: GameService;
 } {
   // ボットの絵が1枚もないと、返信のときに初めて失敗する。起動時に分かるようにする
   if (options.preparedDrawings.length === 0) {
     throw new Error('createBotRoomServices requires at least one prepared drawing');
   }
   const ports = guardBotPorts(options.ports);
-  const roomService = new RoomService({ ...options, ports });
+  // ゲームの進行。RoomService は、ゲームの操作と絵の門番を、これに任せる
+  const gameService = new GameService({
+    store: options.store,
+    ports,
+    ...(options.clock === undefined ? {} : { clock: options.clock }),
+    ...(options.random === undefined ? {} : { random: options.random }),
+    ...(options.newId === undefined ? {} : { newId: options.newId }),
+    ...(options.enabledModes === undefined ? {} : { enabledModes: options.enabledModes }),
+  });
+  const roomService = new RoomService({ ...options, ports, gameService });
   const botService = new BotService({ ...options, roomService, store: options.store, ports });
-  return { roomService, botService };
+  return { roomService, botService, gameService };
 }

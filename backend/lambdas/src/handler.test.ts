@@ -474,6 +474,42 @@ describe('createWsHandler with the bot', () => {
     expect(t.connections.states.has('conn-aaaa')).toBe(false);
     expect(botAttempts(t)).toEqual([]);
   });
+  it('game: one person cannot start; with two people a story starts and the AI host and the bot stay quiet while playing', async () => {
+    const t = setup();
+    const { roomId, code } = await createRoomFor(t, 'conn-aaaa');
+    const errorCodes = (id: string) =>
+      t.fake.to(id).flatMap((m) => (m.type === 'error' ? [m.code] : []));
+    await t.send('conn-aaaa', { type: 'game_start', roomId });
+    expect(errorCodes('conn-aaaa')).toEqual(['not_enough_players']);
+    expect((await t.store.getRoomById(roomId))?.game?.phase).toBe('lobby');
+
+    await t.connect('conn-bbbb');
+    await t.send('conn-bbbb', { type: 'join_by_code', roomCode: code });
+    await t.send('conn-aaaa', { type: 'game_start', roomId });
+    const room = await t.store.getRoomById(roomId);
+    const game = room?.game;
+    if (game?.phase !== 'playing' || game.mode !== 'story') throw new Error('story did not start');
+    expect(game.order).toHaveLength(2); // the bot is not in the order
+
+    const first = room?.participants.find(
+      (p) => `${p.identity.color}:${p.identity.icon}` === game.order[0],
+    );
+    const aiCalls = t.aiHost.calls.length;
+    const sleeps = t.sleeps.length;
+    await t.send(first?.connectionId ?? '', {
+      type: 'drawing_submit',
+      roomId,
+      imageData: PNG,
+      imageKey: null,
+    });
+    // While playing: no AI call, no ai_comment, no bot reply (no waiting for the bot either)
+    expect(t.aiHost.calls).toHaveLength(aiCalls);
+    expect(t.sleeps).toHaveLength(sleeps);
+    expect(t.fake.to('conn-bbbb').filter((m) => m.type === 'ai_comment')).toHaveLength(0);
+    expect((await t.store.listDrawings(roomId)).length).toBe(1);
+    expect((await t.store.getRoomById(roomId))?.game?.phase).toBe('playing');
+    expect(botAttempts(t)).toEqual([]);
+  });
 });
 describe('createPorts', () => {
   const list: RoomList = { type: 'room_list', rooms: [] };

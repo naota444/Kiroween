@@ -183,7 +183,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 12.6, 14.5, 14.9_
 
-  - [ ] 2.5 `local-server` と Lambda に配線する
+  - [x] 2.5 `local-server` と Lambda に配線する
     - 触るファイル: `packages/core/src/bot-services.ts`(工場)、`apps/local-server/src/server.ts`、`server.test.ts`、`backend/lambdas/src/handler.ts`、`index.ts`、`handler.test.ts`
     - 工場で `GameService` を作り、`RoomService` に渡す。`local-server` と Lambda は、同じ工場を使う。`local-server` のログに、`comment_submit` の本文が出ないこと(今のログは type とバイト数だけ)をテストで固定する
     - テスト: `local-server` で、人2人(`ws` のクライアント2つ。ボットが部屋にいる)で `story` が完成する(統合テスト)。そのとき、ロビーの間の `room_created` と `room_joined` の `mode` は `null` で、`game_state`(Start のあと)の `mode` が `story`、`order` は人の2人だけ。人1人(+ ボット)の `game_start` は `not_enough_players` で、ゲームは始まらない。ゲーム中(`playing`)は、絵を送っても `ai_comment` が届かず、`MockAiHost` が呼ばれない。ゲームが `finished` になったあとは、絵を送ると、今までどおり `ai_comment` が届く。Lambda ハンドラーの回帰(`game_start` のあと、`playing` の間に AI 司会者が呼ばれないことを含む)
