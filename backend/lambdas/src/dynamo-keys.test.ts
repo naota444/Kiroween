@@ -1,7 +1,6 @@
 import {
   PARTICIPANT_COLORS,
   PARTICIPANT_ICONS,
-  ROOM_MODES,
   ROOM_RETENTION_MS,
   type GameData,
   type ConnectionState,
@@ -110,7 +109,6 @@ const roomArb: fc.Arbitrary<Room> = fc
     geohash: geohashArb,
     createdAt: fc.integer({ min: 0, max: 4_000_000_000_000 }),
     participants: participantsArb,
-    roomMode: fc.option(fc.constantFrom(...ROOM_MODES), { nil: null }),
     game: fc.option(gameArb, { nil: null }),
   })
   .map(({ createdAt, ...rest }) => ({
@@ -299,7 +297,6 @@ describe('部屋の項目', () => {
     createdAt: 1000,
     expiresAt: 1000 + ROOM_RETENTION_MS,
     participants: [],
-    roomMode: null,
     game: null,
   };
 
@@ -497,7 +494,6 @@ describe('classifyAddParticipantFailure', () => {
     createdAt: 0,
     expiresAt: ROOM_RETENTION_MS,
     participants: [joined],
-    roomMode: null,
     game: null,
   };
   const item = roomToItem(room, 0);
@@ -756,23 +752,42 @@ describe('ゲームの状態の項目と式', () => {
     createdAt: 0,
     expiresAt: ROOM_RETENTION_MS,
     participants: [],
-    roomMode: 'whats_this',
     game: lobby,
   };
 
-  it('roomMode と game を、roomMode と game の名前の属性で保存する(mode という名前は使わない)', () => {
+  it('game を game の名前の属性で保存する(roomMode は書かない)', () => {
     const item = roomToItem(room, 0);
-    expect(item.roomMode).toBe('whats_this');
     expect(item.game).toEqual(lobby);
+    expect(item).not.toHaveProperty('roomMode');
     expect(item).not.toHaveProperty('mode');
   });
+  it('playing の game が持つ mode を、game ごと保存して、そのまま読める', () => {
+    const playing: GameData = {
+      phase: 'playing',
+      version: 1,
+      involved: ['red:cat'],
+      stepStartedAt: 5,
+      order: ['red:cat'],
+      mode: 'story',
+      cursor: 0,
+      panels: [null],
+    };
+    const item = roomToItem({ ...room, game: playing }, 0);
+    expect(item.game).toEqual(playing);
+    expect(itemToRoom(item).game).toEqual(playing);
+  });
+  it('段階1の roomMode 属性を持つ項目も読める(roomMode は無視する)', () => {
+    const legacy = { ...roomToItem(room, 0), roomMode: 'story' } as RoomItem;
+    const read = itemToRoom(legacy);
+    expect(read).not.toHaveProperty('roomMode');
+    expect(read.game).toEqual(lobby);
+  });
 
-  it('roomMode と game が null なら属性を省略し、読むと null になる(古い部屋)', () => {
-    const item = roomToItem({ ...room, roomMode: null, game: null }, 0);
-    expect(item).not.toHaveProperty('roomMode');
+  it('game が null なら属性を省略し、読むと null になる(古い部屋)', () => {
+    const item = roomToItem({ ...room, game: null }, 0);
     expect(item).not.toHaveProperty('game');
     const legacy: RoomItem = { ...item };
-    expect(itemToRoom(legacy)).toMatchObject({ roomMode: null, game: null });
+    expect(itemToRoom(legacy)).toMatchObject({ game: null });
   });
 
   it('接続: lastCommentAt を保存し、なければ省略する', () => {

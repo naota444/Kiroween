@@ -1,5 +1,5 @@
 import { toGameView } from '@doodle-nearby/core';
-import type { GameView, RoomMode, ServerMessage } from '@doodle-nearby/core';
+import type { GameView, ServerMessage } from '@doodle-nearby/core';
 import type { AppAction, AppState } from './app-state.js';
 import { INITIAL_STATE, reducer } from './app-state.js';
 import { describe, expect, it } from 'vitest';
@@ -213,8 +213,8 @@ describe('error handling', () => {
 // Room modes
 // ---------------------------------------------------------------------------
 describe('room modes', () => {
-  const lobbyView = (version: number, mode: RoomMode = 'story'): GameView =>
-    toGameView({ phase: 'lobby', version, involved: [] }, mode);
+  const lobbyView = (version: number): GameView =>
+    toGameView({ phase: 'lobby', version, involved: [] });
   const msg = (message: ServerMessage): AppAction => ({ type: 'server_message', message });
   const created = msg({ type: 'room_created', roomId: 'r1', roomCode: '1234', mode: 'story' });
 
@@ -316,7 +316,7 @@ describe('ai_comment', () => {
       message: {
         type: 'game_state',
         roomId: 'r1',
-        view: toGameView({ phase: 'lobby', version: 1, involved: [] }, 'story'),
+        view: toGameView({ phase: 'lobby', version: 1, involved: [] }),
       },
     },
   ]);
@@ -336,7 +336,7 @@ describe('ai_comment', () => {
     expect(s.room?.game?.version).toBe(1);
   });
   it('game_state を受け取ってもコメントは残る', () => {
-    const view = toGameView({ phase: 'lobby', version: 2, involved: [] }, 'story');
+    const view = toGameView({ phase: 'lobby', version: 2, involved: [] });
     const s = apply(
       [
         comment('r1', 'hi'),

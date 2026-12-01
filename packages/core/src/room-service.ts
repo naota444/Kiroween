@@ -21,7 +21,6 @@ import {
 import { pickIdentity } from './participant-identity.js';
 import { isGeohash } from './parser.js';
 import { ROOM_RETENTION_MS } from './room-constants.js';
-import { pickRoomMode } from './room-modes.js';
 import type { RoomStore } from './room-store.js';
 import type { ConnectionState, DrawingImage, Room, StoredDrawing } from './room-types.js';
 
@@ -220,7 +219,7 @@ export class RoomService {
       type: 'room_created',
       roomId: room.roomId,
       roomCode: room.roomCode,
-      mode: room.roomMode,
+      mode: null, // モードは Start で決まる
     });
     if (room.geohash !== null) await this.notifyChanged(room.geohash);
 
@@ -370,7 +369,7 @@ export class RoomService {
       type: 'room_joined',
       roomId: room.roomId,
       roomCode: room.roomCode,
-      mode: room.roomMode,
+      mode: room.game !== null && room.game.phase !== 'lobby' ? room.game.mode : null,
       you,
       participants: room.participants.map((p) => p.identity),
     });
@@ -378,12 +377,12 @@ export class RoomService {
     for (const drawing of [...drawings].sort((a, b) => a.seq - b.seq)) {
       await this.send(connectionId, drawingAdded(room.roomId, drawing));
     }
-    // 古い部屋(roomMode または game がない)には送らない
-    if (room.roomMode !== null && room.game !== null) {
+    // game がない古い部屋には送らない
+    if (room.game !== null) {
       await this.send(connectionId, {
         type: 'game_state',
         roomId: room.roomId,
-        view: toGameView(room.game, room.roomMode),
+        view: toGameView(room.game),
       });
     }
   }
@@ -428,7 +427,6 @@ export class RoomService {
       createdAt: now,
       expiresAt: now + this.retentionMs,
       participants: [],
-      roomMode: pickRoomMode(this.random),
       game: { phase: 'lobby', version: 0, involved: [] },
     });
 

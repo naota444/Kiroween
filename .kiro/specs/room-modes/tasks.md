@@ -128,7 +128,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - この段階の PR を出す前に、`main` を取り込み、上の確認をやり直す
 
 - [ ] 2. 【段階2】モードの決定の修正、`GameService`、Start、`story`、ゲーム中の AI 司会者の停止
-  - [ ] 2.0 モードの決定を、部屋の作成時から Start のときへ移す(段階1の実装の修正。契約の変更。3人のレビュー対象)
+  - [x] 2.0 モードの決定を、部屋の作成時から Start のときへ移す(段階1の実装の修正。契約の変更。3人のレビュー対象)
     - 前提: 段階1が `main` にあること。段階2の最初に行う(2.1 以降が、この形を前提にする)
     - 触るファイル: `packages/core/src/room-modes.ts`、`room-modes.test.ts`、`messages.ts`、`parser.ts`、`packages/core/README.md`(メッセージの表)、`game/view.ts`、`game/view.test.ts`、`room-types.ts`、`room-store.ts`、`memory-room-store.ts`、`testing/room-store-contract.ts`、`room-service.ts`、`room-service.create.test.ts`、`room-service.join.test.ts` ほかの既存テスト、`backend/lambdas/src/dynamo-keys.ts`、`dynamodb-room-store.ts`、それぞれのテスト、`apps/web/src`(型の追従だけ)
     - `room-modes.ts`: `MIN_HUMANS`(`whats_this` が 2、ほかの4つは 1)、`ENABLED_MODES`(規則が実装済みのモード。段階2は `['story']`)、`playableModes(humans, enabled = ENABLED_MODES)`、`pickRoomMode(random, humans, enabled = ENABLED_MODES)`(`MIN_HUMANS` を満たすモードから等確率で1つ。`humans` が 1 未満なら 1 として扱う)。`enabled` には、`MIN_HUMANS` が 1 のモードを必ず1つ以上入れる(選ぶ対象が空にならない)。`pickRoomMode(random)` を呼んでいる箇所をすべて直す

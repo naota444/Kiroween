@@ -38,13 +38,11 @@ describe('DynamoDbRoomStore.updateGame(スタブ)', () => {
       participants: {},
       nextSeq: 0,
       ttl: 1,
-      roomMode: 'story',
       game: lobby(1),
     };
     const { store, commands } = makeStore({ Attributes: attributes });
     const result = await store.updateGame('room1', 0, lobby(1));
     expect(result.ok && result.room.game).toEqual(lobby(1));
-    expect(result.ok && result.room.roomMode).toBe('story');
     expect(commands).toHaveLength(1);
     const input = commands[0]?.input;
     expect(input?.TableName).toBe('T');

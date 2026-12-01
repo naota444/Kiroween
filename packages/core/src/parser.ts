@@ -554,9 +554,7 @@ function checkGameView(v: unknown): Check<GameView> {
   ]);
   if (missing) return missing;
   const mode = checkRoomMode(v, 'mode');
-  if (!mode.ok || mode.value === null) {
-    return fail('invalid_field', 'view.mode must be a known room mode');
-  }
+  if (!mode.ok) return mode;
   const phase = v.phase;
   if (phase !== 'lobby' && phase !== 'playing' && phase !== 'finished') {
     return fail('invalid_field', 'view.phase must be lobby, playing or finished');
