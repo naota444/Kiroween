@@ -116,7 +116,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 11.1, 11.2, 11.4, 11.9_
 
-  - [ ] 1.8 チェックポイント(段階1)
+  - [x] 1.8 チェックポイント(段階1)
     - `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build`、`npm.cmd run synth -w infra` がルートで通ること。ローカルで、部屋を作ると上の画面にバナーが出て、2台目で入っても同じモードが出ること。古い部屋(`roomMode` なし)が今までどおり動くこと
     - この段階の PR を出す前に、`main` を取り込み、上の確認をやり直す
 
