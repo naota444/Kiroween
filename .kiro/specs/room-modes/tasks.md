@@ -70,7 +70,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 1.1, 1.2, 4.2_
 
-  - [ ] 1.2 新しいメッセージとエラーコードを足す(契約。3人のレビュー対象)
+  - [x] 1.2 新しいメッセージとエラーコードを足す(契約。3人のレビュー対象)
     - 触るファイル: `packages/core/src/messages.ts`、`parser.ts`、`message-specs.ts`、`packages/core/README.md`(メッセージの表)、各 `*.test.ts`、`packages/core/src/room-service.ts`(仮の分岐と `ERROR_TEXT`)、`apps/web/src/error-messages.ts`
     - クライアント → サーバー: `game_start`、`game_skip`、`comment_submit`(`text` は 200 文字まで)、`vote_submit`。サーバー → クライアント: `game_state`(`view` は `GameView` の概形。型は 1.3 で確定する)、`game_secret`、`comment_added`。`room_created` と `room_joined` に `mode`(`RoomMode | null`)。`ErrorCode` に `rate_limited`、`comment_blocked`、`wrong_phase`、`invalid_word`
     - `GameView` は、このタスクでは、最小の形(`mode` と `phase` と `version` だけ)で足し、1.3 で広げる。パーサーは、未知のフィールドを捨てる

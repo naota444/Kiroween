@@ -61,6 +61,10 @@ const ERROR_TEXT: Record<ErrorCode, string> = {
   room_not_found: 'Room not found.',
   room_full: 'The room is full.',
   internal_error: 'Internal error.',
+  rate_limited: 'You are sending too fast.',
+  comment_blocked: 'That comment cannot be used.',
+  wrong_phase: 'That action is not available right now.',
+  invalid_word: 'That word cannot be used.',
 };
 
 type Lookup = { by: 'id'; roomId: string } | { by: 'code'; roomCode: string };
@@ -107,6 +111,12 @@ export class RoomService {
           return await this.handleLeave(state, message);
         case 'drawing_submit':
           return await this.handleDrawingSubmit(state, message);
+        // 仮の分岐。タスク 2.3 で GameService につなぐときに置き換える
+        case 'game_start':
+        case 'game_skip':
+        case 'comment_submit':
+        case 'vote_submit':
+          return await this.fail(state, 'wrong_phase');
         default: {
           const unreachable: never = message;
           void unreachable;
@@ -208,6 +218,7 @@ export class RoomService {
       type: 'room_created',
       roomId: room.roomId,
       roomCode: room.roomCode,
+      mode: null, // タスク 1.5 で、部屋のモードに置き換える
     });
     if (room.geohash !== null) await this.notifyChanged(room.geohash);
 
@@ -357,6 +368,7 @@ export class RoomService {
       type: 'room_joined',
       roomId: room.roomId,
       roomCode: room.roomCode,
+      mode: null, // タスク 1.5 で、部屋のモードに置き換える
       you,
       participants: room.participants.map((p) => p.identity),
     });

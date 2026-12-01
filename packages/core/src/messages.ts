@@ -1,3 +1,4 @@
+import type { RoomMode } from './room-modes.js';
 export const MAX_MESSAGE_BYTES = 32_768;
 export const MAX_ROOMS = 50;
 export const GEOHASH_ALPHABET = '0123456789bcdefghjkmnpqrstuvwxyz'; // a, i, l, o を含まない
@@ -7,6 +8,8 @@ export const MAX_ERROR_MESSAGE_LENGTH = 200;
 
 export const MAX_PARTICIPANTS = 8; // 1 部屋の定員
 export const MAX_DRAWINGS_PER_ROOM = 50; // 1 部屋に残す絵の枚数
+export const MAX_COMMENT_SUBMIT_CHARS = 200; // comment_submit.text の上限(整形前。巨大な文字列を先に弾く)
+export const MAX_GAME_WORD_LENGTH = 40; // game_secret.word の上限(コードポイント)
 export const MAX_IMAGE_SIDE_PX = 512; // 絵の縦横の上限
 export const MAX_IMAGE_DATA_CHARS = 30_000; // imageData(base64)の最大文字数
 
@@ -47,7 +50,11 @@ export type ErrorCode =
   | 'message_too_large'
   | 'room_not_found'
   | 'room_full'
-  | 'internal_error';
+  | 'internal_error'
+  | 'rate_limited'
+  | 'comment_blocked'
+  | 'wrong_phase'
+  | 'invalid_word';
 
 // ---- Client → Server ----
 export type Join = {
@@ -74,7 +81,20 @@ export type JoinByCode = {
   roomCode: string; // 4 桁の数字
 };
 
-export type ClientMessage = Join | Leave | DrawingSubmit | CreateRoom | JoinByCode;
+export type GameStart = { type: 'game_start'; roomId: string };
+export type GameSkip = { type: 'game_skip'; roomId: string };
+export type CommentSubmit = { type: 'comment_submit'; roomId: string; text: string }; // text は整形前。1〜200 文字
+export type VoteSubmit = { type: 'vote_submit'; roomId: string; drawingId: string };
+export type ClientMessage =
+  | Join
+  | Leave
+  | DrawingSubmit
+  | CreateRoom
+  | JoinByCode
+  | GameStart
+  | GameSkip
+  | CommentSubmit
+  | VoteSubmit;
 
 // ---- Server → Client ----
 export type RoomSummary = {
@@ -90,11 +110,17 @@ export type AiPrompt = { type: 'ai_prompt'; roomId: string; text: string };
 export type AiCard = { type: 'ai_card'; roomId: string; text: string; imageKey: string };
 export type ErrorMessage = { type: 'error'; code: ErrorCode; message: string };
 
-export type RoomCreated = { type: 'room_created'; roomId: string; roomCode: string };
+export type RoomCreated = {
+  type: 'room_created';
+  roomId: string;
+  roomCode: string;
+  mode: RoomMode | null; // 古い部屋は null
+};
 export type RoomJoined = {
   type: 'room_joined';
   roomId: string;
   roomCode: string;
+  mode: RoomMode | null; // 古い部屋は null
   you: ParticipantIdentity;
   participants: ParticipantIdentity[]; // 自分を含む全員。1〜MAX_PARTICIPANTS 件
 };
@@ -119,6 +145,22 @@ type DrawingAddedBase = {
 export type DrawingAdded = DrawingAddedBase &
   ({ imageData: string; imageKey: null } | { imageData: null; imageKey: string }); // DrawingSubmit と同じ「どちらか一方」の形
 
+// 全員に見せてよい、ゲーム状況の要約。1.3 で項目を広げる
+export type GameView = {
+  mode: RoomMode;
+  phase: 'lobby' | 'playing' | 'finished';
+  version: number; // 0 以上の整数
+};
+export type GameState = { type: 'game_state'; roomId: string; view: GameView };
+export type GameSecret = { type: 'game_secret'; roomId: string; round: number; word: string };
+export type CommentAdded = {
+  type: 'comment_added';
+  roomId: string;
+  commentId: string;
+  drawingId: string;
+  sender: ParticipantIdentity;
+  text: string;
+};
 export type ServerMessage =
   | RoomList
   | AiComment
@@ -130,4 +172,7 @@ export type ServerMessage =
   | RoomLeft
   | ParticipantJoined
   | ParticipantLeft
-  | DrawingAdded;
+  | DrawingAdded
+  | GameState
+  | GameSecret
+  | CommentAdded;

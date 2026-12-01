@@ -1,7 +1,10 @@
+import { ROOM_MODES, COMMENT_MAX_CHARS, type RoomMode } from './room-modes.js';
 import {
   GEOHASH_ALPHABET,
   GEOHASH_LENGTH,
   MAX_AI_TEXT_LENGTH,
+  MAX_COMMENT_SUBMIT_CHARS,
+  MAX_GAME_WORD_LENGTH,
   MAX_ERROR_MESSAGE_LENGTH,
   MAX_MESSAGE_BYTES,
   MAX_PARTICIPANTS,
@@ -30,9 +33,23 @@ const ERROR_CODES: readonly ErrorCode[] = [
   'room_not_found',
   'room_full',
   'internal_error',
+  'rate_limited',
+  'comment_blocked',
+  'wrong_phase',
+  'invalid_word',
 ];
 
-const CLIENT_TYPES = ['join', 'leave', 'drawing_submit', 'create_room', 'join_by_code'] as const;
+const CLIENT_TYPES = [
+  'join',
+  'leave',
+  'drawing_submit',
+  'create_room',
+  'join_by_code',
+  'game_start',
+  'game_skip',
+  'comment_submit',
+  'vote_submit',
+] as const;
 const SERVER_TYPES = [
   'room_list',
   'ai_comment',
@@ -45,6 +62,9 @@ const SERVER_TYPES = [
   'participant_joined',
   'participant_left',
   'drawing_added',
+  'game_state',
+  'game_secret',
+  'comment_added',
 ] as const;
 
 // ---- 小さな検査関数 ----
@@ -263,7 +283,43 @@ function parseJoinByCode(o: Obj): ParseResult<ClientMessage> {
   return { ok: true, value: { type: 'join_by_code', roomCode: o.roomCode } };
 }
 
+function parseRoomIdOnly(o: Obj, type: 'game_start' | 'game_skip'): ParseResult<ClientMessage> {
+  const missing = requireFields(o, ['roomId']);
+  if (missing) return missing;
+  const roomId = checkString(o, 'roomId');
+  if (!roomId.ok) return roomId;
+  return { ok: true, value: { type, roomId: roomId.value } };
+}
+function parseCommentSubmit(o: Obj): ParseResult<ClientMessage> {
+  const missing = requireFields(o, ['roomId', 'text']);
+  if (missing) return missing;
+  const roomId = checkString(o, 'roomId');
+  if (!roomId.ok) return roomId;
+  const text = checkText(o, 'text', MAX_COMMENT_SUBMIT_CHARS);
+  if (!text.ok) return text;
+  return { ok: true, value: { type: 'comment_submit', roomId: roomId.value, text: text.value } };
+}
+function parseVoteSubmit(o: Obj): ParseResult<ClientMessage> {
+  const missing = requireFields(o, ['roomId', 'drawingId']);
+  if (missing) return missing;
+  const roomId = checkString(o, 'roomId');
+  if (!roomId.ok) return roomId;
+  const drawingId = checkString(o, 'drawingId');
+  if (!drawingId.ok) return drawingId;
+  return {
+    ok: true,
+    value: { type: 'vote_submit', roomId: roomId.value, drawingId: drawingId.value },
+  };
+}
 // ---- 新しいサーバーメッセージ ----
+function checkRoomMode(obj: Obj, key: string): Check<RoomMode | null> {
+  const v = obj[key];
+  if (v === null) return { ok: true, value: null };
+  if (typeof v === 'string' && (ROOM_MODES as readonly string[]).includes(v)) {
+    return { ok: true, value: v as RoomMode };
+  }
+  return fail('invalid_field', `${key} must be a known room mode or null`);
+}
 /** color と icon が定数に含まれる ParticipantIdentity を検査する。余分なフィールドは捨てる。 */
 function checkIdentity(obj: Obj, key: string): Check<ParticipantIdentity> {
   const v = obj[key];
@@ -284,20 +340,27 @@ function checkIdentity(obj: Obj, key: string): Check<ParticipantIdentity> {
 }
 
 function parseRoomCreated(o: Obj): ParseResult<ServerMessage> {
-  const missing = requireFields(o, ['roomId', 'roomCode']);
+  const missing = requireFields(o, ['roomId', 'roomCode', 'mode']);
   if (missing) return missing;
   const roomId = checkString(o, 'roomId');
   if (!roomId.ok) return roomId;
   if (!isRoomCode(o.roomCode)) return fail('invalid_field', 'roomCode must be 4 digits');
-  return { ok: true, value: { type: 'room_created', roomId: roomId.value, roomCode: o.roomCode } };
+  const mode = checkRoomMode(o, 'mode');
+  if (!mode.ok) return mode;
+  return {
+    ok: true,
+    value: { type: 'room_created', roomId: roomId.value, roomCode: o.roomCode, mode: mode.value },
+  };
 }
 
 function parseRoomJoined(o: Obj): ParseResult<ServerMessage> {
-  const missing = requireFields(o, ['roomId', 'roomCode', 'you', 'participants']);
+  const missing = requireFields(o, ['roomId', 'roomCode', 'mode', 'you', 'participants']);
   if (missing) return missing;
   const roomId = checkString(o, 'roomId');
   if (!roomId.ok) return roomId;
   if (!isRoomCode(o.roomCode)) return fail('invalid_field', 'roomCode must be 4 digits');
+  const mode = checkRoomMode(o, 'mode');
+  if (!mode.ok) return mode;
   const you = checkIdentity(o, 'you');
   if (!you.ok) return you;
   const list = o.participants;
@@ -317,6 +380,7 @@ function parseRoomJoined(o: Obj): ParseResult<ServerMessage> {
       type: 'room_joined',
       roomId: roomId.value,
       roomCode: o.roomCode,
+      mode: mode.value,
       you: you.value,
       participants,
     },
@@ -384,6 +448,77 @@ function parseDrawingAdded(o: Obj): ParseResult<ServerMessage> {
   return fail('invalid_field', 'exactly one of imageData or imageKey must be non-null');
 }
 
+function parseGameState(o: Obj): ParseResult<ServerMessage> {
+  const missing = requireFields(o, ['roomId', 'view']);
+  if (missing) return missing;
+  const roomId = checkString(o, 'roomId');
+  if (!roomId.ok) return roomId;
+  const view = o.view;
+  if (!isObject(view)) return fail('invalid_field', 'view must be an object');
+  const viewMissing = requireFields(view, ['mode', 'phase', 'version']);
+  if (viewMissing) return viewMissing;
+  const mode = checkRoomMode(view, 'mode');
+  if (!mode.ok || mode.value === null) {
+    return fail('invalid_field', 'view.mode must be a known room mode');
+  }
+  const phase = view.phase;
+  if (phase !== 'lobby' && phase !== 'playing' && phase !== 'finished') {
+    return fail('invalid_field', 'view.phase must be lobby, playing or finished');
+  }
+  const version = view.version;
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 0) {
+    return fail('invalid_field', 'view.version must be an integer of 0 or greater');
+  }
+  return {
+    ok: true,
+    value: {
+      type: 'game_state',
+      roomId: roomId.value,
+      view: { mode: mode.value, phase, version },
+    },
+  };
+}
+function parseGameSecret(o: Obj): ParseResult<ServerMessage> {
+  const missing = requireFields(o, ['roomId', 'round', 'word']);
+  if (missing) return missing;
+  const roomId = checkString(o, 'roomId');
+  if (!roomId.ok) return roomId;
+  const round = o.round;
+  if (typeof round !== 'number' || !Number.isInteger(round) || round < 1) {
+    return fail('invalid_field', 'round must be an integer of 1 or greater');
+  }
+  const word = checkText(o, 'word', MAX_GAME_WORD_LENGTH);
+  if (!word.ok) return word;
+  return {
+    ok: true,
+    value: { type: 'game_secret', roomId: roomId.value, round, word: word.value },
+  };
+}
+function parseCommentAdded(o: Obj): ParseResult<ServerMessage> {
+  const missing = requireFields(o, ['roomId', 'commentId', 'drawingId', 'sender', 'text']);
+  if (missing) return missing;
+  const roomId = checkString(o, 'roomId');
+  if (!roomId.ok) return roomId;
+  const commentId = checkString(o, 'commentId');
+  if (!commentId.ok) return commentId;
+  const drawingId = checkString(o, 'drawingId');
+  if (!drawingId.ok) return drawingId;
+  const sender = checkIdentity(o, 'sender');
+  if (!sender.ok) return sender;
+  const text = checkText(o, 'text', COMMENT_MAX_CHARS);
+  if (!text.ok) return text;
+  return {
+    ok: true,
+    value: {
+      type: 'comment_added',
+      roomId: roomId.value,
+      commentId: commentId.value,
+      drawingId: drawingId.value,
+      sender: sender.value,
+      text: text.value,
+    },
+  };
+}
 // ---- 共通の入口 ----
 
 /** JSON を読み、オブジェクトであることと type の所属を確認する。throw しない。 */
@@ -422,6 +557,14 @@ export function parseClientMessage(raw: string): ParseResult<ClientMessage> {
         return parseCreateRoom(obj);
       case 'join_by_code':
         return parseJoinByCode(obj);
+      case 'game_start':
+        return parseRoomIdOnly(obj, 'game_start');
+      case 'game_skip':
+        return parseRoomIdOnly(obj, 'game_skip');
+      case 'comment_submit':
+        return parseCommentSubmit(obj);
+      case 'vote_submit':
+        return parseVoteSubmit(obj);
       default:
         return fail('unknown_type', 'unknown message type');
     }
@@ -458,6 +601,12 @@ export function parseServerMessage(raw: string): ParseResult<ServerMessage> {
         return parseParticipantEvent(obj, 'participant_left');
       case 'drawing_added':
         return parseDrawingAdded(obj);
+      case 'game_state':
+        return parseGameState(obj);
+      case 'game_secret':
+        return parseGameSecret(obj);
+      case 'comment_added':
+        return parseCommentAdded(obj);
       default:
         return fail('unknown_type', 'unknown message type');
     }

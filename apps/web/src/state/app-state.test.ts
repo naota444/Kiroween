@@ -47,7 +47,7 @@ describe('Entry → Room → Entry', () => {
       { type: 'connection_opened' },
       {
         type: 'server_message',
-        message: { type: 'room_created', roomId: 'r1', roomCode: '1234' },
+        message: { type: 'room_created', roomId: 'r1', roomCode: '1234', mode: null },
       },
     ]);
     expect(s.room).not.toBeNull();
@@ -59,7 +59,7 @@ describe('Entry → Room → Entry', () => {
     const s = apply([
       {
         type: 'server_message',
-        message: { type: 'room_created', roomId: 'r1', roomCode: '1234' },
+        message: { type: 'room_created', roomId: 'r1', roomCode: '1234', mode: null },
       },
       {
         type: 'server_message',
@@ -67,6 +67,7 @@ describe('Entry → Room → Entry', () => {
           type: 'room_joined',
           roomId: 'r1',
           roomCode: '1234',
+          mode: null,
           you: { color: 'red', icon: 'cat' },
           participants: [{ color: 'red', icon: 'cat' }],
         },
@@ -80,7 +81,7 @@ describe('Entry → Room → Entry', () => {
     const inRoom = apply([
       {
         type: 'server_message',
-        message: { type: 'room_created', roomId: 'r1', roomCode: '1234' },
+        message: { type: 'room_created', roomId: 'r1', roomCode: '1234', mode: null },
       },
     ]);
     const s = reducer(inRoom, { type: 'left_room' });
