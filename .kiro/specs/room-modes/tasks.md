@@ -204,7 +204,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 段階2の PR をマージしたあとは、デプロイしてよい(要件のとおり、`story` が動くため)。デプロイは、所有者に確認してから行う
 
 - [ ] 3. 【段階3】描いて投票(`theme_contest`、`find_the_one`)
-  - [ ] 3.1 お題と条件の一覧、描いて投票の規則
+  - [x] 3.1 お題と条件の一覧、描いて投票の規則
     - 触るファイル(新規): `packages/core/src/game/content.ts`(お題 30 個以上、条件 20 個以上。英語の短い文)、`game/draw-and-vote.ts`、`game/draw-and-vote.test.ts`、`game/content.test.ts`
     - 規則: design の 4.2 の表のとおり。勝者は、票が最大の絵の持ち主全員。票が0なら勝者なし。2人は互いに相手へ票を入れ、1票ずつの同点で、両方が勝者になる。自分の絵への票、2票目、2枚目の絵は受け付けない
     - テスト: 例示(2人の相互投票で両方が勝者、同数、票なし、絵が1枚だけ、スキップ、退出)、Property 20 の投票、Property 5(1人が提出する絵は高々1枚、票は高々1つ、自分の絵に票を入れない、勝者は票の最大の持ち主全員)、一覧に重複と空が無いこと
@@ -229,21 +229,21 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 5つの確認コマンドが通ること。ローカルで、2つのタブで、2つのモードを最後まで遊べること(モードは、乱数を固定して選ぶ)。`main` を取り込み、確認をやり直す
 
 - [ ] 4. 【段階4】`whats_this`(テキストと流れるコメント)
-  - [ ] 4.1 Comment の整形・制限・禁止語
+  - [x] 4.1 Comment の整形・制限・禁止語
     - 触るファイル(新規): `packages/core/src/game/text.ts`、`game/banned-words.ts`、`game/text.test.ts`
     - `normalizeAnswer`(NFKC → 小文字 → 空白と記号を除く → カタカナをひらがな)、`sanitizeComment`(制御文字を除き、連続する空白を1つにし、前後を削る)、`isValidCommentLength`(1 以上 20 以下のコードポイント)、`containsBannedWord`。禁止語の一覧は、英語と日本語の短いもの。**一覧の中身は、チームがレビューする**
     - テスト: Property 8(`normalizeAnswer` は冪等。大文字小文字、全角半角、空白、カタカナの違いが結果に影響しない)、Property 10(`sanitizeComment` は冪等。結果に制御文字、連続する空白、前後の空白がない)、20 文字ちょうどと21文字、サロゲートペア(絵文字)の数え方、禁止語の検出
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 8.2, 8.4, 6.5_
 
-  - [ ] 4.2 秘密の言葉の一覧(Alias つき)
+  - [x] 4.2 秘密の言葉の一覧(Alias つき)
     - 触るファイル: `packages/core/src/game/content.ts`(追記)、`game/content.test.ts`
     - 描きやすい名詞を 50 個以上。各言葉に、英語と日本語の Alias を付ける。不適切になるものは入れない
     - テスト: 各言葉に Alias が1つ以上ある、正規化したあと言葉と Alias が重複しない、空がない、禁止語を含まない、Property 8 の後半(言葉も Alias も、答えると正解になる)
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 6.2, 6.5_
 
-  - [ ] 4.3 `whats_this` の規則
+  - [x] 4.3 `whats_this` の規則
     - 触るファイル(新規): `packages/core/src/game/whats-this.ts`、`game/whats-this.test.ts`
     - design の 4.3 の表のとおり。ラウンド数 = 人の数(2人なら2ラウンドで、答える人は、どちらも相手の1人)。出題者が順番に交代。正解は、最初の1通だけが勝つ。正解者と出題者に +1。スキップと退出の扱い
     - テスト: 例示(2人で2ラウンド最後まで、正解、不正解、出題者の Comment は `wrong_phase`、絵の前の Comment は `wrong_phase`、スキップ、全ラウンド後の `finished` と得点)、Property 7(最初の正解だけが勝つ。出題者は各ラウンドで高々 +1)
@@ -268,7 +268,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`。見た目は PC とスマホで目視する
     - _Requirements: 8.7, 8.8, 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 10.2, 10.4, 14.6, 14.7_
 
-  - [ ] 4.7 local-prototype の要件 1.3 に例外を足す(Spec の修正。別のコミット)
+  - [x] 4.7 local-prototype の要件 1.3 に例外を足す(Spec の修正。別のコミット)
     - 触るファイル: `.kiro/specs/local-prototype/requirements.md`(要件 1.3)
     - 「文字入力欄を含まない」に、「`whats_this` と `picture_chain` の答えの場面を除く」を足す。`textarea` と `contenteditable` は引き続き禁止
     - 完了の確認: `npm.cmd run lint`(Prettier)
@@ -278,14 +278,14 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 5つの確認コマンドが通ること。ローカルで、2つのタブで `whats_this` を1回、答えが絵の上を流れること。`main` を取り込み、確認をやり直す
 
 - [ ] 5. 【段階5】`picture_chain`
-  - [ ] 5.1 しりとりの文字の規則
+  - [x] 5.1 しりとりの文字の規則
     - 触るファイル: `packages/core/src/game/text.ts`(追記)、`game/text.test.ts`
     - `hintChar(word)`(整形したあと、末尾の「ー」を除き、小さい仮名を大きくして、最後の1文字)、`startsWithHint(word, hint)`
     - テスト: Property 9(`startsWithHint` は、整形した最初の文字が `hint` と等しいときだけ真)、例(`りんご` → `ご`、`ラーメン` → `ン` を `ん` に、`コーヒー` → `ひ`、`ちゃ` → `や`、`cat` → `t`、空文字)
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 7.2, 7.3_
 
-  - [ ] 5.2 `picture_chain` の規則
+  - [x] 5.2 `picture_chain` の規則
     - 触るファイル(新規): `packages/core/src/game/picture-chain.ts`、`game/picture-chain.test.ts`
     - design の 4.4 の表のとおり。1人目は何でも描く。以降は、前の絵の言葉を答えてから、次の絵を描く。最後に、1人目が最後の絵の言葉を答える。言葉は、最初の言葉以外、`hint` で始まらなければならない(`invalid_word`。もう一度送れる)。スキップは、言葉を `'-'`、`hint` をなしにする。言葉は状態に保存する(`comment_added` は送らない)
     - テスト: 例示(2人で最後まで進む、4人、全員の言葉、`invalid_word`、スキップ、退出)、Property 9 の受け付けた言葉の部分

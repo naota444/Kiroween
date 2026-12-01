@@ -55,7 +55,7 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
 
 1. WHILE a participant is in a Room, THE Web_App SHALL display the Shared_Board in the upper half and the Canvas_Pad in the lower half of the viewport, with each area occupying 50% of the viewport height with a tolerance of ±5 percentage points, and with no overlap between the two areas.
 2. WHILE the viewport is in portrait orientation with a width of 360 to 430 CSS pixels, THE Web_App SHALL display all screens with a document width equal to the viewport width, so that horizontal scrolling is not possible.
-3. THE Web_App SHALL contain no text input element, including `input` of text type, `textarea`, and elements with `contenteditable`.
+3. THE Web_App SHALL contain no text input element, including `input` of text type, `textarea`, and elements with `contenteditable`, except for the single-line answer field shown only in the answer scenes of `whats_this` and `picture_chain` (see the room-modes Spec). `textarea` and `contenteditable` remain prohibited everywhere.
 4. THE Web_App SHALL render all user-visible labels in English. This Spec uses English only; Japanese supplementary labels are considered in Spec 4.
 5. THE Web_App SHALL play no audio.
 6. THE Web_App SHALL request no camera access.
