@@ -34,7 +34,7 @@
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ----- |
 | 1   | `RoomMode` 型と定数、`pickRoomMode`、パネルの段階の計算                                                                                                                              | `packages/core/src/room-modes.ts`(新規)                                         | S     |
 | 2   | メッセージの追加(クライアント4、サーバー3)、`room_created`/`room_joined` への `mode`、エラーコード4つ、パーサー、`MESSAGE_SPECS`、README の表                                     | `messages.ts`、`parser.ts`、`message-specs.ts`、core の README                    | S     |
-| 3   | ゲームの状態の型(`GameState`、`GameView`)と、秘密を除く `toGameView`                                                                                                                | `packages/core/src/game/types.ts`、`game/view.ts`(新規)                         | S     |
+| 3   | ゲームの状態の型(`GameData`、`GameView`)と、秘密を除く `toGameView`                                                                                                                | `packages/core/src/game/types.ts`、`game/view.ts`(新規)                         | S     |
 | 4   | 4つのゲームの規則を、純関数にしたもの(story、draw-and-vote、whats-this、picture-chain)と、共通の入口 `reduceGame`                                                                    | `packages/core/src/game/*.ts`(新規)                                              | S     |
 | 5   | 答えの正規化、秘密の言葉の一覧と Alias、しりとりの文字の規則、Comment の整形、禁止語、お題と条件の一覧                                                                              | `packages/core/src/game/text.ts`、`game/content.ts`、`game/banned-words.ts`(新規) | S     |
 | 6   | `GameService`: 状態の読み出し → `reduceGame` → CAS 更新 → 送信。衝突の再試行。連投制限。`game_secret` を出題者の接続だけへ送る                                                       | `packages/core/src/game-service.ts`(新規)                                        | S     |
@@ -202,6 +202,7 @@ export function panelLabelIndex(i: number, n: number): 0 | 1 | 2 | 3;
 
 - **`comment_submit.text` の上限を 200 文字にするのは、検査の前に巨大な文字列を処理しないため**。20 文字の上限(要件 8.2)は、整形のあとの文字数で検査する。
 - **`GameView`** は、公開してよい情報だけ。概形を示す(正確な型は実装で確定する)。
+  実装では、`step` の型を `GameStep`、`panels` の要素の型を `GamePanelView` として名前を付けた。`toGameView(state, roomMode)` が `GameData` から作る(lobby の状態には `mode` がないため、部屋の `roomMode` を受け取る)。
 
 ```ts
 export type GameView = {
@@ -226,17 +227,17 @@ export type GameView = {
 
 ### 3. ゲームの状態(`packages/core/src/game/types.ts`)
 
-参加者は、部屋の中で一意な**識別のキー**(`identityToken(identity)` = `色:アイコン`)で指す。接続 ID は、状態に入れない(再接続で変わるため。また、外へ出さないため)。
+参加者は、部屋の中で一意な**識別のキー**(`playerKey(identity)` = `色:アイコン`。逆は `identityFromKey(key)`)で指す。接続 ID は、状態に入れない(再接続で変わるため。また、外へ出さないため)。
 
 ```ts
 type PlayerKey = string; // 'red:cat'
 type Common = { version: number; involved: PlayerKey[] }; // involved: 参加した全員(退出した人も含む)
 
-export type GameState =
+// 同名のメッセージ型 GameState(game_state)と区別するため、状態の型は GameData と呼ぶ
+export type GameData =
   | ({ phase: 'lobby' } & Common)
   | ({ phase: 'finished'; mode: RoomMode; result: GameResult } & Common)
-  | ({ phase: 'playing'; mode: RoomMode; stepStartedAt: number; order: PlayerKey[] } & Common &
-      ModeState);
+  | ({ phase: 'playing'; stepStartedAt: number; order: PlayerKey[] } & Common & ModeState); // mode は ModeState が持つ
 
 type ModeState =
   | { mode: 'story'; cursor: number; panels: (string | null)[] }
@@ -301,11 +302,11 @@ export type GameContext = {
 export type GameEffect = { to: 'all' | PlayerKey; message: ServerMessage };
 
 export type Reduced =
-  | { ok: true; state: GameState; effects: GameEffect[] }
+  | { ok: true; state: GameData; effects: GameEffect[] }
   | { ok: false; error: ErrorCode };
 
 /** 純関数。state が lobby でも playing でも finished でも、同じ入口で扱う */
-export function reduceGame(state: GameState, event: GameEvent, ctx: GameContext): Reduced;
+export function reduceGame(state: GameData, event: GameEvent, ctx: GameContext): Reduced;
 ```
 
 #### 4.1 story
@@ -432,7 +433,7 @@ export class GameService {
 export type Room = {
   /* 既存 */
   roomMode: RoomMode | null; // 古い部屋は null
-  game: GameState | null; // 古い部屋は null
+  game: GameData | null; // 古い部屋は null
 };
 export type ConnectionState = {
   /* 既存 */
@@ -452,7 +453,7 @@ export interface RoomStore {
    * 部屋に game がない(古い部屋)ときは、expectedVersion が -1 のときだけ書ける。
    * 期限切れは見ない(呼び出し側が expiresAt で判定する)
    */
-  updateGame(roomId: string, expectedVersion: number, next: GameState): Promise<UpdateGameResult>;
+  updateGame(roomId: string, expectedVersion: number, next: GameData): Promise<UpdateGameResult>;
 }
 ```
 
@@ -473,7 +474,7 @@ export type BotAction =
   | { kind: 'word'; botKey: PlayerKey; text: string };
 
 export function nextBotAction(
-  game: GameState,
+  game: GameData,
   botKeys: readonly PlayerKey[],
   assets: readonly BotDrawingAsset[],
   random: () => number,
