@@ -305,7 +305,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
   - [x] 5.5 画面: しりとりの進行と結果
     - 触るファイル: `apps/web/src/components/answer-bar.tsx`、`game-panel.tsx`、`chain-result.tsx`(新規)、`app-state.ts`、`labels.ts`、各テスト
     - 言葉を答える人には、`AnswerBar`(4.6 と同じ)と、「Draw something that starts with X」の案内(`hint` があるとき)。`invalid_word` の文言。結果は、絵と言葉を交互に並べる。画面が整ったら、`ENABLED_MODES` に `picture_chain` を足す。このとき `ENABLED_MODES` が `ROOM_MODES` と同じ5つになることを、`room-modes.test.ts` のテストで固定する(足し忘れを検出する)
-    - ※ 遊び方を作り直すため、ENABLED_MODES から一時的に外した
+    - ※ 遊び方を作り直すため、ENABLED_MODES から一時的に外した(5.10 で戻した)
     - テスト: 案内の表示、`AnswerBar` が言葉の場面だけにあること、結果の並び、`invalid_word` の表示
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`。見た目は PC とスマホで目視する
     - _Requirements: 7.4, 7.6, 10.2_
@@ -337,6 +337,8 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
   - [ ] 5.10 【しりとりの作り直し】チェックポイント
     - `ENABLED_MODES` に `picture_chain` を戻す(`room-modes.test.ts` も、ROOM_MODES と同じ5つに戻す)。`npm.cmd run lint`、`typecheck`、`test`、`build`、`synth -w infra` を1つずつ順に実行して通す
     - ローカルで、2つのタブでしりとりを最後まで遊べること(画面での確認は所有者が行う。確認されるまで [x] にしない)
+    - ※ 結果(2026-12-01): `ENABLED_MODES` に `picture_chain` を戻し、`room-modes.test.ts` も、ROOM_MODES と同じ5つを確かめる形に戻した。`npm.cmd run lint`、`typecheck`、`test`(1185 件が成功、49 件はスキップ)、`build`、`synth -w infra`(AWS の認証情報なし)は、1つずつ順に実行して、すべて通った
+    - ※ **所有者の確認が必要**: 2つのタブで、Start を押して `picture_chain` が選ばれ、word → draw を最後まで遊べること、結果に ✓/✗ と「Links: n / m」が出ること。まだ確認されていないので、5.10 は [x] にしない
 
 - [ ] 6. 【段階6】仕上げ
   - [ ] 6.1 `docs/judges.md` に、モードの説明を足す
