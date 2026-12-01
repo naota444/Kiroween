@@ -29,7 +29,7 @@ export function App() {
         if (!disposed) dispatch({ type: 'connection_opened' });
       },
       onMessage: (message) => {
-        if (!disposed) dispatch({ type: 'server_message', message });
+        if (!disposed) dispatch({ type: 'server_message', message, receivedAt: Date.now() });
       },
       onClose: () => {
         if (!disposed) dispatch({ type: 'connection_closed' });
@@ -109,6 +109,9 @@ export function App() {
         participants={state.room.participants}
         drawings={state.room.drawings}
         comment={state.room.comment}
+        comments={state.room.comments}
+        secret={state.room.secret}
+        answerError={state.room.answerError}
         sendStatus={state.send.status}
         onAction={handleAction}
         onSendMessage={sendMessage}

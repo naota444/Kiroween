@@ -86,3 +86,53 @@ export function finishedVoteView(
     n,
   );
 }
+
+/** whats_this が playing。ラウンド round(1 から)の出題者は order[round-1]。step は drawing か guessing */
+export function whatsThisView(
+  n: number,
+  round: number,
+  step: 'drawing' | 'guessing',
+  reveal: { word: string; winner: string | null } | null = null,
+): GameView {
+  const order = KEYS.slice(0, n) as unknown as string[];
+  return toGameView(
+    {
+      phase: 'playing',
+      version: 2,
+      involved: order,
+      stepStartedAt: 1_000,
+      order,
+      mode: 'whats_this',
+      round,
+      step,
+      secretWord: 'cat',
+      aliases: [],
+      roundDrawingId: step === 'guessing' ? 'dr1' : null,
+      scores: Object.fromEntries(order.map((k) => [k, 0])),
+      reveal,
+    },
+    n,
+  );
+}
+
+export function finishedWhatsThisView(scores: number[]): GameView {
+  const order = KEYS.slice(0, scores.length) as unknown as string[];
+  const map = Object.fromEntries(order.map((k, i) => [k, scores[i] as number]));
+  const max = Math.max(0, ...scores);
+  return toGameView(
+    {
+      phase: 'finished',
+      mode: 'whats_this',
+      version: 9,
+      involved: order,
+      result: {
+        winners: max === 0 ? [] : order.filter((k) => map[k] === max),
+        scores: map,
+        tally: null,
+        panels: null,
+        words: null,
+      },
+    },
+    scores.length,
+  );
+}

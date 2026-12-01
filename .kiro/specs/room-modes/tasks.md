@@ -259,7 +259,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - _Requirements: 6.4, 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 12.1, 12.2, 12.3, 12.6, 14.2, 14.4_
 
 
-  - [ ] 4.6 画面: 答えの入力、流れるコメント、自動の拡大、結果
+  - [x] 4.6 画面: 答えの入力、流れるコメント、自動の拡大、結果
     - 触るファイル(新規): `apps/web/src/components/answer-bar.tsx`、`comment-overlay.tsx`、`scores-result.tsx`、各 `*.test.tsx`。`enlarged-drawing.tsx`、`game-panel.tsx`、`app-state.ts`、`index.html`、`styles/*.css`、既存のテスト(3つ)
     - `AnswerBar`: `<input type="text">`(`maxLength` は 20、`font-size: 16px`)と送信ボタン。送ったあとの2秒は、送信ボタンを無効にする。`textarea` と `contenteditable` は使わない。答える人(出題者以外)の下の画面は、キャンバスの代わりに `AnswerBar` だけにする(キーボードで画面の高さが縮むため)。`CommentOverlay`: 右から左へ約6秒、4つのレーン、同時に6つまで、`pointer-events: none`、`prefers-reduced-motion` では静止した一覧。本文は、必ずテキストとして出す。推測の場面で、今の絵を自動で拡大する。ラウンドの終わりに、答えと正解者を出す。結果は、点数と勝者
     - 画面が整ったら、`ENABLED_MODES` に `whats_this` を足す(ここから、人が2人以上のときの Start で選ばれる)。テスト: `ENABLED_MODES` が `picture_chain` 以外の4つになること

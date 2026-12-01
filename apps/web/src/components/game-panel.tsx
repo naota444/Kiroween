@@ -1,8 +1,9 @@
 import type { ClientMessage, GameView, ParticipantIdentity } from '@doodle-nearby/core';
-import { useEffect, useState } from 'react';
 import type { Role } from '../game/role.js';
+import { useNow } from '../game/use-now.js';
 import { LABELS } from '../labels.js';
 import type { AppAction } from '../state/app-state.js';
+import { AnswerBar } from './answer-bar.js';
 import { CanvasPad } from './canvas-pad.js';
 import { NameTag } from './name-tag.js';
 
@@ -16,24 +17,24 @@ type Props = {
   onSendMessage: (msg: ClientMessage) => void;
   /** テスト用: 現在時刻(ミリ秒)を固定する。省略すると、1秒ごとに Date.now() を読む */
   now?: number;
+  /** 出題者だけが受け取る秘密の言葉(game_secret)。今のラウンドのものだけを渡す */
+  secretWord?: string | null;
+  /** 答えの送信で返ったエラーの文言 */
+  answerError?: string | null;
 };
 
-/** スキップの待ちが明けたかを、1秒ごとに確かめるための現在時刻 */
-function useNow(fixed: number | undefined): number {
-  const [now, setNow] = useState(() => fixed ?? Date.now());
-  useEffect(() => {
-    if (fixed !== undefined) {
-      setNow(fixed);
-      return undefined;
-    }
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [fixed]);
-  return now;
-}
-
 /** 下の画面: 役割ごとに、描く・Start・待つ、を切り替える */
-export function GamePanel({ game, role, roomId, sendStatus, onAction, onSendMessage, now }: Props) {
+export function GamePanel({
+  game,
+  role,
+  roomId,
+  sendStatus,
+  onAction,
+  onSendMessage,
+  now,
+  secretWord = null,
+  answerError = null,
+}: Props) {
   const current = useNow(now);
   const pad = (
     <CanvasPad
@@ -83,9 +84,11 @@ export function GamePanel({ game, role, roomId, sendStatus, onAction, onSendMess
     // 描いて投票のモードでは、全員に見せるお題があり、story では段階の名前が付く
     const panel = game.mode === 'story' ? game.panels[game.round - 1] : undefined;
     const detail =
-      game.prompt !== null
-        ? `${LABELS.drawPrompt} ${game.prompt}`
-        : `${game.round}/${game.rounds}${panel?.label ? ` ${panel.label}` : ''}`;
+      secretWord !== null && game.mode === 'whats_this'
+        ? `${LABELS.drawPrompt} ${secretWord}`
+        : game.prompt !== null
+          ? `${LABELS.drawPrompt} ${game.prompt}`
+          : `${game.round}/${game.rounds}${panel?.label ? ` ${panel.label}` : ''}`;
     return (
       <>
         <div className="turn-bar">
@@ -98,7 +101,20 @@ export function GamePanel({ game, role, roomId, sendStatus, onAction, onSendMess
     );
   }
 
-  // voter / waiting / spectator / (answerer は段階4〜5で作る): 状況の表示
+  if (role === 'answerer') {
+    // 答える人の下の画面は、キャンバスの代わりに入力欄だけにする(キーボードで画面が縮むため)
+    return (
+      <div className="answer-panel">
+        <AnswerBar
+          hint={game.hint}
+          error={answerError}
+          onSubmit={(text) => onSendMessage({ type: 'comment_submit', roomId, text })}
+        />
+        {skip}
+      </div>
+    );
+  }
+  // voter / waiting / spectator: 状況の表示
   const voting = game.step === 'voting' && game.votes !== null;
   return (
     <div className="status-panel">

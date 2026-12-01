@@ -26,9 +26,14 @@ describe('MIN_HUMANS', () => {
   });
 });
 
-describe('ENABLED_MODES(段階3)', () => {
-  it('story と、描いて投票の2つ', () => {
-    expect([...ENABLED_MODES].sort()).toEqual(['find_the_one', 'story', 'theme_contest']);
+describe('ENABLED_MODES(段階4)', () => {
+  it('picture_chain 以外の4つ', () => {
+    expect([...ENABLED_MODES].sort()).toEqual([
+      'find_the_one',
+      'story',
+      'theme_contest',
+      'whats_this',
+    ]);
   });
 });
 

@@ -21,7 +21,12 @@ export const MIN_HUMANS = 2;
  * 規則が実装済みのモード。段階の途中だけ使う(規則のないモードを Start で選ばないため)。
  * 段階5のあとは ROOM_MODES と同じになる。モードを必ず1つ以上入れる
  */
-export const ENABLED_MODES: readonly RoomMode[] = ['story', 'theme_contest', 'find_the_one'];
+export const ENABLED_MODES: readonly RoomMode[] = [
+  'story',
+  'theme_contest',
+  'find_the_one',
+  'whats_this',
+];
 
 /**
  * random() は 0 以上 1 未満。enabled(既定は ENABLED_MODES)から等確率で1つ選ぶ。

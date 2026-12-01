@@ -1,13 +1,17 @@
 import type { ClientMessage, GameView, ParticipantIdentity } from '@doodle-nearby/core';
 import { MAX_PARTICIPANTS, identityFromKey } from '@doodle-nearby/core';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { roleOf } from '../game/role.js';
+import { useNow } from '../game/use-now.js';
 import { LABELS } from '../labels.js';
 import type { AppAction, BoardDrawing } from '../state/app-state.js';
 import { AiComment } from './ai-comment.js';
+import { CommentOverlay, type FlowingComment } from './comment-overlay.js';
 import { EnlargedDrawing } from './enlarged-drawing.js';
 import { GamePanel } from './game-panel.js';
 import { ModeBanner } from './mode-banner.js';
+import { NameTag } from './name-tag.js';
+import { SCORES_LABELS, ScoresResult } from './scores-result.js';
 import { SharedBoard } from './shared-board.js';
 import { StoryResult } from './story-result.js';
 import { VoteResult, type VoteEntry } from './vote-result.js';
@@ -23,6 +27,14 @@ type Props = {
   sendStatus: 'idle' | 'sending' | 'failed';
   onAction: (action: AppAction) => void;
   onSendMessage: (msg: ClientMessage) => void;
+  /** 流れる答え。省略すると、なし */
+  comments?: readonly FlowingComment[];
+  /** 出題者だけが受け取る秘密の言葉 */
+  secret?: { round: number; word: string } | null;
+  /** 答えの送信で返ったエラーの文言 */
+  answerError?: string | null;
+  /** テスト用: 現在時刻を固定する */
+  now?: number;
 };
 
 const same = (a: ParticipantIdentity, b: ParticipantIdentity): boolean =>
@@ -61,9 +73,27 @@ export function RoomScreen({
   sendStatus,
   onAction,
   onSendMessage,
+  comments = [],
+  secret = null,
+  answerError = null,
+  now,
 }: Props) {
   const [enlargedId, setEnlargedId] = useState<string | null>(null);
   const role = roleOf(game, you);
+  const clock = useNow(now, 500);
+  // 推測の場面になったら、答える人には今の絵を自動で拡大する(閉じられる。ラウンドごとに1回)
+  const guessKey =
+    role === 'answerer' && game !== null && game.mode === 'whats_this' && game.step === 'guessing'
+      ? `${game.round}`
+      : null;
+  const guessDrawingId = game?.panels[0]?.drawingId ?? null;
+  useEffect(() => {
+    if (guessKey !== null && guessDrawingId !== null) setEnlargedId(guessDrawingId);
+  }, [guessKey, guessDrawingId]);
+  const secretWord =
+    secret !== null && game !== null && game.phase === 'playing' && secret.round === game.round
+      ? secret.word
+      : null;
   const enlarged =
     enlargedId === null ? undefined : drawings.find((d) => d.drawingId === enlargedId);
   // 投票できるのは、投票の場面で、まだ票を入れていない人が、ゲームの絵のうち、自分以外の絵を見ているとき
@@ -87,6 +117,9 @@ export function RoomScreen({
     game !== null &&
     game.phase === 'finished' &&
     (game.mode === 'theme_contest' || game.mode === 'find_the_one');
+  const showScores = game !== null && game.phase === 'finished' && game.mode === 'whats_this';
+  // 前のラウンドの答え(次のラウンドの描く場面の間、出しておく)
+  const reveal = game !== null && game.phase === 'playing' ? game.reveal : null;
   return (
     <div className="room-screen">
       {/* 上画面: ヘッダーと共有ボード */}
@@ -104,10 +137,25 @@ export function RoomScreen({
         {game !== null && game.phase === 'playing' && game.prompt !== null ? (
           <p className="prompt-bar">{`${LABELS.drawPrompt} ${game.prompt}`}</p>
         ) : null}
+        {reveal !== null ? (
+          <p className="prompt-bar prompt-bar--reveal">
+            {SCORES_LABELS.answerWas} <strong>{reveal.word}</strong>
+            {' \u2013 '}
+            {reveal.winner === null ? (
+              SCORES_LABELS.nobodyGuessed
+            ) : (
+              <>
+                {SCORES_LABELS.guessedBy} <NameTag identity={reveal.winner} size={20} />
+              </>
+            )}
+          </p>
+        ) : null}
         <div className="room-screen__board">
           <AiComment comment={comment} />
           {showStory ? (
             <StoryResult game={game} drawings={drawings} />
+          ) : showScores ? (
+            <ScoresResult scores={game.scores} winners={winnersOf(game)} reveal={null} />
           ) : showVotes ? (
             <VoteResult
               prompt={null}
@@ -138,7 +186,10 @@ export function RoomScreen({
                 }
               : {})}
           />
-        ) : null}{' '}
+        ) : null}
+        {comments.length > 0 && game !== null && game.phase === 'playing' ? (
+          <CommentOverlay comments={comments} now={clock} />
+        ) : null}
       </section>
       {/* 2画面の間の折りたたみ部分(飾り) */}
       <div className="hinge" aria-hidden="true" />
@@ -152,6 +203,8 @@ export function RoomScreen({
           sendStatus={sendStatus}
           onAction={onAction}
           onSendMessage={onSendMessage}
+          secretWord={secretWord}
+          answerError={answerError}
         />
       </section>
     </div>

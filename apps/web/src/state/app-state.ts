@@ -1,10 +1,12 @@
 import type {
+  ErrorCode,
   GameView,
   ParticipantIdentity,
   RoomMode,
   RoomSummary,
   ServerMessage,
 } from '@doodle-nearby/core';
+import type { FlowingComment } from '../components/comment-overlay.js';
 import { ERROR_MESSAGES } from '../error-messages.js';
 
 // ---------------------------------------------------------------------------
@@ -30,7 +32,23 @@ export type RoomView = {
   participants: ParticipantIdentity[];
   drawings: BoardDrawing[]; // sorted by seq, deduplicated by drawingId
   comment: string | null; // latest AI host comment of this room (null = none yet)
+  comments: FlowingComment[]; // 答えのコメント(流れる。新しい順に最大 MAX_KEPT_COMMENTS 件)
+  commentSeq: number; // 次のコメントの通し番号(レーンの決定に使う)
+  secret: { round: number; word: string } | null; // 出題者だけが受け取る秘密の言葉
+  answerError: string | null; // 答えの送信で返ったエラーの文言(次の game_state で消える)
 };
+
+/** 保持するコメントの最大数(画面に出るのは、そのうち流れている最大6件) */
+export const MAX_KEPT_COMMENTS = 20;
+
+/** 答えの入力欄に出すエラー(部屋の中で、答えの送信に返るもの) */
+const ANSWER_ERRORS = new Set<ErrorCode>([
+  'invalid_word',
+  'comment_blocked',
+  'rate_limited',
+  'invalid_field',
+  'wrong_phase',
+]);
 
 // ---------------------------------------------------------------------------
 // AppState
@@ -59,7 +77,7 @@ export type AppAction =
   | { type: 'connection_closed' }
   | { type: 'location_ready'; geohash: string }
   | { type: 'location_unavailable' }
-  | { type: 'server_message'; message: ServerMessage }
+  | { type: 'server_message'; message: ServerMessage; receivedAt?: number }
   | { type: 'keypad_digit'; digit: string }
   | { type: 'keypad_backspace' }
   | { type: 'keypad_toggle' }
@@ -183,14 +201,18 @@ export function reducer(state: AppState, action: AppAction): AppState {
     // ---- Server messages ----
 
     case 'server_message':
-      return handleServerMessage(state, action.message);
+      return handleServerMessage(state, action.message, action.receivedAt ?? 0);
 
     default:
       return state;
   }
 }
 
-function handleServerMessage(state: AppState, message: ServerMessage): AppState {
+function handleServerMessage(
+  state: AppState,
+  message: ServerMessage,
+  receivedAt: number,
+): AppState {
   switch (message.type) {
     case 'room_list':
       return { ...state, rooms: message.rooms };
@@ -208,6 +230,10 @@ function handleServerMessage(state: AppState, message: ServerMessage): AppState 
           participants: [],
           drawings: [],
           comment: null,
+          comments: [],
+          commentSeq: 0,
+          secret: null,
+          answerError: null,
         },
       };
 
@@ -226,6 +252,10 @@ function handleServerMessage(state: AppState, message: ServerMessage): AppState 
             participants: message.participants,
             drawings: [],
             comment: null,
+            comments: [],
+            commentSeq: 0,
+            secret: null,
+            answerError: null,
           },
         };
       }
@@ -304,17 +334,43 @@ function handleServerMessage(state: AppState, message: ServerMessage): AppState 
       if (state.room === null || state.room.roomId !== message.roomId) return state;
       // 古い更新で新しい状態に戻らないようにする
       if (state.room.game !== null && message.view.version < state.room.game.version) return state;
-      return { ...state, room: { ...state.room, game: message.view } };
+      return { ...state, room: { ...state.room, game: message.view, answerError: null } };
     }
-    // game_secret / comment_added は、ゲームの画面(段階2以降)で使う。今は受け取るだけ
-    case 'game_secret':
-    case 'comment_added':
-      return state;
+    case 'game_secret': {
+      if (state.room === null || state.room.roomId !== message.roomId) return state;
+      return {
+        ...state,
+        room: { ...state.room, secret: { round: message.round, word: message.word } },
+      };
+    }
+    case 'comment_added': {
+      if (state.room === null || state.room.roomId !== message.roomId) return state;
+      if (state.room.comments.some((c) => c.commentId === message.commentId)) return state;
+      const next: FlowingComment = {
+        commentId: message.commentId,
+        sender: message.sender,
+        text: message.text,
+        addedAt: receivedAt,
+        seq: state.room.commentSeq,
+      };
+      return {
+        ...state,
+        room: {
+          ...state.room,
+          comments: [...state.room.comments, next].slice(-MAX_KEPT_COMMENTS),
+          commentSeq: state.room.commentSeq + 1,
+        },
+      };
+    }
     case 'error': {
       const text = ERROR_MESSAGES[message.code];
       // If sending, mark as failed
       if (state.send.status === 'sending') {
         return { ...state, send: { status: 'failed' } };
+      }
+      // 部屋の中で答えを送って断られたときは、入力欄の下に出す
+      if (state.room !== null && ANSWER_ERRORS.has(message.code)) {
+        return { ...state, room: { ...state.room, answerError: text } };
       }
       // Otherwise show error in entry (keep codeDigits)
       return {
