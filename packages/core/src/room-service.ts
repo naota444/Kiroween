@@ -1,5 +1,6 @@
 import { systemClock, type Clock } from './clock.js';
 import { isBotConnectionId } from './bot-ports.js';
+import { ERROR_TEXT } from './error-text.js';
 import { toGameView } from './game/view.js';
 import { neighborCells } from './geohash.js';
 import {
@@ -53,22 +54,6 @@ export type RoomServiceOptions = {
 const CODE_RANDOM_TRIES = 20;
 const CODE_FALLBACK_TRIES = 5;
 const IDENTITY_TRIES = 5;
-
-const ERROR_TEXT: Record<ErrorCode, string> = {
-  invalid_json: 'The message is not valid JSON.',
-  unknown_type: 'Unknown message type.',
-  missing_field: 'A required field is missing.',
-  invalid_field: 'A field has an invalid value.',
-  message_too_large: 'The message is too large.',
-  room_not_found: 'Room not found.',
-  room_full: 'The room is full.',
-  internal_error: 'Internal error.',
-  rate_limited: 'You are sending too fast.',
-  comment_blocked: 'That comment cannot be used.',
-  wrong_phase: 'That action is not available right now.',
-  invalid_word: 'That word cannot be used.',
-  not_enough_players: 'Need 2 or more players to start.',
-};
 
 /** 部屋の人の参加者数(ボットは数えない)。ボットかどうかは接続 ID の接頭辞で決まる */
 function humanCount(room: Room): number {

@@ -159,7 +159,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 1.3, 1.4, 1.5, 2.3, 2.4, 2.8, 3.3, 3.4, 3.5, 3.6, 4.1, 4.2, 4.4, 4.5, 14.10_
 
-  - [ ] 2.2 `GameService` を作る
+  - [x] 2.2 `GameService` を作る
     - 触るファイル(新規): `packages/core/src/game-service.ts`、`game-service.test.ts`。`packages/core/src/index.ts`
     - `handle`(`game_start`、`game_skip`。`game_start` では、部屋の参加者のうち、接続 ID が `isBotConnectionId` を満たさないもの(人)から `players` を作る。人が `MIN_HUMANS`(2)未満なら、`reduceGame` を呼ばずに `not_enough_players` を返す(ボットが何体いても同じ。状態は変えない)。それ以外は `start` を渡す。モードを選ぶ乱数と `enabledModes`(既定 `ENABLED_MODES`)は、`GameServiceOptions` で受け取り、`GameContext` に入れる)、`gateDrawing`(`drawingId` を決めて CAS で状態を進め、`drawingId` を返す。ゲームがない・lobby・finished では `null`)、`onLeft`、`sendViewTo`。読む → `reduceGame` → `updateGame` → 送る(`game_state` の `humans` は、人の参加者数)。CAS が衝突したら、読み直して最大3回やり直す。3回負けたら `internal_error`。送信の失敗は、ほかの参加者への送信を止めない
     - テスト(偽の `RoomStore` と偽の送信先): 開始(決めたモードが、`game` に書かれ、`game_state` の `mode` で全員に届く。`order` は人だけで、ボットを含まない)、人が1人のとき `not_enough_players` で、状態も送信も変わらない(ボットが1体、3体いても同じ)、人が2人で成功する(ボットがいても、人だけが `order` に入る)、モードの決定(乱数を固定し、`enabledModes` に `ROOM_MODES` を渡す: 乱数を動かすと5つが同じ数ずつ選ばれる。決めたあと、どんなメッセージの列でも変わらない)、`wrong_phase`(lobby でない、45 秒より前のスキップ)、`invalid_field`(参加者でない)、2つの同時の更新で片方だけが成功して、負けた側が読み直すこと、3回の衝突で `internal_error`、`gateDrawing` が許されない絵を拒否して、保存も配信もしないこと

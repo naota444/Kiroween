@@ -21,3 +21,5 @@ export * from './room-modes.js';
 export * from './game/types.js';
 export * from './game/view.js';
 export * from './game/index.js';
+export * from './game-service.js';
+export * from './error-text.js';
