@@ -383,7 +383,9 @@ export function downscale(src: PixelBuffer, target: { width: number; height: num
 /**
  * パレット色の番号(0〜palette.length-1)に丸める。palette[0] は背景(白)とする。
  * 縁の中間色は、背景とペンの色の混ぜ合わせとみなして、ペンの色(混ざり具合が半分以上)か背景に戻す。
- * どの混ぜ合わせにも当てはまらない画素(別の色の線が重なった縁など)は、最近傍の色にする
+ * 2つのペンの色の混ぜ合わせ(別の色の線や塗りが接する縁)も同じように、混ざり具合が大きい方のペンの色に戻す
+ * (最も近い色に丸めるだけでは、黒と赤の境目が青みのある灰色になる)。
+ * どの混ぜ合わせにも当てはまらない画素は、最近傍の色にする
  */
 export function quantizeToPalette(src: PixelBuffer, palette: readonly Rgb[]): Uint8Array;
 

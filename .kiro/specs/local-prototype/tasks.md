@@ -458,7 +458,7 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
   - [x] 6.3 ペンの色を8色にする
     - 触るファイル: `apps/web/src/canvas/palette.ts`、`apps/web/src/canvas/png/quantize.ts`、`apps/web/src/canvas/png/encode-indexed-png.ts`、`apps/web/src/canvas/png/export-drawing.ts`、`apps/web/src/components/toolbar.tsx`、`apps/web/src/styles/room.css`、各テスト
     - ペンの色を、黒、灰(青みのある灰)、赤、橙、黄、緑、青、紫の8色にする。パレットは白を先頭にした9色。`PadEngine`、メッセージ型、サーバーは変えない
-    - 縁の中間色が別の色の縁取りにならないように、`quantizeToPalette` を「背景とペンの色の混ぜ合わせ」を考慮した丸め方にする(どの混ぜ合わせにも当てはまらない画素は最近傍)
+    - 縁の中間色が別の色の縁取りにならないように、`quantizeToPalette` を「背景とペンの色の混ぜ合わせ」を考慮した丸め方にする(2つのペンの色の混ぜ合わせは、混ざり具合が大きい方の色。どの混ぜ合わせにも当てはまらない画素は最近傍)
     - `encodeIndexedPng` は、パレットが4色以下なら2ビット、16色以下なら4ビットにする。`exportDrawing` の縮小の段階に 192px を足す(4ビットの最悪でも 30,000 文字以内に収まる)
     - テスト: 各ペン色の縁の中間色がその色か白に戻ること、4ビットPNGの画素番号が元と一致すること、8色すべてとノイズのような最悪の絵が 30,000 文字以内になること、ツールバーに色が8個あること
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
