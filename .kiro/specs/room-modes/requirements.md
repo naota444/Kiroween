@@ -177,7 +177,7 @@
 4. THE Web_App SHALL show the participant who must draw the Hint_Char as an English instruction such as "Draw something that starts with X" (when there is one).
 5. WHEN a participant sends `game_skip` as in Requirement 3, THE Game_Service SHALL give the skipped Word the value "-" and SHALL set the next Hint_Char to none.
 6. WHEN the Game is `finished`, THE Web_App SHALL show the drawings in order, each with its Word.
-7. A bot SHALL draw a prepared drawing whose `subject` starts with the Hint_Char when there is one (otherwise any prepared drawing), and SHALL send as its Word the `subject` of the previous drawing when that drawing was drawn by a bot, otherwise a word from the fixed word list that starts with the Hint_Char (otherwise any word from the list).
+7. A bot SHALL draw a prepared drawing whose `subject` starts with the Hint_Char when there is one (otherwise any prepared drawing), and SHALL send as its Word the `subject` of the previous drawing when that drawing was drawn by a bot, otherwise a word from the fixed word list that starts with the Hint_Char (otherwise any word from the list). THE Game_Service SHALL NOT apply the Hint_Char check to a bot's Word, so that a bot never stops the chain.
 
 ### Requirement 8: Comment の制限と安全
 
@@ -227,7 +227,7 @@
 
 #### Acceptance Criteria
 
-1. THE Bot_Service SHALL support several bots in one Room, with connection IDs of the form `bot:<roomId>:<n>` (n from 1), and `isBotConnectionId` SHALL keep recognizing them by the `bot:` prefix.
+1. THE Bot_Service SHALL support several bots in one Room: the first bot keeps the connection ID `bot:<roomId>` (so Rooms and bots that already exist keep working), and further bots use `bot:<roomId>:<n>` (n from 2); `isBotConnectionId` SHALL keep recognizing all of them by the `bot:` prefix.
 2. THE existing behavior SHALL remain: a bot joins when a human joins a Room, and a bot replies to a human drawing in `lobby` and `finished` as in ai-host.
 3. WHEN `game_start` is sent, THE Bot_Service SHALL add `max(0, Min_Players - participants)` bots before the Game starts, and SHALL NOT remove bots while the Game is `playing`.
 4. WHEN the last human participant has left, THE Bot_Service SHALL remove every bot.
