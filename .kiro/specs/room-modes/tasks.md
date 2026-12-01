@@ -320,7 +320,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 結果に `links`(boolean の配列。`words.length - 1` 個)を持つ。`links[i]` は `startsWithHint(words[i + 1], hintChar(words[i]))`。どちらかが `'-'` なら偽
     - テスト: 例示(2人で4 Turn、描くのが4回、言葉が4回、つながり3つ。つながる / 切れる、`-`、飛ばし、退出、2人未満)。プロパティ(任意の言葉の列で `links` が規則と一致する、`playing` の `GameView` に言葉が入らない、Turn の数と番の人)
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build`
-    - ※ 画面は 5.9 で直すので、`apps/web` の `chain-flow.test.tsx` は、5.9 まで `describe.skip` にしてある。`GameService` の `picture_chain` のテスト(`game-service.comment.test.ts`)は、このタスクで新しい遊び方に直した
+    - ※ `apps/web` の `chain-flow.test.tsx` は、5.9 で新しい画面に合わせて書き直し、`describe.skip` を外した。`GameService` の `picture_chain` のテスト(`game-service.comment.test.ts`)は、このタスクで新しい遊び方に直した
     - _Requirements: 7.1, 7.2, 7.3, 7.5, 7.6, 7.7, 7.9, 14.1_
   - [x] 5.8 【しりとりの作り直し】`GameService` と local-server
     - 触るファイル: `packages/core/src/game-service.ts`、`game-service.comment.test.ts`、`apps/local-server/src/server.game.test.ts`(または同じ形のテスト)
@@ -328,7 +328,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - テスト: 言葉を送っても、全接続(途中参加者を含む)へのメッセージに言葉がないこと。`finished` で `words` と `links` が届くこと。`local-server` で、2人が `picture_chain` を最後まで遊ぶこと(`Math.random` を固定して、モードを選ぶ)
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build`
     - _Requirements: 7.4, 8.5, 12.7, 14.2, 14.10_
-  - [ ] 5.9 【しりとりの作り直し】画面
+  - [x] 5.9 【しりとりの作り直し】画面
     - 触るファイル: `apps/web/src/components/answer-bar.tsx`、`game-panel.tsx`、`chain-result.tsx`、`app-state.ts`(または同じ役割のファイル)、`labels.ts`、各テスト
     - `word` の場面: 「Write what you will draw (only you can see it)」の入力欄(16px 以上。`textarea` と `contenteditable` を使わない)。送った言葉は、画面が手元に覚える。`draw` の場面: 前の絵の拡大と「You are drawing: <word>」。拒否されたら、覚えた言葉を捨てる。ほかの人の番は「<名札> is drawing…」だけ
     - 結果: 絵と言葉を順に並べ、間に ✓/✗、「Links: n / m」を出す。React のテキストだけで出す(`innerHTML` を使わない)

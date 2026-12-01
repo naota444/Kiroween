@@ -25,7 +25,8 @@ export const LABELS = {
   watching: 'A game is in progress. You are watching.',
   skip: 'Skip',
   drawPrompt: 'Draw:',
-  drawStartsWith: 'Draw something that starts with',
+  youAreDrawing: 'You are drawing:',
+  isDrawing: 'is drawing\u2026',
   tapToVote: 'Tap a drawing in the upper screen, then vote.',
   votes: 'Votes',
   vote: 'Vote for this',
@@ -47,7 +48,7 @@ export const LABELS = {
     picture_chain: {
       icon: '\u{1F517}',
       name: 'Picture Chain',
-      rule: 'Name the last picture, then draw a word that starts with its last letter.',
+      rule: 'Guess the last picture, pick a word that starts with its last letter, then draw it.',
     },
     whats_this: {
       icon: '\u2753',

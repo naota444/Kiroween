@@ -82,24 +82,41 @@ export function RoomScreen({
   const [enlargedId, setEnlargedId] = useState<string | null>(null);
   const role = roleOf(game, you);
   const clock = useNow(now, 500);
-  // 推測の場面になったら、答える人には今の絵を自動で拡大する(閉じられる。ラウンドごとに1回)
-  // whats_this: 推測の場面の絵。picture_chain: 言葉をつける絵(まだ言葉のない、いちばん新しい絵)
+  // 自動で拡大する絵(閉じられる)
+  // whats_this: 推測の場面の絵(ラウンドごとに1回)
+  // picture_chain: 前の Turn の絵。番の人だけが、Turn ごとに1回(word の場面と draw の場面で同じ絵)
+  const inChainTurn =
+    game !== null &&
+    game.mode === 'picture_chain' &&
+    game.phase === 'playing' &&
+    (role === 'answerer' || role === 'drawer');
   const guessKey =
     role === 'answerer' && game !== null && game.mode === 'whats_this' && game.step === 'guessing'
       ? `w${game.round}`
-      : role === 'answerer' && game !== null && game.mode === 'picture_chain'
+      : inChainTurn
         ? `c${game.round}`
         : null;
   const guessDrawingId =
     game === null
       ? null
       : game.mode === 'picture_chain'
-        ? ([...game.panels].reverse().find((p) => p.drawingId !== null && p.word === null)
-            ?.drawingId ?? null)
+        ? (game.panels[game.round - 2]?.drawingId ?? null)
         : (game.panels[0]?.drawingId ?? null);
   useEffect(() => {
     if (guessKey !== null && guessDrawingId !== null) setEnlargedId(guessDrawingId);
   }, [guessKey, guessDrawingId]);
+  // picture_chain: 自分が送った言葉を手元に覚える(ほかの人には送られない)。
+  // 断られたら捨てる。次の Turn の word の場面、ゲームの終わりでも捨てる
+  const [sentWord, setSentWord] = useState<string | null>(null);
+  const chainPlaying = game !== null && game.mode === 'picture_chain' && game.phase === 'playing';
+  const chainStep = chainPlaying ? game.step : null;
+  const chainRound = chainPlaying ? game.round : null;
+  useEffect(() => {
+    if (answerError !== null) setSentWord(null);
+  }, [answerError]);
+  useEffect(() => {
+    if (!chainPlaying || chainStep === 'word') setSentWord(null);
+  }, [chainPlaying, chainStep, chainRound]);
   const secretWord =
     secret !== null && game !== null && game.phase === 'playing' && secret.round === game.round
       ? secret.word
@@ -170,6 +187,7 @@ export function RoomScreen({
               panels={game.panels}
               images={Object.fromEntries(drawings.map((d) => [d.drawingId, d.imageData]))}
               order={game.order}
+              links={game.result?.links ?? []}
             />
           ) : showScores ? (
             <ScoresResult scores={game.scores} winners={winnersOf(game)} reveal={null} />
@@ -222,6 +240,8 @@ export function RoomScreen({
           onSendMessage={onSendMessage}
           secretWord={secretWord}
           answerError={answerError}
+          sentWord={sentWord}
+          onWordSent={setSentWord}
         />
       </section>
     </div>

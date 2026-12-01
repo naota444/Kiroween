@@ -360,6 +360,12 @@
   font-size: 16px;
   font-weight: 700;
 }
+.status-panel__text--turn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
 .status-panel__tags {
   display: flex;
   flex-wrap: wrap;
