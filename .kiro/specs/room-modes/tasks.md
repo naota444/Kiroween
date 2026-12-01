@@ -81,14 +81,14 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
 
   - [x] 1.3 ゲームの状態の型と、見せる形を作る
     - 触るファイル(新規): `packages/core/src/game/types.ts`、`packages/core/src/game/view.ts`、`packages/core/src/game/view.test.ts`。`packages/core/src/messages.ts`(`GameView` を広げる)
-    - `PlayerKey`、`GameState`(lobby / playing / finished と、4つのモードの状態)、`GameResult`、`GameEvent`、`GameEffect`、`Reduced`。`toGameView(state, identityOf, now)`: 秘密(`secretWord`、`aliases`)、`connectionId`、票の中身を含まない公開用の形にする。`GameView` の型は、design の概形に合わせて広げる
+    - `PlayerKey`、`GameData`(lobby / playing / finished と、4つのモードの状態。同名のメッセージ型 `GameState` と区別するため)、`GameResult`、`GameEvent`、`GameEffect`、`Reduced`。`toGameView(state, roomMode)`(人の情報は `PlayerKey` から復元するので `identityOf` は不要。`skipAvailableAt` は `stepStartedAt` から決まるので `now` も不要。lobby の状態には `mode` がないので `roomMode` を受け取る): 秘密(`secretWord`、`aliases`)、`connectionId`、票の中身を含まない公開用の形にする。`GameView` の型は、design の概形に合わせて広げる
     - テスト: Property 6(`votes` は `cast` と `needed` だけ)、秘密の言葉と Alias が JSON に含まれないこと、`connectionId` が含まれないこと、`game_state` が `MAX_MESSAGE_BYTES` に収まること(最大人数の `picture_chain`)
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 5.6, 12.2, 12.4, 12.5, 13.8_
 
   - [x] 1.4 `Room`、`ConnectionState`、`RoomStore.updateGame` を足す(メモリと DynamoDB を同じコミットで)
     - 触るファイル: `packages/core/src/room-types.ts`、`room-store.ts`、`memory-room-store.ts`、`testing/room-store-contract.ts`、`memory-room-store.test.ts`。`backend/lambdas/src/dynamo-keys.ts`、`dynamodb-room-store.ts`、`connection-store.ts`、それぞれのテスト
-    - `Room` に `roomMode: RoomMode | null` と `game: GameState | null`。`ConnectionState` に `lastCommentAt?: number | null`。`RoomStore.updateGame(roomId, expectedVersion, next)`(原子的な CAS。部屋がなければ `not_found`、Version が違えば `conflict`。`game` がない古い部屋は `expectedVersion = -1` のときだけ書ける)
+    - `Room` に `roomMode: RoomMode | null` と `game: GameData | null`。`ConnectionState` に `lastCommentAt?: number | null`。`RoomStore.updateGame(roomId, expectedVersion, next)`(原子的な CAS。部屋がなければ `not_found`、Version が違えば `conflict`。`game` がない古い部屋は `expectedVersion = -1` のときだけ書ける)
     - DynamoDB: `RoomItem` に `roomMode?`、`game?`(Map。中に `version`)。`ConnectionItem` に `lastCommentAt?`。`updateGame` は1回の条件付き `UpdateItem`(条件: `#game.#version = :expected`、または `game` がなく `:expected = -1`)。属性名は `mode` を避ける(予約語の可能性)。古い項目(属性なし)は読める
     - 契約テストに追加: 同じ Version で2回書くと1回目だけ成功する(Property 13)、`not_found`、古い部屋への書き込み、`createRoom` で `roomMode` と `game` が保存される、`deleteExpired` で `game` も消える。**メモリと DynamoDB(既存のテスト用の偽物)の両方で同じテストを通す**。実際の DynamoDB での確認は opt-in(所有者に確認)
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
@@ -320,7 +320,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
 
 - 各タスクは、1つ終えるごとに、チェックが通ってコミットできる大きさにしてある。コミットの手順は `.kiro/steering/git.md` に従う(チェックが通ったら、先に `tasks.md` でそのタスクを完了にして、変更を指定したファイルだけ `git add` してコミット。1行目は英語で `Task <番号>: <要約>`)
 - 画面のタスクでは、設計書を先に出して承認をもらってから実装する(`implementation-workflow.md`)。サーバー側のタスクも、同じ
-- `GameState` の保存には、`mode` を避けた属性名 `roomMode` を使う(DynamoDB の予約語の可能性があるため)
+- `GameData` の保存には、`mode` を避けた属性名 `roomMode` を使う(DynamoDB の予約語の可能性があるため)
 - 範囲外: 部屋の目的の変更、ゲームのやり直し、複数ラウンド制、AI による判定、常駐のタイマー、「ん」で終わると負けなどの細かい規則、部屋の一覧へのモードの表示
 
 ## Task Dependency Graph
