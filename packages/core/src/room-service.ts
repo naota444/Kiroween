@@ -418,6 +418,8 @@ export class RoomService {
       createdAt: now,
       expiresAt: now + this.retentionMs,
       participants: [],
+      roomMode: null, // タスク 1.5 で、部屋を作るときにモードを割り当てる
+      game: null,
     });
 
     for (let i = 0; i < CODE_RANDOM_TRIES; i += 1) {

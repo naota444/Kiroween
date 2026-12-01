@@ -19,6 +19,7 @@ import {
   PARTICIPANT_ICONS,
   type ParticipantIdentity,
 } from '../messages.js';
+import type { GameData } from '../game/types.js';
 import type { NewDrawing, RoomStore } from '../room-store.js';
 import type { Participant, Room } from '../room-types.js';
 
@@ -31,6 +32,8 @@ const room = (over: Partial<Room> = {}): Room => ({
   createdAt: 0,
   expiresAt: 1000,
   participants: [],
+  roomMode: null,
+  game: null,
   ...over,
 });
 
@@ -576,6 +579,105 @@ export function runRoomStoreContract(
           { numRuns: 100 },
         );
       });
+    });
+    describe('updateGame / roomMode', () => {
+      const lobby = (version: number): GameData => ({ phase: 'lobby', version, involved: [] });
+
+      it('createRoom saves roomMode and game, and getRoomById returns them', async () => {
+        const store = await createStore();
+        await store.createRoom(room({ roomMode: 'story', game: lobby(0) }), 0);
+        const got = await store.getRoomById('r1');
+        expect(got?.roomMode).toBe('story');
+        expect(got?.game).toEqual(lobby(0));
+        expect((await store.getRoomByCode('1234'))?.game).toEqual(lobby(0));
+      });
+
+      it('writes when the version matches, and returns the updated room', async () => {
+        const store = await createStore();
+        await store.createRoom(room({ roomMode: 'story', game: lobby(0) }), 0);
+        const result = await store.updateGame('r1', 0, lobby(1));
+        expect(result.ok && result.room.game).toEqual(lobby(1));
+        expect((await store.getRoomById('r1'))?.game).toEqual(lobby(1));
+      });
+
+      it('returns not_found for an unknown room', async () => {
+        const store = await createStore();
+        expect(await store.updateGame('nope', 0, lobby(1))).toEqual({
+          ok: false,
+          reason: 'not_found',
+        });
+      });
+
+      it('returns conflict for a wrong version and changes nothing', async () => {
+        const store = await createStore();
+        await store.createRoom(room({ roomMode: 'story', game: lobby(2) }), 0);
+        expect(await store.updateGame('r1', 1, lobby(2))).toEqual({
+          ok: false,
+          reason: 'conflict',
+        });
+        expect(await store.updateGame('r1', 3, lobby(4))).toEqual({
+          ok: false,
+          reason: 'conflict',
+        });
+        expect((await store.getRoomById('r1'))?.game).toEqual(lobby(2));
+      });
+
+      it('a legacy room (no game) can be written only with expectedVersion -1', async () => {
+        const store = await createStore();
+        await store.createRoom(room(), 0);
+        expect(await store.updateGame('r1', 0, lobby(1))).toEqual({
+          ok: false,
+          reason: 'conflict',
+        });
+        expect((await store.getRoomById('r1'))?.game).toBeNull();
+        const result = await store.updateGame('r1', -1, lobby(0));
+        expect(result.ok && result.room.game).toEqual(lobby(0));
+        expect((await store.getRoomById('r1'))?.roomMode).toBeNull();
+      });
+
+      it('Property 13: of two writes with the same version only the first succeeds', async () => {
+        await fc.assert(
+          fc.asyncProperty(
+            fc.integer({ min: 0, max: 20 }),
+            fc.integer({ min: 1, max: 5 }),
+            async (start, extra) => {
+              const store = await createStore();
+              await store.createRoom(room({ roomMode: 'story', game: lobby(start) }), 0);
+              const results = await Promise.all(
+                Array.from({ length: extra + 1 }, () =>
+                  store.updateGame('r1', start, lobby(start + 1)),
+                ),
+              );
+              expect(results.filter((r) => r.ok)).toHaveLength(1);
+              expect(results.filter((r) => !r.ok && r.reason === 'conflict')).toHaveLength(extra);
+              expect((await store.getRoomById('r1'))?.game?.version).toBe(start + 1);
+            },
+          ),
+          { numRuns: 20 },
+        );
+      });
+
+      it('the stored game is a copy: changing the returned room does not change the store', async () => {
+        const store = await createStore();
+        await store.createRoom(room({ roomMode: 'story', game: lobby(0) }), 0);
+        const got = await store.getRoomById('r1');
+        if (got?.game) got.game.involved.push('red:cat');
+        expect((await store.getRoomById('r1'))?.game?.involved).toEqual([]);
+      });
+
+      it.runIf(options.deletesImmediately)(
+        'deleteExpired removes the game with the room',
+        async () => {
+          const store = await createStore();
+          await store.createRoom(room({ roomMode: 'story', game: lobby(0) }), 0);
+          await store.deleteExpired(5000);
+          expect(await store.getRoomById('r1')).toBeNull();
+          expect(await store.updateGame('r1', 0, lobby(1))).toEqual({
+            ok: false,
+            reason: 'not_found',
+          });
+        },
+      );
     });
   });
 }

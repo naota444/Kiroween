@@ -1,7 +1,9 @@
 import {
   PARTICIPANT_COLORS,
   PARTICIPANT_ICONS,
+  ROOM_MODES,
   ROOM_RETENTION_MS,
+  type GameData,
   type ConnectionState,
   type Participant,
   type Room,
@@ -17,6 +19,8 @@ import {
   buildClaimAiCounterUpdate,
   buildClaimAiRoomUpdate,
   buildAddParticipantUpdate,
+  buildUpdateGameUpdate,
+  classifyUpdateGameFailure,
   buildActiveCodesScan,
   buildAppendDrawingUpdate,
   buildCodeLockPutCondition,
@@ -31,6 +35,7 @@ import {
   collectPages,
   connectionKey,
   connectionToItem,
+  type RoomItem,
   connectionTtl,
   drawingKey,
   drawingToItem,
@@ -83,6 +88,21 @@ const participantsArb: fc.Arbitrary<Participant[]> = fc
         })),
       ),
   );
+const gameArb: fc.Arbitrary<GameData> = fc.oneof(
+  fc
+    .integer({ min: 0, max: 1000 })
+    .map((version): GameData => ({ phase: 'lobby', version, involved: [] })),
+  fc.integer({ min: 0, max: 1000 }).map((version): GameData => ({
+    phase: 'playing',
+    version,
+    involved: ['red:cat', 'blue:owl'],
+    stepStartedAt: 1_700_000_000_000,
+    order: ['red:cat', 'blue:owl'],
+    mode: 'story',
+    cursor: 1,
+    panels: ['d1', null],
+  })),
+);
 const roomArb: fc.Arbitrary<Room> = fc
   .record({
     roomId: roomIdArb,
@@ -90,6 +110,8 @@ const roomArb: fc.Arbitrary<Room> = fc
     geohash: geohashArb,
     createdAt: fc.integer({ min: 0, max: 4_000_000_000_000 }),
     participants: participantsArb,
+    roomMode: fc.option(fc.constantFrom(...ROOM_MODES), { nil: null }),
+    game: fc.option(gameArb, { nil: null }),
   })
   .map(({ createdAt, ...rest }) => ({
     ...rest,
@@ -110,6 +132,7 @@ const connectionStateArb: fc.Arbitrary<ConnectionState> = fc.record({
   connectionId: connectionIdArb,
   geohash: geohashArb,
   roomId: fc.option(roomIdArb, { nil: null }),
+  lastCommentAt: fc.option(fc.integer({ min: 0, max: 4_000_000_000_000 }), { nil: undefined }),
 });
 
 /** 期待値: joinedAt の昇順、同じ値なら connectionId の昇順 */
@@ -276,6 +299,8 @@ describe('部屋の項目', () => {
     createdAt: 1000,
     expiresAt: 1000 + ROOM_RETENTION_MS,
     participants: [],
+    roomMode: null,
+    game: null,
   };
 
   it('参加者が 0 人なら identities を省略し、participants は空の Map', () => {
@@ -472,6 +497,8 @@ describe('classifyAddParticipantFailure', () => {
     createdAt: 0,
     expiresAt: ROOM_RETENTION_MS,
     participants: [joined],
+    roomMode: null,
+    game: null,
   };
   const item = roomToItem(room, 0);
 
@@ -717,5 +744,81 @@ describe('AI の日次カウンター', () => {
       expect(parts.ConditionExpression).toBe('#count < :cap');
       expect(parts.ConditionExpression).not.toContain('attribute_not_exists');
     }
+  });
+});
+
+describe('ゲームの状態の項目と式', () => {
+  const lobby: GameData = { phase: 'lobby', version: 3, involved: [] };
+  const room: Room = {
+    roomId: 'room1',
+    roomCode: '1234',
+    geohash: null,
+    createdAt: 0,
+    expiresAt: ROOM_RETENTION_MS,
+    participants: [],
+    roomMode: 'whats_this',
+    game: lobby,
+  };
+
+  it('roomMode と game を、roomMode と game の名前の属性で保存する(mode という名前は使わない)', () => {
+    const item = roomToItem(room, 0);
+    expect(item.roomMode).toBe('whats_this');
+    expect(item.game).toEqual(lobby);
+    expect(item).not.toHaveProperty('mode');
+  });
+
+  it('roomMode と game が null なら属性を省略し、読むと null になる(古い部屋)', () => {
+    const item = roomToItem({ ...room, roomMode: null, game: null }, 0);
+    expect(item).not.toHaveProperty('roomMode');
+    expect(item).not.toHaveProperty('game');
+    const legacy: RoomItem = { ...item };
+    expect(itemToRoom(legacy)).toMatchObject({ roomMode: null, game: null });
+  });
+
+  it('接続: lastCommentAt を保存し、なければ省略する', () => {
+    const base = { connectionId: 'abc', geohash: null, roomId: 'r1' };
+    const withAt = connectionToItem({ ...base, lastCommentAt: 123 }, 0);
+    expect(withAt.lastCommentAt).toBe(123);
+    expect(itemToConnection(withAt).lastCommentAt).toBe(123);
+    for (const state of [base, { ...base, lastCommentAt: null }]) {
+      const item = connectionToItem(state, 0);
+      expect(item).not.toHaveProperty('lastCommentAt');
+      expect(itemToConnection(item).lastCommentAt).toBeUndefined();
+    }
+  });
+
+  it('buildUpdateGameUpdate: 条件付きの 1 回の SET。名前はプレースホルダー', () => {
+    const parts = buildUpdateGameUpdate(3, { ...lobby, version: 4 });
+    expect(parts.UpdateExpression).toBe('SET #game = :next');
+    expect(parts.ConditionExpression).toBe(
+      'attribute_exists(#pk) AND (#game.#version = :expected' +
+        ' OR (attribute_not_exists(#game) AND :expected = :legacy))',
+    );
+    expect(parts.ExpressionAttributeNames).toEqual({
+      '#pk': 'pk',
+      '#game': 'game',
+      '#version': 'version',
+    });
+    expect(parts.ExpressionAttributeValues).toEqual({
+      ':next': { ...lobby, version: 4 },
+      ':expected': 3,
+      ':legacy': -1,
+    });
+  });
+
+  it('式で使ったプレースホルダーだけを渡す(余分があると DynamoDB が拒否する)', () => {
+    const parts = buildUpdateGameUpdate(0, lobby);
+    const expression = parts.UpdateExpression + ' ' + parts.ConditionExpression;
+    for (const key of [
+      ...Object.keys(parts.ExpressionAttributeNames),
+      ...Object.keys(parts.ExpressionAttributeValues),
+    ]) {
+      expect(expression).toContain(key);
+    }
+  });
+
+  it('classifyUpdateGameFailure: 項目なしは not_found、あれば conflict', () => {
+    expect(classifyUpdateGameFailure(undefined)).toBe('not_found');
+    expect(classifyUpdateGameFailure(roomToItem(room, 0))).toBe('conflict');
   });
 });

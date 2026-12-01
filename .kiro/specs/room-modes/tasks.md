@@ -86,7 +86,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 5.6, 12.2, 12.4, 12.5, 13.8_
 
-  - [ ] 1.4 `Room`、`ConnectionState`、`RoomStore.updateGame` を足す(メモリと DynamoDB を同じコミットで)
+  - [x] 1.4 `Room`、`ConnectionState`、`RoomStore.updateGame` を足す(メモリと DynamoDB を同じコミットで)
     - 触るファイル: `packages/core/src/room-types.ts`、`room-store.ts`、`memory-room-store.ts`、`testing/room-store-contract.ts`、`memory-room-store.test.ts`。`backend/lambdas/src/dynamo-keys.ts`、`dynamodb-room-store.ts`、`connection-store.ts`、それぞれのテスト
     - `Room` に `roomMode: RoomMode | null` と `game: GameState | null`。`ConnectionState` に `lastCommentAt?: number | null`。`RoomStore.updateGame(roomId, expectedVersion, next)`(原子的な CAS。部屋がなければ `not_found`、Version が違えば `conflict`。`game` がない古い部屋は `expectedVersion = -1` のときだけ書ける)
     - DynamoDB: `RoomItem` に `roomMode?`、`game?`(Map。中に `version`)。`ConnectionItem` に `lastCommentAt?`。`updateGame` は1回の条件付き `UpdateItem`(条件: `#game.#version = :expected`、または `game` がなく `:expected = -1`)。属性名は `mode` を避ける(予約語の可能性)。古い項目(属性なし)は読める

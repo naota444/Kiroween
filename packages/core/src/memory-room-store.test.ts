@@ -17,6 +17,8 @@ const room = (over: Partial<Room> = {}): Room => ({
   createdAt: 0,
   expiresAt: 1000,
   participants: [],
+  roomMode: null,
+  game: null,
   ...over,
 });
 
@@ -93,6 +95,8 @@ const slotRoom = (id: string, roomCode: string): Room => ({
   createdAt: BASE_DAY,
   expiresAt: BASE_DAY + 365 * DAY_MS,
   participants: [],
+  roomMode: null,
+  game: null,
 });
 
 async function storeWithRooms(count: number): Promise<{ store: MemoryRoomStore; ids: string[] }> {

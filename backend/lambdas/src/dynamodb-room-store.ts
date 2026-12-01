@@ -17,6 +17,7 @@ import {
 } from '@aws-sdk/lib-dynamodb';
 import { unmarshall } from '@aws-sdk/util-dynamodb';
 import type {
+  GameData,
   AddParticipantResult,
   AiSlotLimits,
   AiSlotResult,
@@ -29,6 +30,7 @@ import type {
   Room,
   RoomStore,
   StoredDrawing,
+  UpdateGameResult,
 } from '@doodle-nearby/core';
 import {
   buildActiveCodesScan,
@@ -40,8 +42,10 @@ import {
   buildDrawingsQuery,
   buildGeoRoomsQuery,
   buildRemoveParticipantUpdate,
+  buildUpdateGameUpdate,
   buildRoomPutCondition,
   classifyAddParticipantFailure,
+  classifyUpdateGameFailure,
   codeFromKey,
   codeKey,
   codeLockToItem,
@@ -291,6 +295,29 @@ export class DynamoDbRoomStore implements RoomStore {
     return { ok: true, drawing: stored };
   }
 
+  // ---------- ゲームの状態 ----------
+  async updateGame(
+    roomId: string,
+    expectedVersion: number,
+    next: GameData,
+  ): Promise<UpdateGameResult> {
+    try {
+      const out = await this.client.send(
+        new UpdateCommand({
+          TableName: this.tableName,
+          Key: roomKey(roomId),
+          ...buildUpdateGameUpdate(expectedVersion, next),
+          ReturnValues: 'ALL_NEW',
+          ReturnValuesOnConditionCheckFailure: 'ALL_OLD',
+        }),
+      );
+      return { ok: true, room: itemToRoom(out.Attributes as RoomItem) };
+    } catch (error) {
+      if (!(error instanceof ConditionalCheckFailedException)) throw error;
+      const oldItem = error.Item === undefined ? undefined : (unmarshall(error.Item) as RoomItem);
+      return { ok: false, reason: classifyUpdateGameFailure(oldItem) };
+    }
+  }
   async listDrawings(roomId: string): Promise<StoredDrawing[]> {
     const items = await this.queryAll<DrawingItem>(buildDrawingsQuery(roomId), true);
     return items.map(itemToDrawing);

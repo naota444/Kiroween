@@ -8,7 +8,9 @@ import type {
   DeletedRoom,
   NewDrawing,
   RoomStore,
+  UpdateGameResult,
 } from './room-store.js';
+import type { GameData } from './game/types.js';
 import type { Participant, Room, StoredDrawing } from './room-types.js';
 
 type Entry = {
@@ -23,6 +25,7 @@ function copyRoom(room: Room): Room {
   return {
     ...room,
     participants: room.participants.map((p) => ({ ...p, identity: { ...p.identity } })),
+    game: room.game === null ? null : structuredClone(room.game),
   };
 }
 
@@ -141,6 +144,15 @@ export class MemoryRoomStore implements RoomStore {
     return Promise.resolve({ ok: true, drawing: copyDrawing(stored) });
   }
 
+  updateGame(roomId: string, expectedVersion: number, next: GameData): Promise<UpdateGameResult> {
+    // await を挟まず、判定と更新を同期的に行う(原子性)
+    const entry = this.byId.get(roomId);
+    if (!entry) return Promise.resolve({ ok: false, reason: 'not_found' });
+    const current = entry.room.game === null ? -1 : entry.room.game.version;
+    if (current !== expectedVersion) return Promise.resolve({ ok: false, reason: 'conflict' });
+    entry.room.game = structuredClone(next);
+    return Promise.resolve({ ok: true, room: copyRoom(entry.room) });
+  }
   listDrawings(roomId: string): Promise<StoredDrawing[]> {
     const entry = this.byId.get(roomId);
     return Promise.resolve(entry ? entry.drawings.map(copyDrawing) : []);
