@@ -267,7 +267,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`。見た目は PC とスマホで目視する
     - _Requirements: 8.7, 8.8, 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 10.2, 10.4, 14.6, 14.7_
 
-  - [ ] 4.7 local-prototype の要件 1.3 に例外を足す(Spec の修正。別のコミット)
+  - [x] 4.7 local-prototype の要件 1.3 に例外を足す(Spec の修正。別のコミット)
     - 触るファイル: `.kiro/specs/local-prototype/requirements.md`(要件 1.3)
     - 「文字入力欄を含まない」に、「`whats_this` と `picture_chain` の答えの場面を除く」を足す。`textarea` と `contenteditable` は引き続き禁止
     - 完了の確認: `npm.cmd run lint`(Prettier)
