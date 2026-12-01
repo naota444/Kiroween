@@ -2,7 +2,7 @@
 
 ## Introduction
 
-5つの「部屋の目的(モード)」のどれかで、目的に沿った1回きりのミニゲームが遊べるようにする。モードは、部屋を作るときではなく、人が Start を押したときに決まる。そのときの人の参加者数(ボットは数えない)で遊べるモードの中から、同じ確率でランダムに1つ選ぶ。`whats_this` は人が2人以上いるときだけ選ばれ、ほかの4つは人が1人でも選ばれる。ロビー(開始前)の間は、上の画面に「Start で遊ぶゲームが決まる」ことを出し、決まったあとに、モードの名前と一行の説明を出す。ゲームの開始は人が押す。参加者が4人に満たないときは、ボットが加わって4人以上にする。ゲーム中は、AI 司会者(ai-host)のコメントを出さない。
+5つの「部屋の目的(モード)」のどれかで、目的に沿った1回きりのミニゲームが遊べるようにする。**ゲームは人だけで遊ぶ。** Start には、人の参加者が2人以上必要で(ボットは数えない)、1人のときは Start できない。ボットは、ゲーム中も部屋にいるが、何もしない(順番、コマ、投票、答え、しりとりの言葉のどれにも加わらない)。モードは、部屋を作るときではなく、人が Start を押したときに、5つの中から同じ確率でランダムに1つ決まる。ロビー(開始前)の間は、上の画面に「Start で遊ぶゲームが決まる」ことを出し、決まったあとに、モードの名前と一行の説明を出す。ゲームの開始は人が押す。ゲーム中は、AI 司会者(ai-host)のコメントを出さない。1台だけで試す審査員は、ボットと AI のコメントを試せる。ゲームは、タブ2つ(または2台)で試す。
 
 5つのモードは次のとおり。
 
@@ -16,10 +16,10 @@
 
 この Spec が足すもの:
 
-1. **モードの決定と表示**: Start を受けたときに、人の数で遊べるモードの中からランダムに1つ決め、上の画面に名前と一行の説明を出す。ロビーの間は、まだ決まっていないことを出す
-2. **ゲームの進行**: ロビー(開始前)→ プレイ中 → 終了。開始、順番、投票、スキップ。1つの部屋で、ゲームは1回きり
+1. **モードの決定と表示**: Start を受けたときに、5つの中からランダムに1つ決め、上の画面に名前と一行の説明を出す。ロビーの間は、まだ決まっていないことを出す
+2. **ゲームの進行**: ロビー(開始前)→ プレイ中 → 終了。開始(人が2人以上)、順番、投票、スキップ。1つの部屋で、ゲームは1回きり
 3. **5つのモードの規則**
-4. **ボットの複数化**: 最低4人(ボットを含む)にする。ボットは、人のメッセージをきっかけにだけ動く
+4. **ボットはゲームに加わらない**: ゲーム中、ボットは部屋にいるが何もしない。順番と投票は、人だけで作る。ゲーム中は AI 司会者も止める
 5. **テキストの限定的な解禁**: 文字入力は、`whats_this` と `picture_chain` の、答えを送る場面だけ。長さ、頻度、禁止語を制限する。`whats_this` の答えは、拡大した絵の上を右から左へ流す
 6. **サーバー側の実装**: ゲームの状態の保存と原子的な更新、秘密の言葉の扱い、新しいメッセージ
 
@@ -27,14 +27,15 @@
 
 - Spec「local-prototype」の `RoomService`、`RoomStore`、メッセージ型・パーサー、画面(`apps/web`)が実装済みであること
 - Spec「aws-deploy」の `DynamoDbRoomStore`、`DynamoDbConnectionStore`、Lambda ハンドラーが実装済みであること。この Spec は、それらに手を加える
-- Spec「ai-host」の `BotService`、`bot-ports`、事前に用意した絵(`BOT_DRAWINGS`、各絵に `subject` がある)が実装済みであること。この Spec は、ボットを部屋に1体から複数にする
+- Spec「ai-host」の `BotService`、`bot-ports`、事前に用意した絵(`BOT_DRAWINGS`、各絵に `subject` がある)が実装済みであること。この Spec は、ゲーム中のボットを止める(ボットの数と、lobby と finished での動きは変えない)
 - スクロールで過去の絵を見返すことは、すでに実装済み(共有ボードは縦にスクロールでき、部屋ごとに直近50枚を保持して、入室した人にも送る)。この Spec では、そのまま使う
 
 ### 範囲外
 
 - 部屋の目的の変更、ゲームのやり直し(同じ部屋で2回目)、複数ラウンド制の長いゲーム
 - 文字のチャット。文字は、`whats_this` と `picture_chain` の答えだけ
-- AI による判定。AI の司会(`ai_comment`)は、`lobby` と `finished` では今までどおりで、`playing` の間は止める(要件 11.10)。ボットが `whats_this` で答えを当てる機能(後続の段階で検討する。入れたら、`whats_this` の Min_Humans を 1 に下げられる)
+- AI による判定。AI の司会(`ai_comment`)は、`lobby` と `finished` では今までどおりで、`playing` の間は止める(要件 11.6)
+- ボットがゲームに加わること(絵、投票、答え、しりとりの言葉)。1人でゲームを遊べること。AI(Bedrock)が、人の絵を見て、ボットとして `whats_this` の答えを送る機能は、任意のタスク(タスク 6.4)で、5つのゲームがすべて終わった後にだけ検討する。入れるときは、ゲーム中の AI の規則(要件 11.6、12.6)を、そのとき改めて決める
 - 常駐のタイマー(Lambda にはないため)。進行は、メッセージを受けたときだけ進む
 - 日本語の「ん」で終わると負け、長音や小さい仮名の細かい規則(基本の規則だけ)
 - 部屋の一覧(`room_list`)にモードを出すこと
@@ -42,19 +43,18 @@
 ## Glossary
 
 - **Room_Mode**: 部屋の目的。`theme_contest`、`picture_chain`、`whats_this`、`story`、`find_the_one` のどれか1つ。部屋の作成時には決まっておらず(`null`)、Game_Start を受けたときに決まる。決まったあとは、部屋が消えるまで変わらない
-- **Min_Humans**: Room_Mode ごとの、遊ぶために必要な人の参加者数。ボットは数えない。`whats_this` は 2(ボットは答えを送らないため)、ほかの4つは 1
-- **Playable_Modes**: Game_Start を受けたときの人の参加者数で、Min_Humans を満たす Room_Mode の集合。人が1人なら `whats_this` を除く4つ、2人以上なら5つ
+- **Min_Humans**: Game_Start に必要な、人の参加者数。2(すべてのモードで同じ)。ボットは数えない
+- **Human_Participant**: 参加者のうち、ボットでないもの(接続 ID が `bot:` で始まらない)。ゲームに加わるのは、Human_Participant だけである
 - **Game**: 1つの部屋で行う、Room_Mode に沿った1回きりのミニゲーム。状態は `lobby`、`playing`、`finished` のどれか
 - **Lobby**: ゲームの開始前。今までどおり自由に描ける
 - **Game_Start**: ゲームを始める操作。人の参加者が `game_start` を送る
-- **Min_Players**: ゲームの開始時に必要な参加者の最小人数。4。ボットを数える(人だけを数える Min_Humans とは別)
-- **Turn_Order**: ゲームの開始時にランダムに決める、参加者の順番
+- **Turn_Order**: ゲームの開始時にランダムに決める、Human_Participant の順番(ボットは入らない)
 - **Spectator**: ゲームの途中で部屋に入った人。公開された情報はすべて見られるが、操作はできない
 - **Drawing_Phase**: 絵を描いて送る場面
 - **Voting_Phase**: 他の人の絵に1票ずつ入れる場面
 - **Guessing_Phase**: `whats_this` で、出題者の絵に対して答え(Comment)を送る場面
 - **Prompt**: `theme_contest` のお題(例: a cat)、または `find_the_one` の条件(例: something round)。英語の固定の一覧から、ゲームの開始時に1つ選ぶ。全員に見せる
-- **Secret_Word**: `whats_this` の出題者だけが知る答え。サーバーが一覧から選ぶ。出題者がボットのときは、そのボットの絵の `subject`
+- **Secret_Word**: `whats_this` の出題者だけが知る答え。サーバーが一覧から選ぶ
 - **Alias**: Secret_Word と同じと認める別の表記(例: cat に対する kitty、ねこ、猫)
 - **Comment**: 参加者が文字で送る短いテキスト。`whats_this` では答え(Guess)、`picture_chain` では絵の言葉(Word)
 - **Comment_Overlay**: 拡大した絵の上に、Comment を右から左へ流す表示
@@ -65,14 +65,12 @@
 - **Panel_Label**: Panel に付く、物語の段階の名前。Beginning、Development、Twist、Ending(起承転結)
 - **Hint_Char**: `picture_chain` で、次の言葉が始まらなければならない文字。直前の言葉の最後の文字
 - **Skip_After**: `game_skip` が使えるようになるまでの待ち。その場面の開始から45秒
-- **Game_Bot_Delay**: ゲーム中のボットの行動までの待ち。0.5〜1.2秒
-- **Max_Bot_Actions**: 1つのメッセージをきっかけに、続けて行うボットの行動の最大回数。5
 - **Game_State**: サーバーが保存する、ゲームの全状態(秘密を含む)
 - **Game_View**: Game_State から秘密を除いた、全員に見せてよい部分。`game_state` メッセージで配る
 - **Version**: Game_State の更新ごとに1ずつ増える整数。更新の衝突を防ぐ
 - **Room_Service**: local-prototype の部屋ロジック(この Spec で拡張する)
 - **Game_Service**: この Spec で足す、ゲームの進行ロジック
-- **Bot_Service**: ai-host の、ボットを動かすロジック(この Spec で拡張する)
+- **Bot_Service**: ai-host の、ボットを動かすロジック(この Spec では、ゲーム中に止めるだけ)
 - **Web_App**: `apps/web`
 
 ---
@@ -81,13 +79,13 @@
 
 ### Requirement 1: モードの決定と表示
 
-**User Story:** As a participant, I want the game to be chosen, when someone presses Start, from the games that the people in the room can play, so that I never get a game that cannot be played with the people here.
+**User Story:** As a participant, I want the game to be chosen at random when someone presses Start, so that each game is a surprise for everyone in the room.
 
 #### Acceptance Criteria
 
-1. THE Game_Service SHALL give each Room_Mode a Min_Humans: 2 for `whats_this` (bots do not send answers, see requirement 6.10) and 1 for each of the other four modes.
+1. THE Game_Service SHALL use one Min_Humans for all Room_Modes: 2. A Game is played by human participants only (requirement 2.3), so every mode can be played with Min_Humans human participants.
 2. WHEN a Room is created, THE Room SHALL have no Room_Mode, and THE Room_Service SHALL send `mode: null` in `room_created`, and in `room_joined` while the Game is `lobby`.
-3. WHEN a `game_start` is accepted (requirement 2.3), THE Game_Service SHALL count the human participants of the Room at that moment (bots are not counted, including the bots added for Min_Players), SHALL form the Playable_Modes, SHALL choose exactly one of them at random with equal probability, and SHALL NOT change it for the life of the Room. So with one human participant `whats_this` SHALL NOT be chosen, and with two or more human participants all 5 modes SHALL be possible.
+3. WHEN a `game_start` is accepted (requirement 2.3), THE Game_Service SHALL choose exactly one of the 5 Room_Modes at random with equal probability, and SHALL NOT change it for the life of the Room.
 4. THE Game_Service SHALL write the chosen Room_Mode in the same atomic update that sets the Game to `playing`, so that nobody can see a `playing` Game without its Room_Mode.
 5. THE Game_Service SHALL take the random number generator as an injected dependency, so that tests can fix the chosen Room_Mode.
 6. WHILE the Game is `playing` or `finished`, THE Room_Service SHALL include the Room_Mode in `room_joined`, and THE Game_View SHALL carry it; WHILE the Game is `lobby`, the Game_View SHALL carry `mode: null`.
@@ -103,11 +101,12 @@
 
 1. WHEN a Room is created, THE Game SHALL be in `lobby`, and drawing SHALL work as in local-prototype.
 2. WHILE the Game is in `lobby`, THE Game_Service SHALL reject mode actions (`comment_submit`, `vote_submit`, `game_skip`) with the error code `wrong_phase`.
-3. WHEN a human participant sends `game_start` while the Game is in `lobby`, THE Bot_Service SHALL first add bots until the number of participants, bots included, is at least Min_Players, and THEN THE Game_Service SHALL decide the Room_Mode as in requirement 1.3 (from the number of human participants, bots not counted), decide the Turn_Order at random, set the Game to `playing`, and send the Game_View to every participant.
+3. WHEN a human participant sends `game_start` while the Game is in `lobby` and the Room has at least Min_Humans Human_Participants (bots are not counted), THE Game_Service SHALL decide the Room_Mode as in requirement 1.3, decide the Turn_Order at random among the Human_Participants only, set the Game to `playing`, and send the Game_View to every participant. THE Bot_Service SHALL NOT add bots for this.
 4. IF `game_start` is sent while the Game is not in `lobby`, THEN THE Game_Service SHALL reject it with `wrong_phase`, and SHALL NOT change the Game.
 5. IF `game_start` is sent by a connection that is not a participant of the Room, THEN THE Game_Service SHALL reject it with `invalid_field`.
 6. WHEN a participant joins a Room whose Game is `playing`, THE Room_Service SHALL make that participant a Spectator, and SHALL send the Game_View right after `room_joined`.
 7. WHEN the Game is `finished`, THE Room SHALL allow free drawing again, and THE Game SHALL NOT be restarted in the same Room.
+8. IF `game_start` is sent while the Game is in `lobby` and the Room has fewer than Min_Humans Human_Participants (bots are not counted), THEN THE Game_Service SHALL reject it with the error code `not_enough_players`, and SHALL NOT change the Game.
 
 ### Requirement 3: ゲーム進行の共通の規則
 
@@ -120,7 +119,7 @@
 3. WHEN the participant who must act leaves the Room or disconnects, THE Game_Service SHALL skip that participant's action and continue.
 4. WHEN the last human participant leaves a Room whose Game is `playing`, THE Game_Service SHALL set the Game to `finished` with no winner.
 5. WHEN a human participant sends `game_skip` at least Skip_After after the current step began, THE Game_Service SHALL end the current step as defined by the mode; otherwise it SHALL reject it with `wrong_phase`.
-6. THE system SHALL NOT use timers to advance a Game; every change SHALL be caused by a message (including the actions of bots that such a message triggers).
+6. THE system SHALL NOT use timers to advance a Game; every change SHALL be caused by a message of a human participant.
 7. WHILE a Game is not `lobby`, THE Room_Service SHALL NOT give a newly joined participant the Participant_Identity of anyone who took part in that Game, even if that participant has left.
 8. WHEN the Game becomes `finished`, THE Game_State SHALL keep the result until the Room expires.
 
@@ -130,8 +129,8 @@
 
 #### Acceptance Criteria
 
-1. WHEN a `story` Game starts, THE Game_Service SHALL set the number of Panels equal to the number of participants (4 to 8), and each participant SHALL draw exactly one Panel, in the Turn_Order.
-2. THE Game_Service SHALL give the i-th Panel (counting from 0) of N Panels the Panel_Label number `floor(i * 4 / N)`: 0 Beginning, 1 Development, 2 Twist, 3 Ending. For N = 4, each label SHALL be used exactly once.
+1. WHEN a `story` Game starts, THE Game_Service SHALL set the number of Panels equal to the number of Human_Participants (2 to 8), and each Human_Participant SHALL draw exactly one Panel, in the Turn_Order.
+2. THE Game_Service SHALL give the i-th Panel (counting from 0) of N Panels a Panel_Label number (0 Beginning, 1 Development, 2 Twist, 3 Ending) as follows: for N of 4 or more, `floor(i * 4 / N)`, so that for N = 4 each label is used exactly once; for N = 3, 0, 2, 3 (Beginning, Twist, Ending); for N = 2, 0, 3 (Beginning, Ending). For every N from 2 to 8, the numbers SHALL never decrease, the first Panel SHALL be Beginning, and the last Panel SHALL be Ending.
 3. THE Web_App SHALL show the participant who must draw their Panel_Label and the number of the Panel, and SHALL show the participants who are waiting whose turn it is.
 4. WHEN a Panel is accepted, THE Game_Service SHALL move to the next participant in the Turn_Order; WHEN the last Panel is accepted, THE Game_Service SHALL set the Game to `finished`.
 5. IF a participant's Panel is skipped, THEN THE Game_Service SHALL keep the Panel_Labels of the other Panels unchanged, and the result SHALL show a blank place for the skipped Panel.
@@ -148,7 +147,7 @@
 2. THE Game_Service SHALL let every participant submit exactly one drawing in the Drawing_Phase, and SHALL reject a second drawing from the same participant with `wrong_phase`.
 3. WHEN every participant has submitted a drawing, or a participant sends `game_skip` as in Requirement 3, THE Game_Service SHALL move to the Voting_Phase if at least 2 drawings were submitted; otherwise it SHALL set the Game to `finished` with no winner.
 4. THE Game_Service SHALL let each participant who submitted a drawing vote exactly once, for a drawing of another participant, using `vote_submit`, and SHALL reject a vote for the voter's own drawing, a second vote, and a vote for a drawing that is not in the Game with `invalid_field` or `wrong_phase`.
-5. WHEN every voter has voted, or a participant sends `game_skip`, THE Game_Service SHALL set the Game to `finished` and SHALL name as winners the participants whose drawings got the most votes; a tie SHALL name all tied participants, and a Game with no votes SHALL have no winner.
+5. WHEN every voter has voted, or a participant sends `game_skip`, THE Game_Service SHALL set the Game to `finished` and SHALL name as winners the participants whose drawings got the most votes; a tie SHALL name all tied participants, and a Game with no votes SHALL have no winner. With two Human_Participants, each can vote only for the other, so the Game ends in a tie of one vote each and both are winners; this is intended.
 6. WHILE the Game is in the Voting_Phase, THE Game_View SHALL show only how many votes have been cast and how many are needed, and SHALL NOT show who voted for what.
 7. THE Web_App SHALL show the winners by their name tags and the vote counts when the Game is `finished`.
 8. THE two modes SHALL NOT use any text input.
@@ -159,8 +158,8 @@
 
 #### Acceptance Criteria
 
-1. WHEN a `whats_this` Game starts, THE Game_Service SHALL run one round per participant, and each participant SHALL be the Drawer in exactly one round, in the Turn_Order.
-2. WHEN a round starts, THE Game_Service SHALL choose a Secret_Word at random from a fixed word list (or, when the Drawer is a bot, use the `subject` of the drawing the bot will draw), and SHALL send it only to the Drawer in a `game_secret` message.
+1. WHEN a `whats_this` Game starts, THE Game_Service SHALL run one round per Human_Participant, and each Human_Participant SHALL be the Drawer in exactly one round, in the Turn_Order. With two Human_Participants, there are two rounds, and in each round the other participant is the only one who answers, so the Game can be played to the end.
+2. WHEN a round starts, THE Game_Service SHALL choose a Secret_Word at random from a fixed word list, and SHALL send it only to the Drawer in a `game_secret` message.
 3. THE Game_Service SHALL let the Drawer submit exactly one drawing in the round; WHEN it is accepted, the Guessing_Phase SHALL begin.
 4. WHILE the Guessing_Phase is on, THE Game_Service SHALL accept `comment_submit` from every participant except the Drawer, and SHALL deliver each accepted Comment to every participant in a `comment_added` message tied to the round's drawing.
 5. THE Game_Service SHALL judge a Comment as correct when its normalized form (Unicode NFKC, lower case, without spaces and symbols, katakana folded to hiragana) equals the normalized Secret_Word or one of its Aliases.
@@ -168,7 +167,6 @@
 7. WHEN a participant sends `game_skip` as in Requirement 3 during a round, THE Game_Service SHALL reveal the Secret_Word, give no points, and move on as in criterion 6.
 8. IF the Drawer sends `comment_submit`, or a Comment arrives before the drawing is accepted, THEN THE Game_Service SHALL reject it with `wrong_phase`.
 9. WHEN the Game is `finished`, THE Web_App SHALL show each participant's points and name the participants with the most points as winners (a tie names all).
-10. A bot Drawer SHALL draw a prepared drawing; bots SHALL NOT submit Comments in this Spec. For this reason `whats_this` has a Min_Humans of 2 (requirement 1.1).
 
 ### Requirement 7: 絵しりとり(picture_chain)
 
@@ -176,13 +174,12 @@
 
 #### Acceptance Criteria
 
-1. WHEN a `picture_chain` Game starts, THE Game_Service SHALL ask the first participant in the Turn_Order to draw anything; each following participant SHALL first send a Comment as the Word for the previous drawing, and THEN draw the next picture; AFTER the last participant has drawn, the first participant SHALL send the Word for the last drawing, and the Game SHALL be `finished`.
+1. WHEN a `picture_chain` Game starts, THE Game_Service SHALL ask the first participant in the Turn_Order to draw anything; each following participant SHALL first send a Comment as the Word for the previous drawing, and THEN draw the next picture; AFTER the last participant has drawn, the first participant SHALL send the Word for the last drawing, and the Game SHALL be `finished`. With two Human_Participants, the first draws, the second sends the Word and draws, and the first sends the Word for the last drawing, so the Game can be played to the end.
 2. THE Game_Service SHALL define the Hint_Char as the last character of the previous Word, after normalization, taking the character before a trailing long-vowel mark "ー" and turning a small kana into its normal size.
 3. THE Game_Service SHALL require every Word, except the first, to start with the Hint_Char after normalization, and SHALL reject another Word with `invalid_word`, and the participant SHALL be able to send another Word.
 4. THE Web_App SHALL show the participant who must draw the Hint_Char as an English instruction such as "Draw something that starts with X" (when there is one).
 5. WHEN a participant sends `game_skip` as in Requirement 3, THE Game_Service SHALL give the skipped Word the value "-" and SHALL set the next Hint_Char to none.
 6. WHEN the Game is `finished`, THE Web_App SHALL show the drawings in order, each with its Word.
-7. A bot SHALL draw a prepared drawing whose `subject` starts with the Hint_Char when there is one (otherwise any prepared drawing), and SHALL send as its Word the `subject` of the previous drawing when that drawing was drawn by a bot, otherwise a word from the fixed word list that starts with the Hint_Char (otherwise any word from the list). THE Game_Service SHALL NOT apply the Hint_Char check to a bot's Word, so that a bot never stops the chain.
 
 ### Requirement 8: Comment の制限と安全
 
@@ -225,23 +222,20 @@
 4. THE answer input SHALL use a font size of at least 16 px, so that iOS does not zoom the page, and SHALL keep the send button visible while the on-screen keyboard is open.
 5. THE Web_App SHALL show all labels in English only, and SHALL keep the rules for the landscape message and the screen split of local-prototype.
 6. WHEN the participant has to vote, THE Web_App SHALL let the participant choose a drawing on the shared board, enlarge it, and vote from the enlarged view.
+7. WHILE the Game is `lobby` and the Room has fewer than Min_Humans Human_Participants (the participant list without bots), THE Web_App SHALL disable the Start button and SHALL show an English guidance next to it: "Need 2 or more players. Open this room in another tab or device." WHEN the Room has Min_Humans Human_Participants, THE Web_App SHALL enable the Start button and SHALL NOT show the guidance. The Web_App SHALL take the number of Human_Participants from the Game_View (requirement 13.10), because no wire message marks which participant is a bot (ai-host requirement 1.8).
 
-### Requirement 11: ボットの複数化とゲーム中の行動
+### Requirement 11: ボットとゲーム(ボットはゲームに加わらない)
 
-**User Story:** As a judge trying the app alone, I want bots to fill the game and play along, so that I can try every mode with one device.
+**User Story:** As a judge trying the app alone, I want the bot and the AI comments to keep working as before, and the game to be played by people only, so that the game rules stay simple and fair.
 
 #### Acceptance Criteria
 
-1. THE Bot_Service SHALL support several bots in one Room: the first bot keeps the connection ID `bot:<roomId>` (so Rooms and bots that already exist keep working), and further bots use `bot:<roomId>:<n>` (n from 2); `isBotConnectionId` SHALL keep recognizing all of them by the `bot:` prefix.
-2. THE existing behavior SHALL remain: a bot joins when a human joins a Room, and a bot replies to a human drawing in `lobby` and `finished` as in ai-host.
-3. WHEN `game_start` is sent, THE Bot_Service SHALL add `max(0, Min_Players - participants)` bots before the Game starts, and SHALL NOT remove bots while the Game is `playing`. These bots are not counted as human participants in requirement 1.3.
-4. WHEN the last human participant has left, THE Bot_Service SHALL remove every bot.
-5. THE Bot_Service SHALL act only because a message arrived (a human message, or the action of another bot that the human message caused); it SHALL NOT use a resident timer.
-6. THE Bot_Service SHALL wait Game_Bot_Delay before each bot action, and SHALL perform at most Max_Bot_Actions bot actions for one message, so that one Lambda invocation stays well within its time limit.
-7. THE Bot_Service SHALL make bots take actions through the same Room_Service and Game_Service path as humans, and SHALL NOT give bots any other way to change the Game.
-8. THE Bot_Service SHALL choose the content of a bot action as follows: a prepared drawing for any drawing step (preferring one whose `subject` matches the Prompt when there is one); a vote for a random drawing that is not the bot's own; a Word as in Requirement 7.
-9. THE system SHALL NOT send any message to a bot (the existing guard remains).
-10. WHILE the Game is `playing`, THE Bot_Service SHALL NOT call the AI host of ai-host (neither Bedrock_Ai_Host nor Mock_Ai_Host), SHALL NOT claim an Ai_Slot, and SHALL NOT send `ai_comment`, because an AI comment names what a drawing shows, which is the answer in `whats_this` and the Word in `picture_chain` (requirement 12.2). This applies to the drawings of bots and of humans alike. IF an AI host call that began before the Game became `playing` returns while the Game is `playing`, THEN THE Bot_Service SHALL discard its result and SHALL NOT send `ai_comment`. WHILE the Game is `lobby` or `finished`, and in a Room without a Game, THE AI host SHALL work as in ai-host, with the Ai_Call_Window (20 seconds per Room) and the Ai_Daily_Cap unchanged.
+1. THE existing behavior SHALL remain in `lobby` and `finished`: a bot joins when a human joins a Room, a bot replies to a human drawing, and the AI host comments, as in ai-host.
+2. WHEN `game_start` is accepted, THE Bot_Service SHALL NOT add bots, and SHALL NOT remove a bot while the Game is `playing`. The code that supports several bots per Room (task 1.7) stays as it is and is not used by this Spec.
+3. WHILE the Game is `playing`, a bot SHALL stay in the Room and SHALL NOT act: it SHALL NOT draw, vote, answer, or send a Word, and SHALL NOT reply to a human drawing. THE Turn_Order, the Panels, the Drawers, the voters, the scores, and the winners SHALL be made of Human_Participants only, and no bot SHALL appear in them.
+4. WHEN the last human participant has left, THE Bot_Service SHALL remove the bot (ai-host requirement 1.6).
+5. THE system SHALL NOT send any message to a bot (the existing guard remains).
+6. WHILE the Game is `playing`, THE Bot_Service SHALL NOT call the AI host of ai-host (neither Bedrock_Ai_Host nor Mock_Ai_Host), SHALL NOT claim an Ai_Slot, and SHALL NOT send `ai_comment`, because an AI comment names what a drawing shows, which is the answer in `whats_this` and the Word in `picture_chain` (requirement 12.2). This applies to the drawings of bots and of humans alike. IF an AI host call that began before the Game became `playing` returns while the Game is `playing`, THEN THE Bot_Service SHALL discard its result and SHALL NOT send `ai_comment`. WHILE the Game is `lobby` or `finished`, and in a Room without a Game, THE AI host SHALL work as in ai-host, with the Ai_Call_Window (20 seconds per Room) and the Ai_Daily_Cap unchanged.
 
 ### Requirement 12: 秘密の扱い
 
@@ -254,7 +248,7 @@
 3. WHEN a participant joins in the middle of a round, THE system SHALL NOT give that participant the Secret_Word.
 4. THE Game_View SHALL NOT contain any participant's `connectionId`.
 5. WHILE the Game is in the Voting_Phase, THE system SHALL NOT reveal who voted for which drawing, to anyone, until the Game is `finished`; after that, only the vote counts SHALL be shown.
-6. WHILE the Game is `playing`, THE system SHALL NOT let the AI host comment on any drawing, so that the answer of a drawing cannot be read from an `ai_comment` (requirement 11.10).
+6. WHILE the Game is `playing`, THE system SHALL NOT let the AI host comment on any drawing, so that the answer of a drawing cannot be read from an `ai_comment` (requirement 11.6).
 
 ### Requirement 13: 契約・保存・実行環境
 
@@ -263,7 +257,7 @@
 #### Acceptance Criteria
 
 1. THE change to the existing messages SHALL only add `mode` to `room_created` and `room_joined`; no existing field SHALL change its name, type, or meaning.
-2. THE contract SHALL add the client messages `game_start`, `game_skip`, `comment_submit`, `vote_submit` and the server messages `game_state`, `game_secret`, `comment_added`, and the error codes `rate_limited`, `comment_blocked`, `wrong_phase`, `invalid_word`.
+2. THE contract SHALL add the client messages `game_start`, `game_skip`, `comment_submit`, `vote_submit` and the server messages `game_state`, `game_secret`, `comment_added`, and the error codes `rate_limited`, `comment_blocked`, `wrong_phase`, `invalid_word`, `not_enough_players`.
 3. THE `ConnectionState` SHALL gain an optional `lastCommentAt`; a stored state without it SHALL be read as "no Comment yet".
 4. THE `Room` SHALL gain `game` (with a Version); once decided, the Room_Mode SHALL be kept inside `game` and SHALL NOT be stored anywhere else; a Room stored without `game` SHALL be readable and SHALL be treated as having no Game (no banner, behaving as before).
 5. THE `RoomStore` SHALL gain one atomic compare-and-set operation for the Game_State; the in-memory and the DynamoDB implementations SHALL pass the same contract tests, including concurrent updates.
@@ -271,6 +265,7 @@
 7. THE parser SHALL validate every new message (`missing_field`, `invalid_field`, `unknown_type`), SHALL drop unknown fields, and SHALL keep the rule that no message carries a latitude or longitude; `MESSAGE_SPECS` and the README table of the core package SHALL list the new messages.
 8. THE Game_View message SHALL stay within `MAX_MESSAGE_BYTES`.
 9. WHEN a Room expires, THE system SHALL delete its Game_State with it.
+10. THE Game_View SHALL carry `humans`, the number of Human_Participants of the Room (bots not counted), and WHILE the Game is `lobby`, THE Room_Service SHALL send an updated `game_state` to every participant whenever that number changes (a human joins or leaves). THE Game_View SHALL NOT show which participant is a bot, and no other message SHALL mark a bot (ai-host requirement 1.8).
 
 ### Requirement 14: テスト
 
@@ -282,11 +277,12 @@
 2. THE project SHALL have a test that serializes every message sent to a connection other than the Drawer during a `whats_this` round, `ai_comment` included, and asserts that none contains the Secret_Word. The test SHALL use an AI host that returns the Secret_Word as its comment, so that it also proves that no `ai_comment` is sent while the Game is `playing`.
 3. THE project SHALL have contract tests for the compare-and-set operation of the Game_State, run against the in-memory store and the DynamoDB store (with the existing test double), including two simultaneous updates with the same Version.
 4. THE project SHALL have tests for the Comment rules with a manual clock: length, control characters, rate limit, Banned_Words, and the steps and modes in which text is refused.
-5. THE project SHALL have tests that drive the bots with a manual scheduler: bots fill the Room to Min_Players, a bot takes its turn after a human message, no more than Max_Bot_Actions bot actions run for one message, and bots are removed when the last human leaves.
+5. THE project SHALL have tests that show that bots do not take part in a Game: with a bot in the Room, `game_start` adds no bot and is refused with `not_enough_players` when only one human is in the Room; while the Game is `playing`, the bot takes no action after a human message; the Turn_Order, the Panels, the voters and the scores contain no bot; and the bot is removed when the last human leaves.
 6. THE project SHALL have tests for the Web_App: the reducer for each new message, the banner, the bottom screen for each role, the answer input only in the two modes (a static check replaces the old "no input anywhere" check), the Comment_Overlay with a fake clock, and reduced motion.
 7. THE project SHALL have a check that the source of the Web_App does not use `dangerouslySetInnerHTML`.
-8. THE project SHALL have tests for the choice of the Room_Mode with a fixed random number generator: with one human participant (bots not counted) `whats_this` is never chosen for any value of the generator, and each of the other four modes is chosen; with two human participants each of the 5 modes can be chosen; the chosen Room_Mode does not change until the Room expires.
+8. THE project SHALL have tests for the choice of the Room_Mode with a fixed random number generator: for every value of the generator one of the 5 modes is chosen, moving the generator evenly from 0 to 1 chooses each mode the same number of times, and the chosen Room_Mode does not change until the Room expires. THE project SHALL also have tests for `game_start`: with one human participant (a bot in the Room is not counted) it is refused with `not_enough_players` and the Game does not change; with two or more it is accepted.
 9. THE project SHALL have tests for the AI host while the Game is `playing`: a drawing of a human or of a bot causes no call to the AI host (a spy on Mock_Ai_Host and on a fake Bedrock client both see 0 calls), no Ai_Slot claim, and no `ai_comment`; a result that returns after the Game became `playing` is discarded; in `lobby`, in `finished` and in a Room without a Game, the AI host works as before.
+10. THE project SHALL have tests that each mode can be played to the end by two human participants (`story` with 2 Panels, a vote that ends in a tie of both, `whats_this` with 2 rounds, `picture_chain` with 2 drawings and 2 Words), and that the Panel_Label rule of requirement 4.2 holds for every N from 2 to 8.
 
 ### Requirement 15: 方針と文書の更新
 
@@ -296,5 +292,6 @@
 
 1. THE team SHALL update `.kiro/steering/product.md` so that the rule "no text input" has one exception: the answers of `whats_this` and the Words of `picture_chain`; the description of the pull request SHALL say so.
 2. THE team SHALL update requirement 1.3 of local-prototype to the same exception, and the tests that check it.
-3. THE team SHALL describe the five modes, and how a single judge can try them with bots, in `docs/judges.md`.
-4. THE team SHALL record the changes to ai-host (several bots per Room, and the AI host stopped while the Game is `playing`) in the requirements and the design of ai-host.
+3. THE team SHALL describe the five modes in `docs/judges.md`, and how a single judge can try the app: on one device the bot and the AI comments (the game does not start with one human), and the games in two browser tabs or on two devices.
+4. THE team SHALL record the change to ai-host (the AI host stopped while the Game is `playing`) in the requirements and the design of ai-host.
+5. THE team SHALL update `.kiro/steering/product.md` so that the rule "a judge can try the app with one device" says that the games are tried in two tabs.
