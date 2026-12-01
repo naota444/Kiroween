@@ -54,3 +54,34 @@ export function containsBannedWord(text: string): boolean {
   const normalized = normalizeAnswer(text);
   return NORMALIZED_BANNED_WORDS.some((word) => normalized.includes(word));
 }
+
+const SMALL_KANA: Readonly<Record<string, string>> = {
+  ぁ: 'あ',
+  ぃ: 'い',
+  ぅ: 'う',
+  ぇ: 'え',
+  ぉ: 'お',
+  っ: 'つ',
+  ゃ: 'や',
+  ゅ: 'ゆ',
+  ょ: 'よ',
+  ゎ: 'わ',
+};
+
+/**
+ * しりとりで、次の人が使う文字。整形したあと、末尾の「ー」を除き、小さい仮名を大きくして、最後の1文字。
+ * 文字がなければ null。英語は最後の1文字
+ */
+export function hintChar(word: string): string | null {
+  const chars = Array.from(normalizeAnswer(word));
+  while (chars.length > 0 && chars[chars.length - 1] === 'ー') chars.pop();
+  const last = chars[chars.length - 1];
+  if (last === undefined) return null;
+  return SMALL_KANA[last] ?? last;
+}
+
+/** 整形した word の最初の1文字が hint と等しいか(hint は hintChar の結果)。word が空なら偽 */
+export function startsWithHint(word: string, hint: string): boolean {
+  const first = Array.from(normalizeAnswer(word))[0];
+  return first !== undefined && first === hint;
+}

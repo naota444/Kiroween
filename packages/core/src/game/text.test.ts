@@ -4,9 +4,11 @@ import { COMMENT_MAX_CHARS } from '../room-modes.js';
 import { BANNED_WORDS } from './banned-words.js';
 import {
   containsBannedWord,
+  hintChar,
   isValidCommentLength,
   normalizeAnswer,
   sanitizeComment,
+  startsWithHint,
 } from './text.js';
 
 const LATIN = 'abcdefghijklmnopqrstuvwxyz'.split('');
@@ -186,5 +188,55 @@ describe('containsBannedWord', () => {
     for (const word of BANNED_WORDS) expect(normalizeAnswer(word).length).toBeGreaterThan(0);
     const normalized = BANNED_WORDS.map(normalizeAnswer);
     expect(new Set(normalized).size).toBe(normalized.length);
+  });
+});
+
+describe('しりとりの文字の規則', () => {
+  it('hintChar: 例', () => {
+    expect(hintChar('りんご')).toBe('ご');
+    expect(hintChar('ラーメン')).toBe('ん');
+    expect(hintChar('コーヒー')).toBe('ひ');
+    expect(hintChar('ちゃ')).toBe('や');
+    expect(hintChar('きっ')).toBe('つ');
+    expect(hintChar('cat')).toBe('t');
+    expect(hintChar('Cat!')).toBe('t');
+    expect(hintChar('')).toBeNull();
+    expect(hintChar(' !?')).toBeNull();
+    expect(hintChar('ーー')).toBeNull();
+  });
+
+  it('startsWithHint: 例', () => {
+    expect(startsWithHint('ごりら', 'ご')).toBe(true);
+    expect(startsWithHint('ゴリラ', 'ご')).toBe(true);
+    expect(startsWithHint(' Dog', 'd')).toBe(true);
+    expect(startsWithHint('いぬ', 'ご')).toBe(false);
+    expect(startsWithHint('', 'ご')).toBe(false);
+    expect(startsWithHint('ごりら', '')).toBe(false);
+  });
+
+  it('Property 9: startsWithHint は、整形した最初の文字が hint と等しいときだけ真', () => {
+    fc.assert(
+      fc.property(
+        fc.string({ unit: 'grapheme' }),
+        fc.string({ unit: 'grapheme', maxLength: 2 }),
+        (word, hint) => {
+          const first = Array.from(normalizeAnswer(word))[0];
+          return startsWithHint(word, hint) === (first !== undefined && first === hint);
+        },
+      ),
+      { numRuns: 500 },
+    );
+  });
+
+  it('Property 9: hintChar は1文字で、小さい仮名と末尾の「ー」を含まない', () => {
+    fc.assert(
+      fc.property(fc.string({ unit: 'grapheme' }), (word) => {
+        const hint = hintChar(word);
+        return (
+          hint === null || (Array.from(hint).length === 1 && !'ぁぃぅぇぉっゃゅょゎ'.includes(hint))
+        );
+      }),
+      { numRuns: 500 },
+    );
   });
 });

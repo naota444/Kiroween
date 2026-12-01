@@ -277,7 +277,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 5つの確認コマンドが通ること。ローカルで、2つのタブで `whats_this` を1回、答えが絵の上を流れること。`main` を取り込み、確認をやり直す
 
 - [ ] 5. 【段階5】`picture_chain`
-  - [ ] 5.1 しりとりの文字の規則
+  - [x] 5.1 しりとりの文字の規則
     - 触るファイル: `packages/core/src/game/text.ts`(追記)、`game/text.test.ts`
     - `hintChar(word)`(整形したあと、末尾の「ー」を除き、小さい仮名を大きくして、最後の1文字)、`startsWithHint(word, hint)`
     - テスト: Property 9(`startsWithHint` は、整形した最初の文字が `hint` と等しいときだけ真)、例(`りんご` → `ご`、`ラーメン` → `ン` を `ん` に、`コーヒー` → `ひ`、`ちゃ` → `や`、`cat` → `t`、空文字)
