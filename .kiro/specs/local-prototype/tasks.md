@@ -265,7 +265,7 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     - 全画面(入口の各状態、部屋)の `renderToString` に `<input`、`<textarea`、`contenteditable`、`<audio`、`<video` がないこと。ソースに `getUserMedia` がないこと。`labels.ts` と `error-messages.ts` に日本語の文字がないこと。`apps/web/src` にメッセージ型やパーサーの重複定義がないこと
     - **Validates: Requirements 1.3, 1.4, 1.5, 1.6, 11.10, 14.4**
 
-  - [ ] 3.21 `apps/web/README.md`(英語)を書く
+  - [x] 3.21 `apps/web/README.md`(英語)を書く
     - 触るファイル: `apps/web/README.md`(新規)
     - design.md の 9 の骨子に従う: 何か、必要なもの(Node 22 以上、ルートで `npm install`)、開発サーバーの起動(`npm run dev -w apps/web`。Windows の PowerShell では `npm.cmd run dev -w apps/web`)、LAN の IP の調べ方(Windows `ipconfig`、macOS `ipconfig getifaddr en0`、Linux `hostname -I`)、スマホで証明書の警告を通す手順(iOS Safari、Android Chrome)、既定のポート 5173 と `LOCAL_SERVER_PORT`、位置情報とプライバシー、トラブルシュート
     - ルートの `README.md` は変更しない
