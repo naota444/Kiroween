@@ -1,4 +1,5 @@
 import { systemClock, type Clock } from './clock.js';
+import { isBotConnectionId } from './bot-ports.js';
 import { toGameView } from './game/view.js';
 import { neighborCells } from './geohash.js';
 import {
@@ -21,7 +22,6 @@ import {
 import { pickIdentity } from './participant-identity.js';
 import { isGeohash } from './parser.js';
 import { ROOM_RETENTION_MS } from './room-constants.js';
-import { pickRoomMode } from './room-modes.js';
 import type { RoomStore } from './room-store.js';
 import type { ConnectionState, DrawingImage, Room, StoredDrawing } from './room-types.js';
 
@@ -67,7 +67,13 @@ const ERROR_TEXT: Record<ErrorCode, string> = {
   comment_blocked: 'That comment cannot be used.',
   wrong_phase: 'That action is not available right now.',
   invalid_word: 'That word cannot be used.',
+  not_enough_players: 'Need 2 or more players to start.',
 };
+
+/** 部屋の人の参加者数(ボットは数えない)。ボットかどうかは接続 ID の接頭辞で決まる */
+function humanCount(room: Room): number {
+  return room.participants.filter((p) => !isBotConnectionId(p.connectionId)).length;
+}
 
 type Lookup = { by: 'id'; roomId: string } | { by: 'code'; roomCode: string };
 
@@ -220,7 +226,7 @@ export class RoomService {
       type: 'room_created',
       roomId: room.roomId,
       roomCode: room.roomCode,
-      mode: room.roomMode,
+      mode: null, // モードは Start で決まる
     });
     if (room.geohash !== null) await this.notifyChanged(room.geohash);
 
@@ -353,6 +359,7 @@ export class RoomService {
             participant: you,
           });
         }
+        if (!isBotConnectionId(connectionId)) await this.sendHumansChanged(joined, connectionId);
         if (joined.geohash !== null) await this.notifyChanged(joined.geohash);
       }
       return { state: next };
@@ -370,7 +377,7 @@ export class RoomService {
       type: 'room_joined',
       roomId: room.roomId,
       roomCode: room.roomCode,
-      mode: room.roomMode,
+      mode: room.game !== null && room.game.phase !== 'lobby' ? room.game.mode : null,
       you,
       participants: room.participants.map((p) => p.identity),
     });
@@ -378,12 +385,12 @@ export class RoomService {
     for (const drawing of [...drawings].sort((a, b) => a.seq - b.seq)) {
       await this.send(connectionId, drawingAdded(room.roomId, drawing));
     }
-    // 古い部屋(roomMode または game がない)には送らない
-    if (room.roomMode !== null && room.game !== null) {
+    // game がない古い部屋には送らない
+    if (room.game !== null) {
       await this.send(connectionId, {
         type: 'game_state',
         roomId: room.roomId,
-        view: toGameView(room.game, room.roomMode),
+        view: toGameView(room.game, humanCount(room)),
       });
     }
   }
@@ -404,7 +411,23 @@ export class RoomService {
         });
       }
     }
+    if (after !== null && !isBotConnectionId(connectionId))
+      await this.sendHumansChanged(after, connectionId);
     if (before.geohash !== null) await this.notifyChanged(before.geohash);
+  }
+
+  /**
+   * lobby の間、人が入退室したら、人の数(humans)を載せた game_state を、部屋のほかの参加者へ送る。
+   * 入室した人には、入室時の送信が届く。ボットの出入りでは、人の数が変わらないので呼ばない
+   */
+  private async sendHumansChanged(room: Room, exceptConnectionId: string): Promise<void> {
+    if (room.game === null || room.game.phase !== 'lobby') return;
+    const view = toGameView(room.game, humanCount(room));
+    for (const other of room.participants) {
+      if (other.connectionId === exceptConnectionId || isBotConnectionId(other.connectionId))
+        continue;
+      await this.send(other.connectionId, { type: 'game_state', roomId: room.roomId, view });
+    }
   }
 
   /** 期限切れ(expiresAt <= now)は、ないものとして扱う */
@@ -428,7 +451,6 @@ export class RoomService {
       createdAt: now,
       expiresAt: now + this.retentionMs,
       participants: [],
-      roomMode: pickRoomMode(this.random),
       game: { phase: 'lobby', version: 0, involved: [] },
     });
 

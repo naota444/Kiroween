@@ -17,4 +17,5 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   comment_blocked: 'That word cannot be used. Try another one.',
   wrong_phase: 'That is not available right now.',
   invalid_word: 'That word does not fit. Try another one.',
+  not_enough_players: 'Need 2 or more players. Open this room in another tab or device.',
 };

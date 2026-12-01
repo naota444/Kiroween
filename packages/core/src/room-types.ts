@@ -1,6 +1,5 @@
 import type { GameData } from './game/types.js';
 import type { ParticipantIdentity } from './messages.js';
-import type { RoomMode } from './room-modes.js';
 
 export type DrawingImage =
   { imageData: string; imageKey: null } | { imageData: null; imageKey: string };
@@ -18,7 +17,7 @@ export type Room = {
   createdAt: number; // epoch ミリ秒
   expiresAt: number; // createdAt + ROOM_RETENTION_MS
   participants: Participant[];
-  roomMode: RoomMode | null; // 古い部屋は null
+  // モードは game の中に持つ(playing と finished)。lobby の間と古い部屋では決まっていない
   game: GameData | null; // 古い部屋は null。更新は RoomStore.updateGame だけで行う
 };
 

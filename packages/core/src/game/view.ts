@@ -157,11 +157,13 @@ function finishedView(result: GameResult, mode: RoomMode): Pick<GameView, 'panel
 /**
  * ゲームの状態を、全員に見せてよい形にする。
  * 秘密の言葉(secretWord)と Alias、票の中身(誰が誰に)、参加者の記録(involved)は含めない。
- * lobby の状態には mode がないので、部屋の roomMode を受け取る。
+ * lobby の状態には mode がないので mode は null。playing と finished は、状態の mode を使う。
+ * humans は、部屋の人の参加者数(ボットを除く)。呼び出し側が数える。
  */
-export function toGameView(state: GameData, roomMode: RoomMode): GameView {
+export function toGameView(state: GameData, humans: number): GameView {
   const empty: GameView = {
-    mode: roomMode,
+    mode: null,
+    humans,
     phase: state.phase,
     version: state.version,
     step: null,

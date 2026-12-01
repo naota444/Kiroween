@@ -1,5 +1,8 @@
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  ENABLED_MODES,
+  MIN_HUMANS,
   ROOM_MODES,
   PANEL_LABELS,
   pickRoomMode,
@@ -7,27 +10,65 @@ import {
   type RoomMode,
 } from './room-modes.js';
 
-describe('pickRoomMode (Property 1)', () => {
-  it('random() を等間隔に動かすと、5つが同じ数ずつ選ばれる', () => {
-    const steps = 1000;
-    const counts = new Map<RoomMode, number>();
-    for (let k = 0; k < steps; k++) {
-      const mode = pickRoomMode(() => k / steps);
-      expect(ROOM_MODES).toContain(mode);
-      counts.set(mode, (counts.get(mode) ?? 0) + 1);
-    }
-    expect(counts.size).toBe(ROOM_MODES.length);
-    for (const mode of ROOM_MODES) {
-      expect(counts.get(mode)).toBe(steps / ROOM_MODES.length);
-    }
-  });
+/** random() を 0 から 1 未満まで等間隔に動かして、選ばれた数を数える */
+function sweep(enabled: readonly RoomMode[], steps = 1000): Map<RoomMode, number> {
+  const counts = new Map<RoomMode, number>();
+  for (let k = 0; k < steps; k++) {
+    const mode = pickRoomMode(() => k / steps, enabled);
+    counts.set(mode, (counts.get(mode) ?? 0) + 1);
+  }
+  return counts;
+}
 
-  it('範囲外の乱数でも ROOM_MODES のどれかを返す', () => {
-    expect(pickRoomMode(() => 1)).toBe(ROOM_MODES[4]);
-    expect(pickRoomMode(() => -0.5)).toBe(ROOM_MODES[0]);
+describe('MIN_HUMANS', () => {
+  it('モードごとに分けない、1つの定数で 2', () => {
+    expect(MIN_HUMANS).toBe(2);
   });
 });
 
+describe('ENABLED_MODES(段階2)', () => {
+  it('story だけ', () => {
+    expect(ENABLED_MODES).toEqual(['story']);
+  });
+});
+
+describe('pickRoomMode (Property 1)', () => {
+  it('random() を等間隔に動かすと、5つが同じ数ずつ選ばれる', () => {
+    const steps = 1000;
+    const counts = sweep(ROOM_MODES, steps);
+    expect(counts.size).toBe(ROOM_MODES.length);
+    for (const mode of ROOM_MODES) expect(counts.get(mode)).toBe(steps / ROOM_MODES.length);
+  });
+  it('random() が 0 のとき最初、1 に近いとき最後の候補になる', () => {
+    expect(pickRoomMode(() => 0, ROOM_MODES)).toBe(ROOM_MODES[0]);
+    expect(pickRoomMode(() => 0.999999, ROOM_MODES)).toBe(ROOM_MODES[4]);
+  });
+  it('範囲外の乱数は端に収める', () => {
+    expect(pickRoomMode(() => 1, ROOM_MODES)).toBe(ROOM_MODES[4]);
+    expect(pickRoomMode(() => -0.5, ROOM_MODES)).toBe(ROOM_MODES[0]);
+  });
+  it('enabled が story だけなら、必ず story。既定は ENABLED_MODES', () => {
+    expect([...sweep(['story'], 100).keys()]).toEqual(['story']);
+    expect(pickRoomMode(() => 0.5)).toBe('story');
+    expect(pickRoomMode(() => 0.9)).toBe('story');
+  });
+  it('enabled の一部だけが対象になる', () => {
+    const counts = sweep(['story', 'whats_this'], 100);
+    expect([...counts.keys()].sort()).toEqual(['story', 'whats_this']);
+    expect(counts.get('story')).toBe(50);
+  });
+  it('どんな乱数でも、結果は ROOM_MODES のどれか(fast-check)', () => {
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 0.999999, noNaN: true }), (r) => {
+        expect(ROOM_MODES).toContain(pickRoomMode(() => r, ROOM_MODES));
+      }),
+      { numRuns: 200 },
+    );
+  });
+  it('enabled が空なら例外にする', () => {
+    expect(() => pickRoomMode(() => 0, [])).toThrow();
+  });
+});
 describe('panelLabelIndex (Property 3)', () => {
   for (let n = 4; n <= 8; n++) {
     it(`n=${n}: 値が減らず、0〜3 がすべて現れる`, () => {

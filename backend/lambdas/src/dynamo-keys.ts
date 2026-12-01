@@ -2,7 +2,6 @@
 // 項目の形は design.md「1.2 項目」、式は「1.3 RoomStore の各メソッドの写し方」、TTL は「1.4 TTL」。
 import type {
   GameData,
-  RoomMode,
   AddParticipantResult,
   ConnectionState,
   DrawingImage,
@@ -102,9 +101,7 @@ export type RoomItem = ItemKey &
     nextSeq: number;
     /** claimAiSlot が最後に枠を確保した時刻(ミリ秒)。未確保なら省略 */
     lastAiCallAt?: number;
-    /** 部屋のモード。属性名に mode は使わない(予約語の可能性)。古い部屋は省略 */
-    roomMode?: RoomMode;
-    /** ゲームの状態(Map。中に version を持つ)。古い部屋は省略 */
+    /** ゲームの状態(Map。中に version を持つ。playing と finished ではモードも持つ)。古い部屋は省略。段階1の roomMode 属性は書かず、読んでも無視する */
     game?: GameData;
     ttl: number;
   };
@@ -158,7 +155,6 @@ export function roomToItem(room: Room, nextSeq: number): RoomItem {
     item.gsi1pk = geoPartition(room.geohash);
     item.gsi1sk = `${ROOM_PREFIX}${room.roomId}`;
   }
-  if (room.roomMode !== null) item.roomMode = room.roomMode;
   if (room.game !== null) item.game = room.game;
   if (room.participants.length > 0) {
     item.identities = new Set(room.participants.map((p) => identityToken(p.identity)));
@@ -185,7 +181,6 @@ export function itemToRoom(item: RoomItem): Room {
     createdAt: item.createdAt,
     expiresAt: item.expiresAt,
     participants,
-    roomMode: item.roomMode ?? null,
     game: item.game ?? null,
   };
 }
