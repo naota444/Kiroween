@@ -419,3 +419,148 @@ describe('BotService: bot drawing and AI host', () => {
     }
   });
 });
+
+describe('BotService: ensureBotsAtLeast (複数のボット)', () => {
+  const idsOf = async (h: Harness, roomId: string) =>
+    (await botsIn(h, roomId)).map((p) => p.connectionId).sort();
+
+  it('1 人(人 1 + ボット 1)の部屋を 4 人にすると、ボットが 2 体増える', async () => {
+    const h = createBotHarness();
+    const a = h.client('a');
+    const { roomId } = await createRoom(a);
+    expect(await h.botService.ensureBotsAtLeast(roomId, 4)).toBe(2);
+    expect(await participantsOf(h, roomId)).toHaveLength(4);
+    expect(await idsOf(h, roomId)).toEqual(
+      [botConnectionId(roomId), botConnectionId(roomId, 2), botConnectionId(roomId, 3)].sort(),
+    );
+  });
+
+  it('既存の bot:<roomId> が 1 体目のままで、ID は重複しない', async () => {
+    const h = createBotHarness();
+    const a = h.client('a');
+    const { roomId } = await createRoom(a);
+    await h.botService.ensureBotsAtLeast(roomId, 6);
+    const ids = (await participantsOf(h, roomId)).map((p) => p.connectionId);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toContain(botConnectionId(roomId));
+    expect(ids).toContain('a');
+  });
+
+  it('人 2 + ボット 1 の 3 人なら、1 体だけ足す', async () => {
+    const h = createBotHarness();
+    const a = h.client('a');
+    const b = h.client('b');
+    const { roomId, roomCode } = await createRoom(a);
+    await b.send({ type: 'join_by_code', roomCode });
+    expect(await h.botService.ensureBotsAtLeast(roomId, 4)).toBe(1);
+    expect(await participantsOf(h, roomId)).toHaveLength(4);
+  });
+
+  it('すでに total 人以上なら、何も足さない', async () => {
+    const h = createBotHarness();
+    const a = h.client('a');
+    const { roomId } = await createRoom(a);
+    await h.botService.ensureBotsAtLeast(roomId, 5);
+    expect(await h.botService.ensureBotsAtLeast(roomId, 4)).toBe(0);
+    expect(await h.botService.ensureBotsAtLeast(roomId, 5)).toBe(0);
+    expect(await participantsOf(h, roomId)).toHaveLength(5);
+  });
+
+  it('定員を超える指定では、満員で止まる', async () => {
+    const h = createBotHarness();
+    const a = h.client('a');
+    const { roomId } = await createRoom(a);
+    await h.botService.ensureBotsAtLeast(roomId, MAX_PARTICIPANTS + 5);
+    expect(await participantsOf(h, roomId)).toHaveLength(MAX_PARTICIPANTS);
+  });
+
+  it('人がいない部屋・存在しない部屋には何もしない', async () => {
+    const h = createBotHarness();
+    expect(await h.botService.ensureBotsAtLeast('nope', 4)).toBe(0);
+    const a = h.client('a');
+    const { roomId } = await createRoom(a);
+    await a.send({ type: 'leave', roomId });
+    expect(await h.botService.ensureBotsAtLeast(roomId, 4)).toBe(0);
+  });
+
+  it('足したボットは、人と同じ participant_joined を人に送り、ボットには送らない', async () => {
+    const h = createBotHarness();
+    const a = h.client('a');
+    const { roomId } = await createRoom(a);
+    const before = a.received().filter((m) => m.type === 'participant_joined').length;
+    await h.botService.ensureBotsAtLeast(roomId, 4);
+    const joined = a.received().filter((m) => m.type === 'participant_joined').length;
+    expect(joined - before).toBe(2);
+    expect(sentToBots(h.ports)).toEqual([]);
+  });
+
+  it('識別(色とアイコン)は全員で重ならない', async () => {
+    const h = createBotHarness();
+    const a = h.client('a');
+    const { roomId } = await createRoom(a);
+    await h.botService.ensureBotsAtLeast(roomId, MAX_PARTICIPANTS);
+    const tokens = (await participantsOf(h, roomId)).map(
+      (p) => `${p.identity.color}:${p.identity.icon}`,
+    );
+    expect(new Set(tokens).size).toBe(tokens.length);
+  });
+
+  it('人が全員退出すると、全てのボットが消える', async () => {
+    const h = createBotHarness();
+    const a = h.client('a');
+    const { roomId } = await createRoom(a);
+    await h.botService.ensureBotsAtLeast(roomId, 5);
+    await a.send({ type: 'leave', roomId });
+    expect(await participantsOf(h, roomId)).toHaveLength(0);
+  });
+
+  it('人が全員切断しても、全てのボットが消える', async () => {
+    const h = createBotHarness();
+    const a = h.client('a');
+    const { roomId } = await createRoom(a);
+    await h.botService.ensureBotsAtLeast(roomId, 5);
+    await a.disconnect();
+    expect(await participantsOf(h, roomId)).toHaveLength(0);
+  });
+
+  it('人が残っているあいだは、ボットは消えない', async () => {
+    const h = createBotHarness();
+    const a = h.client('a');
+    const b = h.client('b');
+    const { roomId, roomCode } = await createRoom(a);
+    await b.send({ type: 'join_by_code', roomCode });
+    await h.botService.ensureBotsAtLeast(roomId, 5);
+    await a.send({ type: 'leave', roomId });
+    expect(await botsIn(h, roomId)).toHaveLength(3);
+  });
+
+  it('1 体目が先にいなくなっても、いない番号の最小(1)から使う', async () => {
+    const h = createBotHarness();
+    const a = h.client('a');
+    const { roomId } = await createRoom(a);
+    await h.botService.ensureBotsAtLeast(roomId, 3);
+    await h.roomService.handleMessage(
+      { connectionId: botConnectionId(roomId), geohash: null, roomId },
+      { type: 'leave', roomId },
+    );
+    await h.botService.ensureBotsAtLeast(roomId, 3);
+    expect(await idsOf(h, roomId)).toContain(botConnectionId(roomId));
+  });
+
+  it('複数のボットがいても、ボットの絵は 1 枚だけ返る', async () => {
+    const h = createBotHarness();
+    const a = h.client('a');
+    const { roomId } = await createRoom(a);
+    await h.botService.ensureBotsAtLeast(roomId, 4);
+    await a.send({
+      type: 'drawing_submit',
+      roomId,
+      imageData: makePngBase64(16, 16),
+      imageKey: null,
+    });
+    expect(h.scheduled).toHaveLength(1);
+    await h.runScheduled();
+    const drawings = a.received().filter((m) => m.type === 'drawing_added');
+    expect(drawings).toHaveLength(2); // 人の絵とボットの絵
+  });
+});

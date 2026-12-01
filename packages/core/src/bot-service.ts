@@ -1,6 +1,6 @@
 import type { AiHost, AiHostSubject } from './ai-host.js';
 import { AI_CALL_WINDOW_MS, AI_DAILY_CAP_DEFAULT } from './ai-limits.js';
-import { botConnectionId, guardBotPorts, isBotConnectionId } from './bot-ports.js';
+import { botConnectionId, botNumberOf, guardBotPorts, isBotConnectionId } from './bot-ports.js';
 import { pickBotDrawing, type BotDrawingAsset } from './bot-drawing-picker.js';
 import { systemClock, type Clock } from './clock.js';
 import {
@@ -125,6 +125,19 @@ export class BotService {
     }
   }
 
+  /**
+   * 部屋の参加者が total 人になるまで、人と同じ参加の経路(join_by_code)でボットを足す。
+   * 番号は、この部屋でいない番号の最小から使う。満員で入れなくなったら止める。
+   * 人がいない部屋・期限切れの部屋には何もしない。足したボットの数を返す。例外を投げない。
+   * 他の処理と割り込まないよう、順番待ちの中で行う(順番待ちの中からは fillBotsTo を使う)。
+   */
+  async ensureBotsAtLeast(roomId: string, total: number): Promise<number> {
+    try {
+      return await this.serialized(() => this.fillBotsTo(roomId, total));
+    } catch {
+      return 0;
+    }
+  }
   /** 保留中のタイマーをすべて止める(local-server の close() から呼ぶ) */
   dispose(): void {
     this.disposed = true;
@@ -169,7 +182,9 @@ export class BotService {
         if (room === null || !this.hasBot(room) || this.humansIn(room) === 0) return null;
         const asset = pickBotDrawing(subject, this.preparedDrawings, this.random);
         if (asset.imageData.length > MAX_IMAGE_DATA_CHARS) return null;
-        await this.roomService.handleMessage(this.botState(roomId), {
+        const drawer = this.botsOf(room)[0];
+        if (drawer === undefined) return null;
+        await this.roomService.handleMessage(this.botState(roomId, drawer.n), {
           type: 'drawing_submit',
           roomId,
           imageData: asset.imageData,
@@ -230,9 +245,38 @@ export class BotService {
 
   // ---- ボットの参加と退出 ----
 
-  /** ボットの接続状態。roomId から導出するので、保存しない */
-  private botState(roomId: string): ConnectionState {
-    return { connectionId: botConnectionId(roomId), geohash: null, roomId };
+  /** ボットの接続状態。roomId と番号から導出するので、保存しない */
+  private botState(roomId: string, n = 1): ConnectionState {
+    return { connectionId: botConnectionId(roomId, n), geohash: null, roomId };
+  }
+  /** この部屋にいるボットの参加者(番号の小さい順) */
+  private botsOf(room: Room): { connectionId: string; n: number }[] {
+    const bots: { connectionId: string; n: number }[] = [];
+    for (const p of room.participants) {
+      const n = botNumberOf(p.connectionId, room.roomId);
+      if (n !== null) bots.push({ connectionId: p.connectionId, n });
+    }
+    return bots.sort((a, b) => a.n - b.n);
+  }
+  /** 順番待ちの中で使う。ensureBotsAtLeast の本体 */
+  private async fillBotsTo(roomId: string, total: number): Promise<number> {
+    let added = 0;
+    for (;;) {
+      const room = await this.readLiveRoom(roomId);
+      if (room === null || this.humansIn(room) === 0) return added;
+      if (room.participants.length >= total) return added;
+      const used = new Set(this.botsOf(room).map((b) => b.n));
+      let n = 1;
+      while (used.has(n)) n += 1;
+      await this.roomService.handleMessage(this.botState(roomId, n), {
+        type: 'join_by_code',
+        roomCode: room.roomCode,
+      });
+      // 入れなかった(満員など)ら止める。参加者が増えたかを実際の部屋で確かめる
+      const after = await this.store.getRoomById(roomId);
+      if (after === null || after.participants.length <= room.participants.length) return added;
+      added += 1;
+    }
   }
 
   private async maintainBot(
@@ -262,12 +306,14 @@ export class BotService {
     });
   }
 
-  /** 人が0人でボットだけが残っているなら、ボットを退出させる */
+  /** 人が0人でボットだけが残っているなら、すべてのボットを退出させる */
   private async removeBotIfAlone(roomId: string): Promise<void> {
     const room = await this.store.getRoomById(roomId);
     if (room === null) return;
     if (!this.hasBot(room) || this.humansIn(room) > 0) return;
-    await this.roomService.handleMessage(this.botState(roomId), { type: 'leave', roomId });
+    for (const bot of this.botsOf(room)) {
+      await this.roomService.handleMessage(this.botState(roomId, bot.n), { type: 'leave', roomId });
+    }
   }
 
   // ---- 共通の部品 ----

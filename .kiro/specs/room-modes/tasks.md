@@ -108,7 +108,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`。見た目は PC とスマホで目視する
     - _Requirements: 1.4, 1.5_
 
-  - [ ] 1.7 ボットを複数にする仕組み
+  - [x] 1.7 ボットを複数にする仕組み
     - 触るファイル: `packages/core/src/bot-ports.ts`、`bot-service.ts`、`bot-ports.test.ts`、`bot-service.test.ts`(追記)
     - `botConnectionId(roomId, n = 1)`(`n = 1` は今までどおり `bot:<roomId>`、`n >= 2` は `bot:<roomId>:<n>`)。`isBotConnectionId` は変えない。`BotService` に `ensureBotsAtLeast(roomId, total)`(参加者数が `total` になるまで、人と同じ `join_by_code` の経路でボットを足す。いない番号の最小から使う。満員なら止める)。人が0人になったら、**すべての**ボットを退出させる
     - 今までの動き(人の参加で1体、人の絵に1枚返す)は変えない。`ensureBotsAtLeast` は、2.4 で `game_start` から呼ぶ
