@@ -6,6 +6,13 @@
 
 Bedrock を呼ぶ `BedrockAiHost` は AWS SDK を使うため、`aws-deploy` の決定(core に AWS SDK を入れない)に合わせて `backend/lambdas` に置く。
 
+### プレイテスト 1 の変更(room-modes の判断 23)
+
+- `BotServiceOptions` に `botJoinsRooms?: boolean`(既定は偽)を足した。偽のとき、`maintainBot` は、人が部屋を作る・入るメッセージのあとに `ensureBot` を呼ばない。ボットは部屋に入らない。真にすると、この設計の動き(人の参加で1体)に戻る
+- AI 司会者は、ボットがいなくても動く。`afterHumanDrawing` は、ボットがいるか(`botIsHere`)を見る前に `askAiHost` を呼ぶので、コメントの流れ(PNG の検査、`claimAiSlot`、`aiHost.comment`、`ai_comment`)は変わらない。ボットがいるときだけ、そのあとにボットの絵を予約する
+- local-server と Lambda は、設定を渡さない(偽)。テストの部品(`bot-test-support.ts`)は、ボットを使う既存のテストのために、既定で真を渡す。local-server の `LocalServerOptions` と Lambda の `HandlerDeps` には、テスト用に `botJoinsRooms` を足した
+- `removeBotIfAlone`(人が0人でボットだけが残ったら退出させる)は、設定に関係なく動く。古い版で作られて、ボットが残っている部屋のため
+- ボットのコード、Prepared_Drawings、テストの部品は消さない。理由は room-modes の判断 23
 ### 設計判断の要約
 
 | # | 判断 | 結論 | 理由 |

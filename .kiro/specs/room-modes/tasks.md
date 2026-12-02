@@ -432,7 +432,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - テスト: Property 24(既定で、人が部屋を作る・入る・2人目が入る・全員が出る、のどれでもボットが入らない。ボットのいない部屋で、`lobby` と `finished` の人の絵のあとに AI 司会者がコメントする。部屋ごとの 20 秒は守る)。`botJoinsRooms: true` で今までどおり。local-server の統合テストで、部屋の参加者が人だけであること(ボットがいる前提のテストは直す)
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
     - _Requirements: 11.1, 11.2, 11.3, 14.5_
-  - [ ] 7.3 方針と ai-host の Spec を直す(ステアリングと Spec の修正。別のコミット)
+  - [x] 7.3 方針と ai-host の Spec を直す(ステアリングと Spec の修正。別のコミット)
     - 触るファイル: `.kiro/steering/product.md`(「審査員が1人・1台でも試せる」を外し、1台では AI のコメント、ゲームはタブ2つか2台、に直す。ボットは部屋に入らない。主な体験の流れの「5種類のミニゲーム」を4つに)、`.kiro/specs/ai-host/requirements.md` と `design.md`(ボットの参加は、設定 `botJoinsRooms` が偽のとき行わない。AI 司会者はボットなしで今までどおり)
     - **PR の説明に、ステアリングの変更を書く**
     - 完了の確認: `npm.cmd run lint`(Prettier)
