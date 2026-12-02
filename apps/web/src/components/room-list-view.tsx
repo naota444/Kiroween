@@ -20,7 +20,7 @@ export function RoomListView({ rooms, onJoin, onCreateRoom }: Props) {
           <button
             key={room.roomId}
             className="room-card"
-            disabled={isFull(room)}
+            disabled={isFull(room) || room.inGame}
             onClick={() => onJoin(room)}
           >
             <span className="room-card__code">{room.roomCode}</span>
@@ -28,8 +28,16 @@ export function RoomListView({ rooms, onJoin, onCreateRoom }: Props) {
               <span>
                 {room.participantCount}/{MAX_PARTICIPANTS}
               </span>
-              <span className={`room-card__tag${isFull(room) ? ' room-card__tag--full' : ''}`}>
-                {isFull(room) ? LABELS.full : room.sameHash ? LABELS.sameSpot : LABELS.nearby}
+              <span
+                className={`room-card__tag${room.inGame ? ' room-card__tag--game' : isFull(room) ? ' room-card__tag--full' : ''}`}
+              >
+                {room.inGame
+                  ? LABELS.inGame
+                  : isFull(room)
+                    ? LABELS.full
+                    : room.sameHash
+                      ? LABELS.sameSpot
+                      : LABELS.nearby}
               </span>
             </span>
           </button>

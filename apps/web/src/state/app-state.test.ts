@@ -601,3 +601,63 @@ describe('whats_this の答えの一覧', () => {
     expect(left.room?.answers).toEqual([]);
   });
 });
+
+describe('結果の画面から lobby に戻る(Stay)', () => {
+  const msg = (message: ServerMessage): AppAction => ({ type: 'server_message', message });
+  const joined = msg({
+    type: 'room_joined',
+    roomId: 'r1',
+    roomCode: '1234',
+    mode: 'story',
+    you: { color: 'red', icon: 'cat' },
+    participants: [{ color: 'red', icon: 'cat' }],
+  });
+  const state = (view: GameView): AppAction => msg({ type: 'game_state', roomId: 'r1', view });
+  const drawing = msg({
+    type: 'drawing_added',
+    roomId: 'r1',
+    drawingId: 'd1',
+    seq: 1,
+    sender: { color: 'red', icon: 'cat' },
+    imageData: 'AAAA',
+    imageKey: null,
+  });
+  const finished = (version: number): GameView =>
+    toGameView(
+      {
+        phase: 'finished',
+        mode: 'story',
+        version,
+        involved: ['red:cat'],
+        prompt: 'x',
+        result: { winners: [], scores: null, tally: null, panels: null, words: null, links: null },
+      },
+      1,
+    );
+
+  it('finished から lobby に変わったら、手元の絵と記録を消す', () => {
+    const s = apply([
+      joined,
+      drawing,
+      state(finished(5)),
+      state(toGameView({ phase: 'lobby', version: 6, involved: [] }, 1)),
+    ]);
+    expect(s.room?.game?.phase).toBe('lobby');
+    expect(s.room?.drawings).toEqual([]);
+    expect(s.room?.answers).toEqual([]);
+    expect(s.room?.comments).toEqual([]);
+    expect(s.room?.secret).toBeNull();
+  });
+
+  it('finished のあいだと、ほかの変わり方では、絵を消さない', () => {
+    const during = apply([joined, drawing, state(finished(5)), state(finished(6))]);
+    expect(during.room?.drawings).toHaveLength(1);
+    const fromLobby = apply([
+      joined,
+      state(toGameView({ phase: 'lobby', version: 1, involved: [] }, 1)),
+      drawing,
+      state(toGameView({ phase: 'lobby', version: 2, involved: [] }, 2)),
+    ]);
+    expect(fromLobby.room?.drawings).toHaveLength(1);
+  });
+});

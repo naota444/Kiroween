@@ -15,6 +15,9 @@ export const LABELS = {
 
   // Room screen
   leave: 'Leave',
+  stay: 'Stay',
+  waitingForOthers: 'Waiting for others',
+  inGame: 'In game',
   aiHost: 'AI host',
   // Game (lobby, turns, result)
   lobbyBanner: 'The game is chosen when someone presses Start.',

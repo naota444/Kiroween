@@ -371,7 +371,20 @@ function handleServerMessage(
       if (state.room === null || state.room.roomId !== message.roomId) return state;
       // 古い更新で新しい状態に戻らないようにする
       if (state.room.game !== null && message.view.version < state.room.game.version) return state;
-      return { ...state, room: { ...state.room, game: message.view, answerError: null } };
+      // 結果の画面から lobby に戻った(Stay)ら、前のゲームの絵と記録を手元から消す(サーバーも部屋の絵を消している)
+      const backToLobby =
+        state.room.game !== null &&
+        state.room.game.phase === 'finished' &&
+        message.view.phase === 'lobby';
+      return {
+        ...state,
+        room: {
+          ...state.room,
+          game: message.view,
+          answerError: null,
+          ...(backToLobby ? { drawings: [], answers: [], comments: [], secret: null } : {}),
+        },
+      };
     }
     case 'game_secret': {
       if (state.room === null || state.room.roomId !== message.roomId) return state;

@@ -250,3 +250,27 @@ export function finishedJudgedView(n: number, winner: number, reason: string | n
     n,
   );
 }
+
+/** story が finished で、stay の人(キー)が「もう1回」を選んでいる。n は部屋にいる人の数 */
+export function finishedStayView(n: number, stay: string[], version = 9): GameView {
+  const involved = [...KEYS].slice(0, n);
+  return toGameView(
+    {
+      phase: 'finished',
+      mode: 'story',
+      version,
+      involved,
+      prompt: 'The Three Little Pigs',
+      result: {
+        winners: [],
+        scores: null,
+        tally: null,
+        panels: ['d1', 'd2', 'd3', 'd4'],
+        words: null,
+        links: null,
+      },
+      stay,
+    },
+    n,
+  );
+}

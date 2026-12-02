@@ -10,6 +10,7 @@ import { AiComment } from './ai-comment.js';
 import { ChainResult } from './chain-result.js';
 import { CommentOverlay, type FlowingComment } from './comment-overlay.js';
 import { EnlargedDrawing } from './enlarged-drawing.js';
+import { useAutoSkip } from '../game/auto-skip.js';
 import { GamePanel } from './game-panel.js';
 import { ModeBanner } from './mode-banner.js';
 import { NameTag } from './name-tag.js';
@@ -90,6 +91,8 @@ export function RoomScreen({
 }: Props) {
   const [enlargedId, setEnlargedId] = useState<string | null>(null);
   const role = roleOf(game, you);
+  // 45 秒たったら、画面が自動で game_skip を送る(あきらめたときだけ Skip ボタンを出す)
+  const autoSkip = useAutoSkip({ game, you, roomId, send: onSendMessage });
   const clock = useNow(now, 500);
   // 自動で拡大する絵(閉じられる)
   // whats_this: 推測の場面の絵(ラウンドごとに1回)
@@ -281,7 +284,7 @@ export function RoomScreen({
           onAction={onAction}
           onSendMessage={onSendMessage}
           secretWord={secretWord}
-          {...(now === undefined ? {} : { now })}
+          skipVisible={autoSkip.gaveUp}
           answerError={answerError}
         />
       </section>

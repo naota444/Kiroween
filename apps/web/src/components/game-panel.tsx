@@ -1,6 +1,5 @@
 import type { ClientMessage, GameView, ParticipantIdentity } from '@doodle-nearby/core';
 import type { Role } from '../game/role.js';
-import { useNow } from '../game/use-now.js';
 import { LABELS, panelShort, panelTitle } from '../labels.js';
 import type { AppAction } from '../state/app-state.js';
 import { ANSWER_BAR_LABELS, AnswerBar } from './answer-bar.js';
@@ -15,8 +14,8 @@ type Props = {
   sendStatus: 'idle' | 'sending' | 'failed';
   onAction: (action: AppAction) => void;
   onSendMessage: (msg: ClientMessage) => void;
-  /** テスト用: 現在時刻(ミリ秒)を固定する。省略すると、1秒ごとに Date.now() を読む */
-  now?: number;
+  /** Skip ボタンを出す。自動スキップがあきらめたときだけ真(判断 36) */
+  skipVisible?: boolean;
   /** 出題者だけが受け取る秘密の言葉(game_secret)。今のラウンドのものだけを渡す */
   secretWord?: string | null;
   /** 答えの送信で返ったエラーの文言 */
@@ -28,14 +27,14 @@ export function GamePanel({
   game,
   role,
   roomId,
+  you,
   sendStatus,
   onAction,
   onSendMessage,
-  now,
+  skipVisible = false,
   secretWord = null,
   answerError = null,
 }: Props) {
-  const current = useNow(now);
   const pad = (
     <CanvasPad
       roomId={roomId}
@@ -44,12 +43,8 @@ export function GamePanel({
       onSendMessage={onSendMessage}
     />
   );
-  const canSkip =
-    game !== null &&
-    game.phase === 'playing' &&
-    role !== 'spectator' &&
-    game.skipAvailableAt !== null &&
-    current >= game.skipAvailableAt;
+  // Skip ボタンは、自動スキップがあきらめたときだけ(判断 36)
+  const canSkip = skipVisible && game !== null && game.phase === 'playing' && role !== 'spectator';
   const skip = canSkip ? (
     <button
       className="btn btn--secondary game-panel__skip"
@@ -59,7 +54,40 @@ export function GamePanel({
     </button>
   ) : null;
 
-  if (game === null || role === 'none' || role === 'finished') return pad;
+  if (game !== null && role === 'finished') {
+    // 結果の画面: もう1回遊ぶ(Stay)か、部屋を出る(Leave)か。キャンバスはそのまま下に残す
+    const stayed =
+      you !== null && game.stay.some((p) => p.color === you.color && p.icon === you.icon);
+    return (
+      <>
+        <div className="finished-bar">
+          <button
+            className="btn btn--primary finished-bar__button"
+            disabled={stayed}
+            onClick={() => onSendMessage({ type: 'game_stay', roomId })}
+          >
+            {LABELS.stay}
+          </button>
+          <button
+            className="btn btn--secondary finished-bar__button"
+            onClick={() => onAction({ type: 'left_room' })}
+          >
+            {LABELS.leave}
+          </button>
+          {stayed ? (
+            <p className="finished-bar__wait">
+              <span>{LABELS.waitingForOthers}</span>
+              {game.stay.map((p) => (
+                <NameTag key={`${p.color}:${p.icon}`} identity={p} size={24} />
+              ))}
+            </p>
+          ) : null}
+        </div>
+        {pad}
+      </>
+    );
+  }
+  if (game === null || role === 'none') return pad;
 
   if (role === 'lobby') {
     const enough = game.humans >= 2;

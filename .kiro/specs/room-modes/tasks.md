@@ -581,7 +581,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 2人で1つのゲームを最後まで遊び(モードは `enabledModes` で固定)、Stay の2人でロビーに戻り、もう一度 Start して遊ぶ。ゲーム中の参加は `game_in_progress`。一覧の `inGame`。`game_skip` が45秒前は何も返さず、45秒後に進むこと(手動の時計)
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
     - _Requirements: 14.10、14.16_
-  - [ ] 10.7 画面: 自動スキップ、参加の拒否と一覧の表示、結果の画面の Stay と Leave
+  - [x] 10.7 画面: 自動スキップ、参加の拒否と一覧の表示、結果の画面の Stay と Leave
     - **画面の設計を先に出し、承認を得てから実装する**(`implementation-workflow.md`)
     - 触るファイル(予定): `apps/web/src/game/auto-skip.ts`(新規。予約と再送)、`components/game-panel.tsx`(Skip ボタンは、あきらめたときだけ。`finished` の帯)、`room-screen.tsx`、`room-list` の部品、`state/app-state.ts`(`game_state` が `finished` から `lobby` に変わったときの手元の掃除、`game_in_progress` のエラー)、`labels.ts`、`styles/*.css`、テスト
     - テスト: Property 29(偽の時計)、参加を断られた表示、一覧の "In game"、Stay と Leave、`Waiting for others`

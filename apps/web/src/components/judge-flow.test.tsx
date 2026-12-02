@@ -1,9 +1,10 @@
 import type { ParticipantIdentity } from '@doodle-nearby/core';
+import { act } from 'react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { KEYS, finishedJudgedView, judgingView, who } from '../game/test-support.js';
 import type { BoardDrawing } from '../state/app-state.js';
-import { click, mount, type Mounted } from './dom-test-utils.js';
+import { mount, type Mounted } from './dom-test-utils.js';
 import { RoomScreen } from './room-screen.js';
 import { VoteResult } from './vote-result.js';
 
@@ -59,20 +60,45 @@ describe('審査の場面(judging)', () => {
       mounted = undefined;
     }
   });
-  it('待ち時間のあとは、Skip が出て、game_skip を送る(判定が止まったときの逃げ道)', () => {
-    const send = vi.fn();
-    const el = show(judgingView(2), KEYS[0], { onSendMessage: send, now: 1_000 + 45_000 });
-    const skip = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Skip');
-    expect(skip).toBeDefined();
-    click(skip as HTMLButtonElement);
-    expect(send).toHaveBeenCalledWith({ type: 'game_skip', roomId: 'r1' });
-    mounted?.unmount();
-    mounted = undefined;
-    const early = show(judgingView(2), KEYS[0], { now: 1_000 + 44_999 });
-    expect([...early.querySelectorAll('button')].some((b) => b.textContent === 'Skip')).toBe(false);
+  it('待ち時間のあとは、画面が自動で game_skip を送る(判定が止まったときも進む)。Skip ボタンは出ない', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(1_000 + 45_000);
+      const send = vi.fn();
+      const el = show(judgingView(2), KEYS[0], { onSendMessage: send });
+      expect(send).not.toHaveBeenCalled();
+      act(() => {
+        vi.advanceTimersByTime(1_000);
+      });
+      expect(send).toHaveBeenCalledWith({ type: 'game_skip', roomId: 'r1' });
+      expect([...el.querySelectorAll('button')].some((b) => b.textContent === 'Skip')).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
+describe('自動スキップがあきらめたとき', () => {
+  it('6 回送っても進まなければ、Skip ボタンが出て、押すと game_skip を送る', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(1_000 + 45_000);
+      const send = vi.fn();
+      const el = show(judgingView(2), KEYS[0], { onSendMessage: send });
+      act(() => {
+        vi.advanceTimersByTime(1_000 + 5 * 5_000);
+      });
+      expect(send).toHaveBeenCalledTimes(6);
+      const skip = [...el.querySelectorAll('button')].find((b) => b.textContent === 'Skip');
+      expect(skip).toBeDefined();
+      send.mockClear();
+      act(() => skip?.click());
+      expect(send).toHaveBeenCalledWith({ type: 'game_skip', roomId: 'r1' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
 describe('結果: AI 審査員の選び', () => {
   it("勝者の名札に「AI judge's pick」と reason が出る。勝者は1人", () => {
     const el = show(finishedJudgedView(2, 1, 'Great colors!'), KEYS[0]);

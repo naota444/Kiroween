@@ -256,7 +256,7 @@ describe('createLocalServer: 人2人で遊ぶゲーム', () => {
     third.send(JSON.stringify({ type: 'join_by_code', roomCode: created.roomCode }));
     const refused = await c.waitFor('error');
     expect(refused.code).toBe('game_in_progress');
-    expect(refused.message).toBe('A game is in progress. Try again later.');
+    expect(refused.message).toBe('A game is in progress. You can join when it ends.');
     expect(c.ofType('room_joined')).toEqual([]);
 
     // 45 秒たつ前の game_skip は、何も返さない。たったあと、2人が同時に送っても、1コマだけ進む

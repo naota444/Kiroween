@@ -94,13 +94,13 @@ describe('ゲーム中は新しい人が入れない(Property 30)', () => {
     expect(await env.store.getRoomById(roomId)).toEqual(before);
   });
 
-  it('断られたときの文言は「A game is in progress. Try again later.」', async () => {
+  it('断られたときの文言は「A game is in progress. You can join when it ends.」', async () => {
     const env = setup();
     const { roomId } = await room(env, 2, true);
     env.ports.clear();
     await joinById(env, conn(3), roomId);
     const error = env.ports.messagesTo('c3').find((m) => m.type === 'error');
-    expect(error).toMatchObject({ message: 'A game is in progress. Try again later.' });
+    expect(error).toMatchObject({ message: 'A game is in progress. You can join when it ends.' });
   });
 
   it('別の部屋にいる接続が断られても、今の部屋から外れない', async () => {
