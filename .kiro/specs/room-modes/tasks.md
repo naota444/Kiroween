@@ -22,6 +22,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
 | 5    | `picture_chain`(言葉の入力、しりとりの規則、結果の並び)                                          | 5        |
 | 6    | 仕上げ: 文書、Spec の追記、実機の確認                                                            | 6        |
 | 7    | プレイテスト 1 の変更: `find_the_one` を Start で選ばない、ボットを部屋に入れない、`whats_this` の答えの一覧 | 7        |
+| 8    | プレイテスト 2 の変更: 自分の絵への投票、モードごとの人数(`whats_this` は3人以上)、`story` のお題、投票の場面と結果の画面 | 8        |
 
 **公開(デプロイ)するのは、段階2が終わってからにする。** 段階1だけでは、目的が表示されるだけで、Start を押してもゲームが始まらないため。段階1を `main` に入れても、`cd.yml` が自動でデプロイする場合は、段階2を続けて入れる。
 
@@ -58,6 +59,8 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
 | ⑮   | Start で選ぶのは4つで、`find_the_one` は選ばれないこと(Property 1)。古い `find_the_one` の状態が読めること | 7.1 | 1.3、5.15、14.8 |
 | ⑯   | 既定ではボットが部屋に入らず、AI 司会者はボットなしでもコメントすること(Property 24) | 7.2 | 11.1、14.5 |
 | ⑰   | `whats_this` の答えの一覧: `comment_added.correct`、リデューサー、一覧の表示(Property 23)。秘密が漏れないこと(Property 12) | 7.4、7.5 | 6.10〜6.13、9.8、13.11、14.12 |
+| ⑱   | 自分の絵への投票(Property 5)、モードごとの人数(Property 25)、`whats_this` が途中で2人になっても続くこと(Property 20)、`story` のお題の一覧 | 8.1、8.2、8.3 | 1.3、4.8、5.4、5.5、6.1、6.14、14.10、14.13 |
+| ⑲   | 投票の場面にキャンバスがないこと、結果の画面で要約が中身より先にあること | 8.4 | 10.8、10.9、14.13 |
 
 必須のテスト以外は、任意(`*`)にする。任意にするのは、6.4(AI が `whats_this` で答える)だけである。
 
@@ -415,7 +418,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - _Requirements: (範囲外)_
 
   - [ ] 6.5 最終チェックポイント
-    - `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build`、`npm.cmd run synth -w infra` がルートで通ること。`npm.cmd ci` が成功すること。すべての Property(1〜24)に、テストがあること。保留しているタスクがあれば報告する
+    - `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build`、`npm.cmd run synth -w infra` がルートで通ること。`npm.cmd ci` が成功すること。すべての Property(1〜25)に、テストがあること。保留しているタスクがあれば報告する
     - デプロイは、所有者に確認してから行う
 
 - [ ] 7. 【段階7】プレイテスト 1 の変更
@@ -458,6 +461,39 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - ※ 結果: `npm.cmd run lint`、`typecheck`、`test`(1318 件が成功、49 件はスキップ)、`build` が通った。ボットが入らないこと、ボットなしで AI のコメントが出ること、答えの一覧は、自動のテスト(core、local-server、Lambda、画面)で確かめた。画面での確認(1つのタブでボットが入らない、2つのタブで `whats_this` の答えの一覧が残る)は、所有者が行う。まだ確認されていないので、7.7 は [x] にしない
     - `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build` がルートで通ること。ローカルで、1つのタブで部屋を作るとボットが入らず、絵を送ると AI のコメント(モック)が出ること。2つのタブで、4つのモードのどれかが選ばれ、`whats_this` で答えの一覧が残ること(画面での確認は所有者が行う)
 
+- [ ] 8. 【段階8】プレイテスト 2 の変更
+  - 背景: プレイテスト 1 の残り。(1) 2人の投票が毎回同点になる、(2) `whats_this` は2人だと競争がない、(3) `story` のお題が分かりにくい、(4) 投票の場面で絵が小さい、(5) 結果の画面で勝者を見るのにスクロールが要る、の5つを直す。requirements と design は、先に直した(別のコミット。要件 1.3、4.8、5.4、5.5、6.1、6.14、10.8、10.9、14.10、14.13、15.3。判断 25〜29。Property 5、20、25)
+  - [ ] 8.1 自分の絵にも投票できるようにする
+    - 触るファイル: `packages/core/src/game/draw-and-vote.ts`(`drawAndVoteVote` の、自分の絵の拒否を外す)、`draw-and-vote.test.ts`、`game-service.vote.test.ts` ほか、自分の絵への票を拒否する前提のテスト
+    - 1人1票、2票目は `wrong_phase`、ゲームにない絵は `invalid_field`、同点の `judging` と AI 審査員は変えない
+    - テスト: Property 5(自分の絵への票を数える)。2人がそれぞれ自分に入れると同点で `judging`、2人が同じ絵に入れるとその持ち主が勝つ
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
+    - _Requirements: 5.4, 5.5, 14.13_
+  - [ ] 8.2 モードごとに必要な人数を持たせる(`whats_this` は3人以上)
+    - 触るファイル: `packages/core/src/room-modes.ts`(`MODE_MIN_HUMANS`、`eligibleModes`)、`game/index.ts`(`start` で、人の数で選べるモードだけから選ぶ。残りがなければ `not_enough_players`)、テスト(`room-modes.test.ts`、`reduce.test.ts`、2人で `whats_this` を遊ぶ前提のテストは3人に直す)
+    - `MIN_HUMANS` は 2 のまま。途中で2人になった `whats_this` は続ける(今の `whatsThisLeft` の動き。テストで固定する)
+    - テスト: Property 25(2人では `whats_this` が選ばれず3つが等確率、3人以上では4つ、`MIN_HUMANS` は `MODE_MIN_HUMANS` の最小値、選べるモードがないと `not_enough_players`)。Property 20(3人の `whats_this` が最後まで進む、1人が抜けて2人で最後まで進む)
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
+    - _Requirements: 1.3, 6.1, 6.14, 14.10, 14.13_
+  - [ ] 8.3 `story` のお題を昔話・童話にする
+    - 触るファイル: `packages/core/src/game/content.ts`(`STORY_PROMPTS`)、`content.test.ts`、お題の文字列を固定で比べているテスト
+    - 判断 27 の基準で 20 個。英語。著作権の切れた話だけで、特定の会社の映画や作品の名前・キャラクターは使わない
+    - テスト: 20 個前後で重複がない、どれも空でなく短い(既存のテスト)
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
+    - _Requirements: 4.8, 14.13_
+  - [ ] 8.4 画面: 自分の絵への投票、投票の場面の上下の配分、結果の画面の並び
+    - **画面の設計を先に出し、承認を得てから実装する**(`implementation-workflow.md`)
+    - 触るファイル(予定): `apps/web/src/components/room-screen.tsx`(自分の絵にも投票ボタンを出す。投票の場面の配分。結果の画面の要約と中身)、`vote-result.tsx`、`scores-result.tsx`、`story-result.tsx`、`chain-result.tsx`、`styles/room.css`、`styles/game.css`、テスト
+    - PC とスマホの縦画面で確認する(所有者)
+    - _Requirements: 5.4, 10.8, 10.9, 14.13_
+  - [ ] 8.5 `docs/judges.md` を直す
+    - 触るファイル: `docs/judges.md`(英語)
+    - 自分の絵にも投票できること、`whats_this` は3人以上で遊ぶこと(2人では選ばれない)、`story` のお題の例、結果の画面で勝者が一番上に出ること
+    - 完了の確認: `npm.cmd run lint`(Prettier)
+    - _Requirements: 15.3_
+  - [ ] 8.6 チェックポイント(段階8)
+    - `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build` がルートで通ること。PC とスマホの縦画面での確認は、所有者が行う
+
 ## Notes
 
 - 各タスクは、1つ終えるごとに、チェックが通ってコミットできる大きさにしてある。コミットの手順は `.kiro/steering/git.md` に従う(チェックが通ったら、先に `tasks.md` でそのタスクを完了にして、変更を指定したファイルだけ `git add` してコミット。1行目は英語で `Task <番号>: <要約>`)
@@ -495,7 +531,10 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     { "id": 21, "tasks": ["5.10"] },
     { "id": 22, "tasks": ["7.1", "7.2", "7.3", "7.4"] },
     { "id": 23, "tasks": ["7.5", "7.6"] },
-    { "id": 24, "tasks": ["7.7"] }
+    { "id": 24, "tasks": ["7.7"] },
+    { "id": 25, "tasks": ["8.1", "8.2", "8.3"] },
+    { "id": 26, "tasks": ["8.4", "8.5"] },
+    { "id": 27, "tasks": ["8.6"] }
   ]
 }
 ```
