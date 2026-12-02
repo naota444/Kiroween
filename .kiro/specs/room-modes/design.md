@@ -98,7 +98,9 @@ stateDiagram-v2
   lobby --> playing: game_start (人が2人以上。4つから1つ決めて)
   playing --> playing: 絵 / 投票 / コメント / スキップ (モードの規則)
   playing --> finished: 最後の場面が終わる / 人が全員いなくなる
-  finished --> [*]: 部屋の期限切れ(3 時間)
+  playing --> playing: 45 秒たつと、画面が game_skip を自動で送る(サーバーは時計で判断。タイマーなし)
+  finished --> lobby: game_stay が2人そろう(またはいる人が全員 Stay)。絵を消す。期限は延びない
+  finished --> [*]: 部屋の期限切れ(3 時間)。lobby と playing からも
 ```
 
 ### 1通のメッセージの処理(`whats_this` の正解の例)
@@ -149,7 +151,10 @@ stateDiagram-v2
 | 34  | 読んでいる間の待ち | `reading` の場面を作る。絵が受理されると、`step = 'reading'`(`playing` のまま)に進み、全員の画面に「AI が絵を見ている」と出す。次の人は、読み取りが反映されるまで描き始められない(`drawing` は `wrong_phase`)。読み取りが終わると、次の Turn の `drawing` に進む。`reading` のまま止まったとき(答えが届かない)は、45 秒後に、人なら誰でも `game_skip` で、読めなかったことにして進める | 次の人が描き始めたあとで、前の絵が `broken` と分かると、描いた絵が無駄になる。最大 8 秒(通常は 1〜2 秒)待たせるほうが、公平で単純。待ちは Lambda のインライン待ちの中で行い、タイマーを使わない(要件 3.6) |
 | 35  | 古い形の扱い | 状態の型から `step: 'word'`、`words` を外し、`picture_chain` を `{ cursor, step: 'drawing' \| 'reading' \| 'naming', drawings, drawers, candidates, readings, linkedFrom, intents, end, limit }` にする。メッセージは増やさない(`comment_submit` を Intent に使い、`GameStep` に `reading`、`naming` を足す)。`GameResult.words` と `links` は、契約に残して、チェーン v3 では `null` にする(`GameResult.chain` に新しい結果を入れる)。**古い部屋は、簡単に読み替える**(`migrateChain`。`reduceGame` の入口と `toGameView` で使う): 保存された `playing` の古い `picture_chain`(`word` / `draw`)は、その時点の絵で `finished`(`limit`)にする(古い言葉を Intent の代わりに出し、Reading と links はなし)。v3 として続ける仕組みは作らない。保存された `finished`(`words`、`links` を持つ)は、`chain` に変換して、絵、古い言葉(Intent の代わり)、古い links、Reading なし、`limit` で出す | 部屋は約3時間で消えるので、古い `playing` の部屋は、すぐに自然に消える。続ける仕組みを作るより、終わらせるほうが、規則が単純で、壊れにくい。契約のフィールドを消すと、保存済みの部屋と、古い画面が壊れる。増やすだけなら、古いものは読める。古い状態を読む変換を1か所に集めると、規則(`reduceGame`)は新しい形だけを扱えばよい。`invalid_word` のエラーコードは契約に残す(使わない) |
 
-### 調査で確認した事項(2026-11-28、現在の `main` のコード)
+| 36  | 自動スキップ(プレイテスト 3) | 45 秒の判断は、今までどおりサーバー(`reduceGame` の `ctx.now - stepStartedAt >= SKIP_AFTER_MS`)で行い、サーバーにタイマーは置かない。**送るのは画面。** `playing` で、自分が `order` にいる(Spectator でない)参加者の画面が、`GameView.skipAvailableAt`(サーバーの時計の `stepStartedAt + 45 秒`)に画面の時計が達したとき、`game_skip` を自動で送る。**全員が送る**(決まった人だけにすると、止まっている人が担当のときに進まない。`reading` は番の人がおらず、`naming` は答える人が Turn ごとに変わるので、「担当」で決めない)。同じ場面で全員が同時に送らないよう、`order` の i 番目の人は `skipAvailableAt + AUTO_SKIP_MARGIN_MS(1,000)+ i × AUTO_SKIP_STAGGER_MS(1,500)` に送る。新しい `game_state`(`version` が進んだもの)が届いたら、予約を取り消し、新しい場面で予約し直す。**重複**: 先に届いた `game_skip` が場面を進めると `stepStartedAt` が新しくなり、同時に読んだ2つめは CAS の衝突の再読み込みで経過時間が足りなくなるので、`reduceGame` が `wrong_phase` を返す(状態は変わらない)。`GameService` は、`game_skip` と `game_stay` の `wrong_phase` を、`error` メッセージとして送らない(静かに捨てる)。ほかのエラー(`invalid_field`、`room_not_found`)は今までどおり。**時計のずれ**: 画面の時計が早いと、サーバーが捨てる。画面は、送ってから `AUTO_SKIP_RETRY_MS`(5,000)たっても `version` が変わらなければ、もう一度送る(場面ごとに最大 `AUTO_SKIP_MAX_TRIES`(6)回。約 30 秒、ずれが 30 秒まで)。あきらめたときだけ、Skip ボタンを出す(手で押せる)。**`reading` と Lambda の時間切れ**: `stepStartedAt` は、絵を受理して `reading` に進めた書き込みの時刻なので、Lambda が読み取りの途中で止まっても、45 秒後に画面が `game_skip` を送り、`pictureChainSkip` が読めなかったことにして進める。遅れて届く読みは `wrong_phase` で捨てる(判断 34)。`naming` は、Intent を送るたびに `stepStartedAt` が新しくなるので、Intent 1つごとに 45 秒 | 常駐タイマーは、Lambda では作れない(要件 3.6)。画面の時計は、人の参加者が送るメッセージとして扱えるので、要件 3.6 を壊さない。全員が送っても、成功するのは1通だけで、残りは捨てられるだけ(最大8通。費用は小さい)。ずらしを入れると、先に送った人の `game_state` が届いて、ほかの人の予約が取り消されるので、実際に届く `game_skip` は、ほぼ1通になる。エラーを返さないのは、重複は想定どおりの動きで、画面に「その操作はできません」と出すと、遊んでいる人を驚かせるため。再送は、画面の時計が早いときと、メッセージが失われたときを同じ仕組みで直す。Skip ボタンは、自動がうまくいくときは 1〜2 秒しか見えず、押す前に消えるので、常には出さない。自動があきらめたときの手段として残す |
+| 37  | ゲーム中は部屋に入れない(プレイテスト 3) | `RoomService.joinRoom` で、部屋を見つけた直後(別の部屋から外す処理より前)に、`room.game?.phase === 'playing'` で、かつ、その接続が `room.participants` にいなければ、`game_in_progress` で断る(部屋番号でも、一覧の `roomId` でも同じ関数なので、両方に効く)。エラーコード `game_in_progress` と、文言 "A game is in progress. Try again later." を足す。断られた人の `ConnectionState` は変えない。**新しい人と戻ってきた人の見分け方**: 部屋の `participants` に同じ `connectionId` がいるかどうか。すでにいる接続からの `join`(今の「再参加」の経路 `existing && state.roomId === room.roomId`)は、人数を変えずに `room_joined`、絵、`game_state` を再送する(今までどおり)。**接続が切れた人は、切断の時点で `leaveRoom` で部屋から外れている**ので、再接続は新しい `connectionId` の新しい人になり、ゲーム中は入れない。切断した人の席を残し、同じ識別で戻す仕組みは、今もなく、作らない(トークンを持たせる必要があり、範囲が大きい)。`lobby`、`finished`、`game` がない古い部屋は、今までどおり入れる。`finished` の部屋に入った人は、結果を見て Stay か Leave を選べる。**部屋の一覧**: `RoomSummary` に `inGame: boolean`(`game.phase === 'playing'`)を足す。ゲームが始まったとき、`playing` でなくなったとき(`finished`)に、`GameService.publish` が `ports.roomsChanged(geohash)` を呼び、一覧を更新する(参加者の増減のときと同じ仕組み)。画面は、`inGame` の部屋に "In game" と出し、参加ボタンを押せなくする。**競合**: 参加の確認と Start が同時に起きると、確認のあとで Start が通り、入った人が `involved` にいないまま `playing` になることがある。その人は、今までどおり Spectator として扱う(要件 2.6) | 途中で入った人は、遊べないのに、ゲームの流れを見るだけになる。入れないほうが、遊んでいる人にも、入ろうとした人にも分かりやすい。確認を `joinRoom` の1か所に置くので、部屋番号と一覧の両方に同じ規則が効く。切断した人を戻す仕組みを作らない理由: 今は切断すると参加者から外れる(`handleDisconnect` → `leaveRoom`)ので、戻す席が残っていない。席を残すには、保存と期限、順番の人が抜けたときの扱いを変える必要があり、この変更の範囲を超える。確認と Start の競合を、ロックで防ぐには、`addParticipant` に `game.phase` の条件を足す必要があり、DynamoDB のトランザクションが重くなる。起きる確率が低く、起きても Spectator として遊べない人が1人増えるだけなので、許す |
+| 38  | もう1回(Leave か Stay。プレイテスト 3) | メッセージ: `game_stay { roomId }` を足す(Leave は今の `leave`)。状態: `finished` に `stay?: PlayerKey[]`(省略は空)を足す。出来事: `{ type: 'stay', by, humans }`(`humans` は、いま部屋にいる人の参加者の数)。`left` は、`finished` でも、`stay` から外して、再判定する。**条件**: 残る人の数 `s = stay.length`、いる人の数 `h`。`s >= MIN_HUMANS(2)`、または `s >= 1 かつ s >= h`(いる人が全員 Stay)になったら、すぐに `lobby`(`{ phase: 'lobby', version: +1, involved: [] }`)にする。選んでいない人を待たない(タイマーがないため)。選んでいない人は、そのまま部屋に残り、ロビーに移る(ロビーで Leave できる)。1人だけ Stay: 条件を満たさないので、`finished` のまま待つ(画面は "Waiting for others"。ほかの人が Stay すれば2人で、全員が Leave すれば `h = s` になって、ロビーに戻る)。同じ人の2回目の `game_stay` は、状態が変わらない(エラーなし)。`finished` でない `game_stay` は、静かに捨てる(判断 36)。**前の結果**: `lobby` にすると、`finished` の状態(`result`、`stay`)は新しい `lobby` に置き換わって消える。部屋の絵は `RoomStore.clearDrawings(roomId)` で消す(状態の書き込みのあとに行う。失敗しても、ゲームは進める。絵が残っても、次のゲームの規則は絵の ID で見るので壊れない)。画面は、`finished` から `lobby` に変わるのを見て、手元の絵を消す(新しいメッセージは足さない)。**期限**: `expiresAt` は変えない(作成から約3時間)。**AI**: 1日のカウンターなどは、リセットしない。**モード**: `lobby` に戻ったあとの `game_start` は、今までの規則(Property 1、25)で選び直す。`involved` が空になるので、識別は使い回せる(要件 3.7 は、`lobby` ではかからない) | 「全員が選んだら」だけにすると、席を立った人、タブを閉じない人が1人いるだけで、全員が進めない(サーバーにタイマーがない)。「Stay が2人そろった時点」は、Start に必要な人数と同じで、待つ理由がない。いる人が全員 Stay の場合を足すのは、2人で遊んでいて片方が Leave したとき(1人の Stay)や、残りの人が全員 Leave したときに、部屋が `finished` のまま動かなくなるのを防ぐため。ロビーでも1人で待てる(今までと同じ)。絵を消すのは、ロビーの共有ボードに、前のゲームの絵が残ると、次のゲームの絵と混ざって見えるため。期限を延ばさないのは、約3時間という約束(プライバシーとコスト。要件 13.9)を守るため |
+| 39  | 結果の画面のボタン(プレイテスト 3) | 結果の画面(`ResultLayout` の要約と中身)は変えない。Stay と Leave は、下の画面に出す。`finished` の下の画面は、今、キャンバスだけなので、キャンバスの上に、ロビーの Start の帯と同じ形の帯を置く(`start-bar` と同じ作り)。帯には、"Stay" と "Leave" のボタン、Stay した人の名札と "Waiting for others"(自分が Stay したあと。ボタンは Stay を押せなくする)を出す。上の画面の高さは変えない | 結果の中身は、はみ出した所を、上の画面の中でスクロールさせる作り(要件 10.9)なので、ボタンを上の画面に足すと、要約と中身の取り合いになる。下の画面は、`finished` の間、キャンバスのほかに何もなく、ロビーの Start の帯と同じ置き場所が使える。ボタンが画面の同じ場所にあれば、ロビーの Start と同じように覚えられる |### 調査で確認した事項(2026-11-28、現在の `main` のコード)
 
 - `BotService` は、部屋に**ボットを1体**だけ置く(`bot:<roomId>`)。人の参加をきっかけに `join_by_code` で加える。人のメッセージのあとに、`scheduleDelay`(local-server は `setTimeout`、Lambda はインライン待ち)で、事前の絵を1枚返す。常駐のタイマーは持たない
 - `isBotConnectionId` は、`bot:` の接頭辞で判定する。複数のボットにしても、判定は変えずに済む
@@ -191,7 +196,16 @@ stateDiagram-v2
 - 画像は `appendDrawing` で保存されたあと、`store.listDrawings` で引ける(審査員がそうしている)。`imageKey` だけの絵(画像データなし)は、AI に渡せない
 - local-server の `server.game.test.ts` と Lambda の `handler.test.ts` の一部は、`ENABLED_MODES.indexOf(...)` と乱数でモードを選んでいる。`enabledModes` で固定する形に直す(要件 14.15)
 - 結果の画面は、段階8の `ResultLayout`(要約と中身)を使う。しりとりの結果(`ChainResult`)は、今は絵と言葉の並びと「Links: n / m」
-### 未確認の点(実装時に確認する)
+### 調査で確認した事項(プレイテスト 3、現在の `main`)
+- 45 秒の判断は、`reduceGame` の `skip` の先頭(`ctx.now - state.stepStartedAt < SKIP_AFTER_MS` なら `wrong_phase`)。どのモードも、スキップで場面を進めたとき、`stepStartedAt` を `ctx.now` にする(`story`、`draw-and-vote`、`whats-this`、`picture-chain` のそれぞれ。確認済み)ので、2つめの `game_skip` は経過時間が足りず `wrong_phase` になる。`finished` に進んだ場合も `wrong_phase`
+- `GameService.handle` は、`dispatch` が返したエラーを、`sendError` で送り返している。`game_skip` と `game_stay` の `wrong_phase` を送らない変更は、ここの1か所
+- `GameView.skipAvailableAt` は、`stepStartedAt + SKIP_AFTER_MS`(サーバーの時計の絶対時刻)で、`playing` のとき入る。画面は今、`useNow` の時計と比べて Skip ボタンを出している(`game-panel.tsx` の `canSkip`)
+- 接続が切れると、`handleDisconnect` が `leaveRoom` を呼び、参加者から外す。再接続の仕組み(自動の再接続、識別の引き継ぎ)は、今もない(`connection.ts` に "No automatic reconnection")
+- 参加の入口は `RoomService.joinRoom` の1つ(`join`、`join_by_code`、`create_room` が共通で使う)。すでに部屋にいる同じ接続の `join` は、人数を変えずに `room_joined` を再送する「再参加」の経路がある
+- 部屋の一覧は `buildRoomList` が `RoomSummary` を作る。`roomsChanged` は、参加者の増減のときに呼ばれ、ゲームの状態の変化では呼ばれていない
+- `DynamoDbRoomStore` に、部屋の絵をすべて消す `deleteDrawingsOf`(キーだけ射影して Query し、25 件ずつ BatchWriteItem)が、期限切れの削除用にある。`clearDrawings` は、これを公開して使える。`MemoryRoomStore` は、配列を空にする
+- `finished` の状態は `{ phase, mode, version, involved, result, prompt? }`。`lobby` は `{ phase: 'lobby', version, involved: [] }`。`involved` が空になると、識別の使い回しの制限(要件 3.7)は外れる
+- 結果の画面の下の画面は、`role = 'finished'` のとき、キャンバスだけ(`game-panel.tsx`)。ロビーの Start の帯は `start-bar`### 未確認の点(実装時に確認する)
 
 | 点                                                                                                     | 確認方法                                                                                                                     |
 | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -702,6 +716,35 @@ export function normalizeCandidates(words: readonly string[]): string[] | null;
 - **Lambda の時間**: 読み取りは `drawing_submit` を処理する Lambda の中で待つ。最悪の合計は約 12 秒(判断 33)で、timeout 15 秒に収まる
 - **ゲーム中に AI 司会者を呼ばない決まり(要件 11.6)との関係**: `AiWordReader` は `AiHost` とは別のインターフェースで、`BotService.askAiHost` の門の外にある。`ai_comment` は送らない。答え(候補と Reading)は、`finished` まで誰にも見せない
 
+### 13. 部屋の流れ(プレイテスト 3。判断 36〜39)
+**契約(additive)**
+- クライアント: `GameStay { type: 'game_stay'; roomId: string }`(`ClientMessage` と `GameClientMessage` に足す。パーサーと `MESSAGE_SPECS`、core の README の表にも足す)
+- エラーコード: `game_in_progress`(`ERROR_TEXT`: "A game is in progress. Try again later.")
+- `RoomSummary.inGame: boolean`
+- `GameView.stay: ParticipantIdentity[]`(`finished` で、Stay した人。ほかの場面は空。パーサーは、欠けていれば空として読む)
+- `finished` の `GameData` に `stay?: PlayerKey[]`。`GameEvent` に `{ type: 'stay'; by: PlayerKey; humans: number }`
+
+**規則(`game/index.ts`、純関数)**
+- `reduceGame` の `finished` で: `stay` は、`by` を `stay` に足す(すでにいれば `state` をそのまま返す)。条件(判断 38)を満たすなら `{ phase: 'lobby', version + 1, involved: [] }`、満たさなければ `stay` を更新した `finished`(`version + 1`)。`left` は、`who` を `stay` から外し、`humansLeft` で条件を再判定する(`stay` が変わらず、条件も満たさなければ、`state` のまま)
+- `lobby` と `playing` の `stay` は `wrong_phase`
+- 条件は1つの関数 `shouldReturnToLobby(stay: number, humans: number): boolean`(`stay >= MIN_HUMANS || (stay >= 1 && stay >= humans)`)に書く
+
+**`GameService`**
+- `game_stay` を `dispatch` に足す: 参加者でなければ `invalid_field`。`apply` に `{ type: 'stay', by, humans: humansOf(room).length }` を渡す
+- `handle` は、`game_skip` と `game_stay` の `wrong_phase` を、`sendError` しない(判断 36)
+- `publish` の中で、`previous` から `state` への変化を見る: (1) `playing` でなかったものが `playing` になった、または `playing` だったものがそうでなくなったとき、`ports.roomsChanged(room.geohash)` を呼ぶ(`geohash` が `null` なら呼ばない)。(2) `finished` から `lobby` になったとき、`store.clearDrawings(roomId)` を呼ぶ(失敗は握りつぶす)。順番は、状態の書き込み → `game_state` の送信 → `clearDrawings` → `roomsChanged`
+- AI 司会者は、`lobby` に戻ったあとは、今までどおり(ゲーム中だけ止める)
+
+**`RoomService`**
+- `joinRoom`: 判断 37 の確認を、`findRoom` と「再参加」の経路のあと、満員の確認の前に置く。`buildRoomList` は `inGame` を入れる
+- `game_stay` を `games.handle` に渡す(`switch` に足す)
+
+**`RoomStore`**: `clearDrawings(roomId): Promise<void>`(部屋がなくても失敗しない)。`MemoryRoomStore` は絵を空にする。`DynamoDbRoomStore` は `deleteDrawingsOf` を使う。契約テストを、両方に通す
+
+**`apps/web`(画面の設計は、タスク 10.7 で出して承認を得る)**
+- 自動スキップ: `useAutoSkip`(予約、取り消し、再送、あきらめ)。`game-panel.tsx` の Skip ボタンは、あきらめたときだけ出す。`game_skip` へのエラーは来ないので、エラーの握りつぶしはいらない
+- 参加の拒否: `game_in_progress` のエラーを、今のエラーの表示の仕組みで出す(文言はサーバーのもの)。一覧は "In game" を出し、参加ボタンを押せなくする(`room-list` の部品)
+- 結果の画面: 下の画面の帯に Stay と Leave。Leave は今の `leave`(ホームへ)。`state/app-state.ts` は、`game_state` が `finished` から `lobby` に変わったとき、手元の絵(`drawings`)と、`whats_this` の答えの一覧などの手元のゲームの記録を消す
 ### 設定値
 
 | 名前                    | 値            | 場所                                       |
@@ -711,6 +754,10 @@ export function normalizeCandidates(words: readonly string[]): string[] | null;
 | `COMMENT_MAX_CHARS`     | 20            | 同上                                       |
 | `COMMENT_INTERVAL_MS`   | 2,000         | 同上                                       |
 | `SKIP_AFTER_MS`         | 45,000        | 同上                                       |
+| `AUTO_SKIP_MARGIN_MS`   | 1,000         | `apps/web/src/game/auto-skip.ts`(プレイテスト 3) |
+| `AUTO_SKIP_STAGGER_MS`  | 1,500         | 同上(`order` の i 番目 × この値だけ遅らせる) |
+| `AUTO_SKIP_RETRY_MS`    | 5,000         | 同上(送ってから、`version` が変わらなければ送り直す) |
+| `AUTO_SKIP_MAX_TRIES`   | 6             | 同上(場面ごと。あきらめたら Skip ボタンを出す) |
 | `botJoinsRooms`         | 偽(既定)    | `BotServiceOptions`(プレイテスト 1)        |
 | `MAX_ANSWERS_PER_ROUND` | 50            | `apps/web/src/state/app-state.ts`          |
 | `MAX_ANSWER_ROUNDS`     | 8             | 同上(`MAX_PARTICIPANTS` と同じ。全ラウンド) |
@@ -878,7 +925,15 @@ export function normalizeCandidates(words: readonly string[]): string[] | null;
 
 *For any* `picture_chain` の進行で、`playing` の間に送られたすべてのメッセージ(`ai_comment` を含む)の JSON に、AI の候補も、Reading も、送られた Intent も含まれない(AI の読み取りの偽物が、ゲームの語を返すようにして確かめる)。`finished` のあとの `game_state` の `result.chain` に、すべて入る。AI の読み取りが遅れて届いても、`reading` の場面でなければ捨てられ、状態は変わらない。1回の読み取りにつき、`claimAiSlot` は1回だけで、再試行はない。
 **Validates: 要件 7.3、7.6、7.9、7.13、12.7、14.14**
-## Error Handling
+### Property 29: 自動スキップは、場面を1回だけ進める
+*For any* ゲームの場面(全モードの、`reading` と `naming` を含むすべての `step`)と、同じ場面への `game_skip` の列(時刻つき)で、`stepStartedAt` から 45 秒たつ前のものと、場面がすでに進んだあとのものは、状態を変えず、`error` メッセージを送らない。45 秒たったあとの最初の1通だけが場面を進める。2通が同時に届いても、場面は1回だけ進み、次の場面は進まない(CAS)。画面(偽の時計)は、`skipAvailableAt` + 余裕 + 順番 × ずらし に送り、新しい `version` が届いたら予約を取り消し、`AUTO_SKIP_RETRY_MS` たっても `version` が変わらなければ送り直し、場面ごとに最大 `AUTO_SKIP_MAX_TRIES` 回で止めて、そのときだけ Skip ボタンを出す。`reading` のまま Lambda が止まった状態は、45 秒後の `game_skip` で進み、遅れて届いた読みは捨てられる。
+**Validates: 要件 3.5、3.6、7.8、16.1〜16.7、14.16**
+### Property 30: ゲーム中は新しい人が入れない
+*For any* 部屋の状態(`lobby`、`playing`、`finished`、`game` なし)と、参加の要求(部屋番号、一覧の `roomId`、すでにいる接続、別の部屋にいる接続)で、`playing` のとき、部屋に `connectionId` がいない接続は `game_in_progress` で断られ、部屋、参加者、`game`、ほかの参加者への送信、断られた接続がいた別の部屋は変わらない。すでにいる接続の `join` は、人数を変えずに `room_joined` を再送する。`lobby`、`finished`、`game` なしでは、今までどおり入れる。`room_list` の `inGame` は、`game.phase === 'playing'` と一致し、ゲームの開始と、`playing` でなくなったときに `roomsChanged` が呼ばれる。
+**Validates: 要件 2.6、17.1〜17.8、14.16**
+### Property 31: Stay の条件と、ロビーへの戻り
+*For any* `finished` の状態と、`stay`(`by`、`humans`)と `left`(`who`、`humansLeft`)の列で、`stay` の長さは、重複がなく、いま部屋にいる人だけで、`s >= 2` または(`s >= 1` かつ `s >= humans`)になった最初の出来事で、`lobby`(`involved: []`、モードなし、結果なし、`stay` なし)になり、それ以前の出来事では `finished` のまま(同じ人の2回目の `stay` は状態が変わらない)。`lobby` や `playing` の `stay` は状態を変えない。ロビーに戻ったあと、`version` は増え続け、部屋の絵は消え、`expiresAt` は変わらず、次の `game_start` は、人の数で選べるモード(Property 25)から選び直し、2回目のゲームも最後まで進む。1人だけ Stay して、ほかの全員が `left` したら、`lobby` に戻る。
+**Validates: 要件 3.8、18.1〜18.9、14.16**## Error Handling
 
 | 状況                                                                         | エラーコード       | 備考                                                             |
 | ---------------------------------------------------------------------------- | ------------------ | ---------------------------------------------------------------- |
@@ -890,7 +945,9 @@ export function normalizeCandidates(words: readonly string[]): string[] | null;
 | 2 秒以内の連続した Comment                                                   | `rate_limited`     | 記録を更新しない                                                 |
 | 禁止語を含む Comment                                                         | `comment_blocked`  | 配信しない、保存しない、ログに出さない                           |
 | (しりとりで、つながっていない言葉)                                           | 拒否しない         | 結果の `links` を偽にするだけ(`invalid_word` は使わない)         |
-| `game_skip` が、45 秒より前                                                  | `wrong_phase`      |                                                                  |
+| `game_skip` が、45 秒より前、または、場面がすでに進んだあと(重複) | (返さない)         | 状態は変えない。`error` も送らない(判断 36)。`game_stay` の `lobby` と `playing` での送信も同じ |
+| 新しい人が、`playing` の部屋に入ろうとした(部屋番号でも一覧からも) | `game_in_progress` | "A game is in progress. Try again later."。部屋と、その人の今の部屋は変えない(判断 37) |
+| 参加者でない接続からの `game_stay`                                           | `invalid_field`    |                                                                  |
 | `game_start` を、人が 2 人未満で送った(ボットは数えない) | `not_enough_players` | 状態は変えない。画面は、Start を押せなくして案内を出す |
 | CAS が3回続けて衝突した                                                      | `internal_error`   | 状態は変えない                                                   |
 | 部屋がない、期限切れ                                                         | `room_not_found`   | 既存と同じ                                                       |
@@ -908,6 +965,7 @@ export function normalizeCandidates(words: readonly string[]): string[] | null;
 | 画面                   | リデューサーの新しいメッセージ、`roleOf`、バナー、役割ごとの下の画面、答えの入力欄が答えの場面だけにあること、`CommentOverlay`(偽の時計)、答えの一覧(順序、`correct` の印、ラウンドの切り替え、テキストとして出すこと。Property 23)、`prefers-reduced-motion`、`dangerouslySetInnerHTML` がないこと |
 | 古い部屋               | Property 18                                                                                                                                                                                    |
 | しりとり(チェーン v3) | `MockAiWordReader` で、つながる列、切れる列、同じ単語の列、失敗の列を作り、`reduceGame` と `GameService` を通す(Property 26〜28)。`normalizeReading`(Property 27)。`BedrockAiWordReader` は偽のクライアントで、要求(画像1枚)、JSON の答え、8 秒、再試行なし、ログに画像と単語がないことを確かめる。古い部屋の読み方(`migrateChain`)。local-server と Lambda の統合テストは、乱数ではなく `enabledModes` でモードを固定する |
+| 部屋の流れ(プレイテスト 3) | 純関数: `stay` と `left` の列で `shouldReturnToLobby` と `reduceGame` の `finished`(Property 31)。`GameService`: `game_skip` の重複と早い送信が、エラーなしで捨てられ、同時の2通で場面が1回だけ進むこと(Property 29)、`reading` のまま止まった状態の自動スキップ、`game_stay` から `lobby` までと `clearDrawings`、`roomsChanged`。`RoomService`: `playing` の部屋への参加の拒否(部屋番号と一覧)、再参加、別の部屋にいる接続(Property 30)、`inGame`。`RoomStore`: `clearDrawings` の契約テスト(メモリと DynamoDB)。local-server と Lambda: 2人で1つのゲームを遊び、Stay でロビーに戻り、もう一度遊ぶ。画面: 偽の時計で、自動スキップの予約、取り消し、再送、あきらめ(Property 29)。参加を断られた表示、一覧の "In game"、結果の画面の Stay と Leave、`finished` から `lobby` で絵が消えること |
 | 手動(実機) | iPhone で、答えの入力欄とキーボード、拡大表示とコメント。1台では、AI のコメント(ボットはいない。人が1人のとき、Start が押せず、案内が出ること)。ゲームは、ブラウザのタブ2つ、または2台で、4つのモードを1回ずつ。`whats_this` の答えの一覧(誰が何と答えたか、誰が当てたか) |
 
 ## 他の Spec と文書への影響
@@ -934,6 +992,7 @@ export function normalizeCandidates(words: readonly string[]): string[] | null;
 | 7    | プレイテスト 1 の変更: `find_the_one` を Start で選ばない、ボットを部屋に入れない、`whats_this` の答えの一覧(タスク 7.1〜7.6) | 中       |
 | 8    | プレイテスト 2 の変更: 自分の絵への投票、モードごとの人数(`whats_this` は3人以上)、`story` のお題、投票の場面と結果の画面の並び(タスク 8.1〜8.6) | 中       |
 | 9    | しりとりの作り直し(チェーン v3): 絵だけを描く、AI が絵を単語として読む、つながらない・同じ単語で終わる、終わったあとに Intent を送る(タスク 9.1〜9.8) | 大       |
+| 10   | プレイテスト 3 の変更: 45 秒で自動スキップ、ゲーム中は部屋に入れない、もう1回(Leave か Stay)(タスク 10.1〜10.9) | 中       |
 
 段階1〜5は、それぞれ別の PR にする。段階1だけでは、目的を表示するだけで、ルールが動かない。**公開するのは、段階1と2を合わせた後が望ましい**。
 
