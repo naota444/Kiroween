@@ -592,6 +592,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd run lint`(Prettier)
     - _Requirements: 15.8_
   - [ ] 10.9 チェックポイント(段階10)
+    - ※ 結果: `npm.cmd run lint`、`typecheck`、`test`(1422 件が成功、51 件はスキップ)、`build` が通った。実際の画面での確認(2つのタブで、放置、ゲーム中の参加、Stay と Leave)と、実際の DynamoDB での契約テスト(opt-in)は、所有者が行う。まだ確認されていないので、10.9 は [x] にしない
     - `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build` がルートで通ること。実際の画面での確認(2つのタブで、放置、ゲーム中の参加、Stay と Leave)は、所有者が行う
 ## Notes
 
