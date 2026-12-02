@@ -1,10 +1,12 @@
 import { AI_DAILY_CAP_DEFAULT } from './ai-limits.js';
 import { cleanJudgeReason, type AiJudge } from './ai-judge.js';
+import type { AiWordReader } from './ai-word-reader.js';
 import { isBotConnectionId } from './bot-ports.js';
 import { systemClock, type Clock } from './clock.js';
 import { ERROR_TEXT } from './error-text.js';
 import { tiedDrawings } from './game/draw-and-vote.js';
 import { reduceGame } from './game/index.js';
+import { migrateGame } from './game/migrate.js';
 import { containsBannedWord, isValidCommentLength, sanitizeComment } from './game/text.js';
 import { identityFromKey, playerKey } from './game/types.js';
 import { secretRecipient } from './game/whats-this.js';
@@ -22,7 +24,7 @@ import type {
 import { COMMENT_INTERVAL_MS, ENABLED_MODES, MIN_HUMANS, type RoomMode } from './room-modes.js';
 import type { ServicePorts } from './room-service.js';
 import type { AiSlotLimits, RoomStore } from './room-store.js';
-import type { ConnectionState, Room } from './room-types.js';
+import type { ConnectionState, DrawingImage, Room } from './room-types.js';
 
 export type GameClientMessage = GameStart | GameSkip | CommentSubmit | VoteSubmit;
 
@@ -34,6 +36,7 @@ export type GameServiceOptions = {
   newId?: () => string; // 既定 crypto.randomUUID。絵の drawingId
   enabledModes?: readonly RoomMode[]; // start でモードを選ぶ対象。既定 ENABLED_MODES
   aiJudge?: AiJudge; // 同点の審査。なければ、審査員が使えないときと同じ(同点のまま終わる)
+  aiWordReader?: AiWordReader; // picture_chain の絵の読み取り。なければ、読めなかったことにして進む
   aiLimits?: AiSlotLimits; // dailyCap だけを使う(審査は部屋ごとの窓を使わない)。既定 AI_DAILY_CAP_DEFAULT
   log?: (line: string) => void; // 1日の上限に達したときの1行(BotService と同じ形)
   maxRetries?: number; // 既定 3(CAS の衝突のやり直し)
@@ -41,7 +44,7 @@ export type GameServiceOptions = {
 
 /** drawing_submit の門番の結果。publish は、絵の配信のあとに呼ぶ(game_state などを送る) */
 export type GateResult =
-  | { ok: true; drawingId: string | null; publish: () => Promise<void> }
+  | { ok: true; drawingId: string | null; publish: (image?: DrawingImage) => Promise<void> }
   | { ok: false; error: ErrorCode };
 
 type Applied =
@@ -75,6 +78,7 @@ export class GameService {
   private readonly enabledModes: readonly RoomMode[];
   private readonly maxRetries: number;
   private readonly aiJudge: AiJudge | undefined;
+  private readonly aiWordReader: AiWordReader | undefined;
   private readonly dailyCap: number;
   private readonly log: (line: string) => void;
 
@@ -87,6 +91,7 @@ export class GameService {
     this.enabledModes = options.enabledModes ?? ENABLED_MODES;
     this.maxRetries = options.maxRetries ?? 3;
     this.aiJudge = options.aiJudge;
+    this.aiWordReader = options.aiWordReader;
     this.dailyCap = options.aiLimits?.dailyCap ?? AI_DAILY_CAP_DEFAULT;
     this.log = options.log ?? (() => undefined);
   }
@@ -129,7 +134,8 @@ export class GameService {
     return {
       ok: true,
       drawingId,
-      publish: () => this.publish(applied.room, applied.state, applied.effects, applied.previous),
+      publish: (image) =>
+        this.publish(applied.room, applied.state, applied.effects, applied.previous, image),
     };
   }
 
@@ -324,6 +330,7 @@ export class GameService {
     state: GameData,
     effects: GameEffect[],
     previous: GameData | null,
+    image?: DrawingImage,
   ): Promise<void> {
     const humans = humansOf(room);
     const view = toGameView(state, humans.length);
@@ -339,6 +346,63 @@ export class GameService {
     }
     await this.sendSecret(room, previous, state);
     await this.runJudge(room, previous, state);
+    await this.runReader(room, previous, state, image);
+  }
+  /**
+   * picture_chain が reading に入ったとき(更新の前は、同じ Turn の reading でない)、AI に絵を1回だけ読ませ、
+   * 答えを read として反映して送る。読めない場合(読み手なし、絵の中身がない、1日の上限、失敗、時間切れ)は words: null。
+   * 入った書き込みに勝った処理だけがここに来る。反映は、読み直した状態に規則をかけるので、
+   * 先に skip などで reading が終わっていれば wrong_phase になり、答えは捨てられる(遅れた答え)。
+   * 読む間、次の人は待つ(Lambda の drawing_submit の中で待つ。判断 33)
+   */
+  private async runReader(
+    room: Room,
+    previous: GameData | null,
+    state: GameData,
+    image: DrawingImage | undefined,
+  ): Promise<void> {
+    const reading = (g: GameData | null): number | null =>
+      g !== null && g.phase === 'playing' && g.mode === 'picture_chain' && g.step === 'reading'
+        ? g.cursor
+        : null;
+    const turn = reading(state);
+    if (turn === null || reading(previous) === turn) return;
+    try {
+      const words = await this.askReader(room, image);
+      const applied = await this.apply(room.roomId, () => ({ type: 'read', turn, words }));
+      if (applied.ok && applied.changed) {
+        await this.publish(applied.room, applied.state, applied.effects, applied.previous);
+      }
+    } catch {
+      // 読み取りの失敗で、ほかの処理を止めない。reading のままなら、45 秒後の skip で進める
+    }
+  }
+  /**
+   * AI に絵を読ませる。使えないとき(読み手なし、絵の中身がない、1日の上限、失敗、答えの形が違う)は null。例外は投げない。
+   * 渡すのは絵1枚だけ(前の単語、名前は渡さない)。1日の上限は ai_comment と同じカウンターで、部屋の窓は使わない
+   */
+  private async askReader(room: Room, image: DrawingImage | undefined): Promise<string[] | null> {
+    try {
+      if (this.aiWordReader === undefined) return null;
+      if (image === undefined || image.imageData === null) return null;
+      const slot = await this.store.claimAiSlot(room.roomId, this.clock.now(), {
+        windowMs: 0,
+        dailyCap: this.dailyCap,
+      });
+      if (!slot.ok) {
+        if (slot.reason === 'daily_cap') {
+          this.log(JSON.stringify({ type: 'ai_daily_cap_reached', cap: this.dailyCap }));
+        }
+        return null;
+      }
+      const result = await this.aiWordReader.read({
+        roomId: room.roomId,
+        imageData: image.imageData,
+      });
+      return result.ok ? result.words : null;
+    } catch {
+      return null;
+    }
   }
   /**
    * 描いて投票が judging に入ったとき(更新の前は judging でない)、AI 審査員を1回だけ呼び、
@@ -455,7 +519,8 @@ export class GameService {
   private async readLiveRoom(roomId: string): Promise<Room | null> {
     const room = await this.store.getRoomById(roomId);
     if (room === null || room.expiresAt <= this.clock.now()) return null;
-    return room;
+    // 古い形の picture_chain は、いま読み出すときに v3 の形へ読み替える(判断 35)
+    return room.game === null ? room : { ...room, game: migrateGame(room.game) };
   }
 
   private sendError(connectionId: string, code: ErrorCode): Promise<void> {

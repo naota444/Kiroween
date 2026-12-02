@@ -15,10 +15,12 @@ import {
   drawAndVoteVote,
   type DrawAndVotePlaying,
 } from './draw-and-vote.js';
+import { migrateGame } from './migrate.js';
 import {
   pictureChainComment,
   pictureChainDrawing,
   pictureChainLeft,
+  pictureChainRead,
   pictureChainSkip,
   pictureChainStart,
   type PictureChainPlaying,
@@ -66,7 +68,7 @@ function modeStart(mode: RoomMode, order: readonly PlayerKey[], ctx: GameContext
     case 'whats_this':
       return whatsThisStart(order, ctx);
     case 'picture_chain':
-      return pictureChainStart();
+      return pictureChainStart(order.length);
   }
 }
 
@@ -137,7 +139,9 @@ function isStory(state: Extract<GameData, { phase: 'playing' }>): state is Story
  * ゲームの規則。純関数で、保存も送信もしない。
  * 状態が変わらないときは、同じ state(同じ参照)を返す。変わるときは version が 1 増える
  */
-export function reduceGame(state: GameData, event: GameEvent, ctx: GameContext): Reduced {
+export function reduceGame(stored: GameData, event: GameEvent, ctx: GameContext): Reduced {
+  // 保存された古い picture_chain は、先にチェーン v3 の形に読み替える(判断 35)
+  const state = migrateGame(stored);
   if (event.type === 'start') return start(state, event, ctx);
   if (state.phase === 'lobby') {
     return event.type === 'left'
@@ -183,6 +187,10 @@ export function reduceGame(state: GameData, event: GameEvent, ctx: GameContext):
     case 'judge_failed':
       return isDrawAndVote(state)
         ? drawAndVoteJudgeFailed(state)
+        : { ok: false, error: 'wrong_phase' };
+    case 'read':
+      return isPictureChain(state)
+        ? pictureChainRead(state, event.turn, event.words, ctx)
         : { ok: false, error: 'wrong_phase' };
     case 'comment':
       if (isWhatsThis(state)) return whatsThisComment(state, event.by, event.text, ctx);

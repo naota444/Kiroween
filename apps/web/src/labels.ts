@@ -25,8 +25,10 @@ export const LABELS = {
   watching: 'A game is in progress. You are watching.',
   skip: 'Skip',
   drawPrompt: 'Draw:',
-  youAreDrawing: 'You are drawing:',
   isDrawing: 'is drawing\u2026',
+  isNaming: 'is writing what they meant to draw\u2026',
+  aiReading: 'The AI is looking at the drawing\u2026',
+  turnOf: 'Turn',
   tapToVote: 'Tap a drawing in the upper screen, then vote.',
   votes: 'Votes',
   judging: 'The AI judge is deciding\u2026',
@@ -52,7 +54,7 @@ export const LABELS = {
     picture_chain: {
       icon: '\u{1F517}',
       name: 'Picture Chain',
-      rule: 'Type a word, draw it, pass on only the drawing. Words are revealed at the end.',
+      rule: `Draw only. The AI reads each drawing as a word. It's a word chain (Japanese "shiritori"): your word must start with the last letter of the word before. At the end, tell what you meant to draw.`,
     },
     whats_this: {
       icon: '\u2753',

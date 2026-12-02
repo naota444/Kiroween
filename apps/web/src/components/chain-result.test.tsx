@@ -1,95 +1,172 @@
-import type { GamePanelView } from '@doodle-nearby/core';
+import type { ChainResult as ChainData, ChainTurnResult } from '@doodle-nearby/core';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { ChainResult } from './chain-result.js';
+import { KEYS } from '../game/test-support.js';
+import { ChainResult, endText } from './chain-result.js';
 import source from './chain-result.tsx?raw';
 
-const panel = (drawingId: string | null, word: string | null): GamePanelView => ({
-  drawingId,
-  label: null,
-  word,
+const images = { d0: 'AAAA', d1: 'BBBB', d2: 'CCCC' };
+
+const turn = (over: Partial<ChainTurnResult> = {}): ChainTurnResult => ({
+  drawingId: 'd0',
+  drawer: KEYS[0],
+  intent: null,
+  reading: null,
+  linkedFrom: null,
+  candidates: [],
+  linked: null,
+  ...over,
 });
 
-const panels = [panel('d0', 'りんご'), panel('d1', 'ごりら')];
-const images = { d0: 'AAAA', d1: 'BBBB' };
+const chain = (turns: ChainTurnResult[], end: ChainData['end'], unread = 0): ChainData => ({
+  turns,
+  end,
+  unread,
+});
 
-describe('ChainResult', () => {
-  it('絵と言葉を、交互に並べる', () => {
-    const html = renderToString(<ChainResult panels={panels} images={images} />);
-    const positions = ['AAAA', 'りんご', 'BBBB', 'ごりら'].map((s) => html.indexOf(s));
+const render = (c: ChainData) => renderToString(<ChainResult chain={c} images={images} />);
+
+describe('ChainResult: 要約', () => {
+  it('Turn の数と、終わった理由(limit)', () => {
+    const html = render(chain([turn(), turn({ drawingId: 'd1' })], { reason: 'limit', turn: 1 }));
+    expect(html).toContain('2 turns');
+    expect(html).toContain('All 2 turns done.');
+    expect(render(chain([turn()], { reason: 'limit', turn: 0 }))).toContain('1 turn<');
+  });
+
+  it('終わった理由の4種類', () => {
+    const turns = [turn({ reading: 'tiger', candidates: ['tiger'] })];
+    expect(endText(chain(turns, { reason: 'broken', turn: 0 }))).toBe(
+      "Turn 1 didn't link to the one before.",
+    );
+    expect(endText(chain(turns, { reason: 'repeat', turn: 0 }))).toBe(
+      'The AI saw \u201Ctiger\u201D again.',
+    );
+    expect(endText(chain(turns, { reason: 'limit', turn: 0 }))).toBe('All 1 turns done.');
+    expect(endText(chain(turns, { reason: 'left', turn: 0 }))).toBe(
+      'Players left, so the chain ended.',
+    );
+  });
+
+  it("読めなかった Turn があるときだけ「AI couldn't read some drawings」", () => {
+    const turns = [turn()];
+    expect(render(chain(turns, { reason: 'limit', turn: 0 }, 1))).toContain(
+      'AI couldn&#x27;t read some drawings',
+    );
+    expect(render(chain(turns, { reason: 'limit', turn: 0 }, 0))).not.toContain(
+      'read some drawings',
+    );
+  });
+});
+
+describe('ChainResult: Turn のカード', () => {
+  it('絵、描いたつもり、AI の読み(ほかの候補つき)、つながりを、この順に出す', () => {
+    const html = render(
+      chain(
+        [
+          turn({ intent: 'a cat', reading: 'cat', candidates: ['cat'] }),
+          turn({
+            drawingId: 'd1',
+            drawer: KEYS[1],
+            intent: 'little cat',
+            reading: 'kitten',
+            linkedFrom: 'cat',
+            candidates: ['kitten', 'cat', 'kitty'],
+            linked: true,
+          }),
+        ],
+        { reason: 'limit', turn: 1 },
+      ),
+    );
+    expect(html).toContain('Meant: a cat');
+    expect(html).toContain('AI saw: cat');
+    expect(html).toContain('AI saw: kitten');
+    expect(html).toContain('(also: cat, kitty)');
+    expect(html).toContain('cat \u2192 kitten');
+    expect(html).toContain('aria-label="Linked"');
+    const order = ['AAAA', 'Meant: a cat', 'AI saw: cat', 'BBBB', 'Meant: little cat', 'kitten'];
+    const positions = order.map((s) => html.indexOf(s));
     expect(positions.every((p) => p >= 0)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
-    expect(html.match(/chain-result__step/g)).toHaveLength(2);
   });
 
-  it('i 番目の絵を描いた人の名札を、order から出す。order がなければ出さない', () => {
-    const order = [
-      { color: 'red', icon: 'cat' },
-      { color: 'blue', icon: 'dog' },
-    ] as const;
-    const html = renderToString(<ChainResult panels={panels} images={images} order={[...order]} />);
-    expect(html.indexOf('aria-label="red cat"')).toBeLessThan(html.indexOf('BBBB'));
-    expect(html).toContain('aria-label="blue dog"');
-    expect(renderToString(<ChainResult panels={panels} images={images} />)).not.toContain(
-      'role="img"',
+  it("候補が1つだけなら also を出さない。読めなかった絵は「AI couldn't read this」", () => {
+    const html = render(
+      chain([turn({ reading: 'cat', candidates: ['cat'] }), turn({ drawingId: 'd1' })], {
+        reason: 'limit',
+        turn: 1,
+      }),
     );
+    expect(html).not.toContain('also:');
+    expect(html).toContain('AI couldn&#x27;t read this');
   });
 
-  it('飛ばした絵は「Skipped」、飛ばした言葉("-")は「skipped」と出す', () => {
-    const html = renderToString(
-      <ChainResult panels={[panel(null, '-'), panel('d1', null)]} images={images} />,
+  it('✗ で終わった Turn: 読みと、ほかの候補と、Not linked。Intent がなければ No answer', () => {
+    const html = render(
+      chain(
+        [
+          turn({ reading: 'apple', candidates: ['apple'] }),
+          turn({
+            drawingId: 'd1',
+            reading: 'dog',
+            candidates: ['dog', 'puppy'],
+            linked: false,
+          }),
+        ],
+        { reason: 'broken', turn: 1 },
+      ),
+    );
+    expect(html).toContain('AI saw: dog');
+    expect(html).toContain('(also: puppy)');
+    expect(html).toContain('aria-label="Not linked"');
+    expect(html).toContain('\u2717');
+    expect(html).toContain('No answer');
+  });
+
+  it('同じ単語で終わった Turn は「Same word」', () => {
+    const html = render(
+      chain(
+        [
+          turn({ reading: 'tiger', candidates: ['tiger'] }),
+          turn({
+            drawingId: 'd1',
+            reading: 'tiger',
+            linkedFrom: 'cat',
+            candidates: ['tiger'],
+            linked: true,
+          }),
+        ],
+        { reason: 'repeat', turn: 1 },
+      ),
+    );
+    expect(html).toContain('aria-label="Same word"');
+    expect(html).not.toContain('aria-label="Linked"');
+  });
+
+  it('飛ばした Turn は「Skipped」だけ。描いた人の名札を出す。画像がなければ表示できない', () => {
+    const html = render(
+      chain([turn({ drawingId: null, drawer: null }), turn({ drawingId: 'zzz' })], {
+        reason: 'limit',
+        turn: 1,
+      }),
     );
     expect(html).toContain('Skipped');
-    expect(html).toContain('>skipped<');
-    expect(html).not.toContain('>-<');
-    expect(html.match(/chain-result__word/g)).toHaveLength(2); // 言葉がない panel には出ない(class は1か所)
-  });
-
-  it('画像がない絵は、表示できないことを出す', () => {
-    const html = renderToString(<ChainResult panels={[panel('zzz', 'a')]} images={images} />);
     expect(html).toContain('Can&#x27;t show this drawing');
+    expect(html.match(/AI saw|read this/g)).toHaveLength(1); // 飛ばした Turn には AI の行がない
+    expect(html).toContain('aria-label="red cat"');
   });
 
-  it('空の panels でも落ちない', () => {
-    expect(renderToString(<ChainResult panels={[]} images={{}} />)).not.toContain(
-      'chain-result__step',
+  it('空の Turn でも落ちない。HTML は文字として出る。入力欄も innerHTML もない', () => {
+    expect(render(chain([], { reason: 'limit', turn: 0 }))).not.toContain('chain-result__step');
+    const html = render(
+      chain([turn({ intent: '<b>x</b>', reading: 'a', candidates: ['a'] })], {
+        reason: 'limit',
+        turn: 0,
+      }),
     );
-  });
-
-  it('言葉の HTML は文字として出る。入力欄も innerHTML もない', () => {
-    const html = renderToString(<ChainResult panels={[panel('d0', '<b>x</b>')]} images={images} />);
     expect(html).toContain('&lt;b&gt;x&lt;/b&gt;');
     expect(html).not.toContain('<b>');
     expect(html).not.toMatch(/<input|<textarea|contenteditable|<button/);
     expect(source).not.toMatch(/dangerouslySetInnerHTML|innerHTML/);
-  });
-  it('隣どうしの間に ✓ / ✗ を出し、「Links: n / m」と出す。links は渡されたものを使う(画面で計算しない)', () => {
-    const four = [panel('d0', 'a'), panel('d1', 'b'), panel('d2', 'c'), panel('d3', 'd')];
-    const html = renderToString(
-      <ChainResult panels={four} images={images} links={[true, false, true]} />,
-    );
-    expect(html).toContain('Links: 2 / 3');
-    expect(html.match(/chain-result__link--yes/g)).toHaveLength(2);
-    expect(html.match(/chain-result__link--no/g)).toHaveLength(1);
-    // 並び: 絵と言葉、✓、絵と言葉、✗、…
-    const marks = [...html.matchAll(/(\u2713|\u2717)/g)].map((m) => m[1]);
-    expect(marks).toEqual(['\u2713', '\u2717', '\u2713']);
-    expect(html.indexOf('>a<')).toBeLessThan(html.indexOf('\u2713'));
-    expect(html.indexOf('\u2713')).toBeLessThan(html.indexOf('>b<'));
-    expect(html).toContain('aria-label="Linked"');
-    expect(html).toContain('aria-label="Not linked"');
-  });
-  it('links が空なら、Links: 0 / 0 で、✓ も ✗ も出ない。順番は order を繰り返して名札を出す', () => {
-    const html = renderToString(<ChainResult panels={panels} images={images} />);
-    expect(html).toContain('Links: 0 / 0');
-    expect(html).not.toMatch(/\u2713|\u2717/);
-    const order = [
-      { color: 'red', icon: 'cat' },
-      { color: 'blue', icon: 'dog' },
-    ] as const;
-    const four = [panel('d0', 'a'), panel('d1', 'b'), panel('d2', 'c'), panel('d3', 'd')];
-    const named = renderToString(<ChainResult panels={four} images={images} order={[...order]} />);
-    expect(named.match(/aria-label="red cat"/g)).toHaveLength(2);
-    expect(named.match(/aria-label="blue dog"/g)).toHaveLength(2);
   });
 });

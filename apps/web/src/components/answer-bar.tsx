@@ -6,9 +6,9 @@ export const ANSWER_BAR_LABELS = {
   placeholder: 'Type your answer',
   send: 'Send',
   inputLabel: 'Your answer',
-  /** picture_chain の word の場面: 言葉は自分にだけ見える */
-  chainCaption: 'Write what you will draw (only you can see it)',
-  chainPlaceholder: 'Your word',
+  /** picture_chain の naming の場面: 自分の絵を、描いたつもりの言葉にする */
+  chainCaption: 'What did you mean to draw?',
+  chainPlaceholder: 'I meant to draw\u2026',
 } as const;
 
 type Props = {

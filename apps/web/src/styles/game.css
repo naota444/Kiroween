@@ -459,16 +459,44 @@
   border: 2px dashed var(--ink);
 }
 
-.chain-result__word {
+/* Turn のカード: 描いたつもり(Intent)、AI の読み、つながり */
+.chain-result__intent {
   margin: 0;
   font-size: 16px;
+  overflow-wrap: anywhere;
 }
 
-.chain-result__word--skipped {
+.chain-result__intent--none,
+.chain-result__ai--none {
   opacity: 0.6;
   font-style: italic;
 }
 
+.chain-result__ai {
+  margin: 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.chain-result__also {
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.chain-result__via {
+  margin: 0;
+  font-size: 12px;
+}
+
+.chain-result__end,
+.chain-result__unread {
+  margin: 0;
+  font-size: 13px;
+}
+
+.chain-result__unread {
+  opacity: 0.75;
+}
 /* AI 審査員の選び(同点のとき) */
 .vote-result__judge {
   display: flex;
@@ -498,16 +526,16 @@
   margin: 0;
   font-size: 15px;
 }
-.chain-result__link {
+.chain-result__mark {
   margin: 0;
-  font-size: 20px;
+  font-size: 18px;
   line-height: 1;
   text-align: center;
 }
-.chain-result__link--yes {
+.chain-result__mark--yes {
   color: var(--lcd-ink);
 }
-.chain-result__link--no {
+.chain-result__mark--no {
   color: var(--danger);
 }
 /* ---- story(お題と、今のコマ) ---- */

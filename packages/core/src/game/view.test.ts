@@ -62,9 +62,16 @@ function chain(n: number): GameData {
     order,
     mode: 'picture_chain',
     cursor: n - 1,
-    step: 'word',
-    drawings: order.map((_, i) => uuid(i)),
-    words: order.map((_, i) => (i < n - 1 ? 'あ'.repeat(40) : null)),
+    step: 'drawing',
+    limit: n * 2,
+    left: [],
+    drawings: order.map((_, i) => (i < n - 1 ? uuid(i) : null)),
+    drawers: order.map((_, i) => (i < n - 1 ? (order[i] as string) : null)),
+    candidates: order.map((_, i) => (i < n - 1 ? ['secretcat'] : null)),
+    readings: order.map((_, i) => (i < n - 1 ? 'secretcat' : null)),
+    linkedFrom: order.map(() => null),
+    intents: order.map(() => null),
+    end: null,
   };
 }
 
@@ -236,16 +243,20 @@ describe('toGameView', () => {
     expect(view.step).toBeNull();
   });
 
-  it('picture_chain: word の段階の番の人は order[cursor % 人数]。言葉と hint は出ない', () => {
+  it('picture_chain: drawing の番の人は order[cursor % 人数]。候補と Reading は出ない(Property 28)', () => {
     const view = toGameView(chain(4), 4);
-    expect(view.step).toBe('word');
+    expect(view.step).toBe('drawing');
     expect(view.actors).toEqual([identityFromKey(keys(4)[3] as string)]);
     expect(view.hint).toBeNull();
     expect(view.panels).toHaveLength(4);
     expect(view.panels.every((p) => p.word === null)).toBe(true);
-    expect(JSON.stringify(view)).not.toContain('あああ');
+    expect(view.rounds).toBe(8);
+    expect(JSON.stringify(view)).not.toContain('secretcat');
   });
-
+  it('picture_chain: reading の間は、番の人がいない', () => {
+    const state = { ...chain(4), step: 'reading' } as GameData;
+    expect(toGameView(state, 4).actors).toEqual([]);
+  });
   it('humans は、渡した人の参加者数がそのまま入る(どの状態でも)', () => {
     for (const humans of [0, 1, 2, 8]) {
       for (const state of [lobby, story(4), voting(4), whatsThis(), chain(4), finished]) {

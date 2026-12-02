@@ -1,7 +1,8 @@
 import type { GamePanelView, GameStep, GameView, ParticipantIdentity } from '../messages.js';
 import { PANEL_LABELS, SKIP_AFTER_MS, panelLabelIndex, type RoomMode } from '../room-modes.js';
 import { tiedDrawings } from './draw-and-vote.js';
-import { chainActor, chainTurns, type PictureChainPlaying } from './picture-chain.js';
+import { migrateGame } from './migrate.js';
+import { chainActor, chainNamer, type PictureChainPlaying } from './picture-chain.js';
 import {
   identityFromKey,
   type GameData,
@@ -130,15 +131,16 @@ function modeView(state: Playing): ModeView {
       };
     }
     case 'picture_chain': {
-      // 言葉は playing の間、誰にも見せない(panels の word は常に null。finished の結果で公開する)
-      const actor = chainActor(s as PictureChainPlaying);
-      const turns = chainTurns(n);
+      // 候補、Reading、Intent は playing の間、誰にも見せない(panels の word は常に null。finished の結果で公開する)
+      const chain = s as PictureChainPlaying;
+      const actor = s.step === 'naming' ? chainNamer(chain) : chainActor(chain);
       return {
         ...base,
-        step: s.step === 'draw' ? 'drawing' : 'word',
-        actors: identities(actor === null ? [] : [actor]),
-        round: Math.min(s.cursor + 1, turns),
-        rounds: turns,
+        step: s.step,
+        // reading の間は、誰も何もしない(AI が読んでいる)
+        actors: identities(s.step === 'reading' || actor === null ? [] : [actor]),
+        round: Math.min(s.cursor + 1, s.limit),
+        rounds: s.limit,
         panels: plainPanels(s.drawings, []),
       };
     }
@@ -170,7 +172,9 @@ function finishedView(result: GameResult, mode: RoomMode): Pick<GameView, 'panel
  * lobby の状態には mode がないので mode は null。playing と finished は、状態の mode を使う。
  * humans は、部屋の人の参加者数(ボットを除く)。呼び出し側が数える。
  */
-export function toGameView(state: GameData, humans: number): GameView {
+export function toGameView(stored: GameData, humans: number): GameView {
+  // 保存された古い picture_chain は、チェーン v3 の形に読み替えて見せる(判断 35)
+  const state = migrateGame(stored);
   const empty: GameView = {
     mode: null,
     humans,
@@ -199,7 +203,11 @@ export function toGameView(state: GameData, humans: number): GameView {
         mode: state.mode,
         prompt: state.prompt ?? null,
         ...finishedView(state.result, state.mode),
-        result: { ...state.result, judge: state.result.judge ?? null },
+        result: {
+          ...state.result,
+          judge: state.result.judge ?? null,
+          chain: state.result.chain ?? null,
+        },
       };
     case 'playing':
       return {
