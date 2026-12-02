@@ -420,7 +420,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
 
 - [ ] 7. 【段階7】プレイテスト 1 の変更
   - 背景: みんなで遊んだ結果、(1) `find_the_one` は `theme_contest` と違いが分からない、(2) ボットがいても Start が押せず分かりにくい、(3) `whats_this` の答えが流れて消え、誰が当てたか分からない、の3つを直す。requirements と design は、先に直した(別のコミット。要件 1.3、5.15、6.10〜6.13、8.5、9.8、11、13.11、14.5、14.8、14.12、15.3、15.5、15.6。判断 22〜24。Property 1、23、24)
-  - [ ] 7.1 `find_the_one` を Start で選ばない
+  - [x] 7.1 `find_the_one` を Start で選ばない
     - 触るファイル: `packages/core/src/room-modes.ts`(`ENABLED_MODES` から外す。コメント)、`room-modes.test.ts`、`game-service` と `reduceGame` のテストで、`find_the_one` を Start で選ぶことを前提にしたもの(`enabledModes: ROOM_MODES` を渡す形に直す)
     - `ROOM_MODES`、パーサー、`reduceGame` の `find_the_one` の規則、お題の一覧、画面のモード名(`labels.ts`)は残す
     - テスト: Property 1(既定の `ENABLED_MODES` で、4つが等確率で、`find_the_one` は選ばれない。`ENABLED_MODES` は `ROOM_MODES` から `find_the_one` を除いたものと同じ)。`find_the_one` の状態がパーサーと `toGameView` で読めること(既存のテストが通ること)
