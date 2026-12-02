@@ -449,7 +449,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - テスト: リデューサー(届いた順、同じ `commentId` は1回、`correct` の印、1ラウンド 50 件、2ラウンドまで、退出で捨てる。Property 23 の (b)(c))。一覧の表示(名札とテキスト、勝った答えの印、HTML として解釈しない)。画面の場面ごとに、どの一覧が出るか
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build`
     - _Requirements: 6.10, 6.11, 6.12, 9.8, 14.12_
-  - [ ] 7.6 `docs/judges.md` を直す
+  - [x] 7.6 `docs/judges.md` を直す
     - 触るファイル: `docs/judges.md`(英語)
     - 4つのゲーム(`find_the_one` の行を消す)。ボットの節を消し、1台では AI のコメントを試せること、ゲームはタブ2つ(または2台)で試すことにする。`whats_this` の答えが一覧に残り、誰が当てたか分かること
     - 完了の確認: `npm.cmd run lint`(Prettier)
