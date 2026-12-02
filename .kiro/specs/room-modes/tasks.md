@@ -570,7 +570,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - テスト: Property 30(部屋番号、`roomId`、すでにいる接続、別の部屋にいる接続、`lobby`、`finished`、`game` なしの古い部屋、断られたときに部屋と送信が変わらないこと)
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
     - _Requirements: 2.6、17.1〜17.6、17.8、14.16_
-  - [ ] 10.5 `GameService`: Stay、静かな `wrong_phase`、絵の削除、一覧の更新
+  - [x] 10.5 `GameService`: Stay、静かな `wrong_phase`、絵の削除、一覧の更新
     - 触るファイル: `packages/core/src/game-service.ts`(`game_stay` の `dispatch`、`handle` が `game_skip` と `game_stay` の `wrong_phase` を送らない、`publish` の `clearDrawings` と `roomsChanged`)、既存のテスト(`game_skip` の `wrong_phase` を確かめているもの)、新しいテスト
     - 判断 36〜38。`publish` は、`previous` と `state` の `phase` を比べる
     - テスト: Property 29(サーバー側: 早い送信、重複、同時の2通、`reading` のまま止まった状態、遅れて届いた読み)、Property 31(`game_stay` から `lobby`、絵の削除、期限が同じ、2回目のゲーム)、Property 30(`roomsChanged`)。AI 司会者のテスト(ゲーム中は呼ばない。ロビーに戻ったあとは呼ぶ)が変わらず通ること

@@ -178,13 +178,14 @@ describe('GameService: game_start', () => {
 });
 
 describe('GameService: game_skip', () => {
-  it('45秒より前は wrong_phase、そのあとは成功して全員に game_state が届く', async () => {
+  it('45秒より前は何も返さず(エラーも送らない)、そのあとは成功して全員に game_state が届く', async () => {
     const { store, ports, clock, service } = await setup({ humans: 3 });
     await service.handle(conn(1), start);
     ports.clear();
     clock.advance(SKIP_AFTER_MS - 1);
     await service.handle(conn(2), skip);
-    expect(errors(ports.messagesTo('c2'))).toEqual(['wrong_phase']);
+    expect(ports.messagesTo('c2')).toEqual([]); // 静かに捨てる(要件 16.3)
+    expect((await store.getRoomById(ROOM_ID))?.game).toMatchObject({ version: 1 });
     clock.advance(1);
     ports.clear();
     await service.handle(conn(2), skip);
