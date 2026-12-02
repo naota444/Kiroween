@@ -328,15 +328,44 @@ describe.each(VOTE_MODES)('%s の規則', (mode) => {
     });
   });
 
-  it('拒否: 自分の絵と、存在しない絵への票は invalid_field', () => {
+  it('拒否: 存在しない絵への票は invalid_field', () => {
     const [a] = keys(3) as [PlayerKey];
     const state = toVoting(mode, 3);
-    for (const drawingId of [drawingOf(a), 'nope']) {
-      expect(reduceGame(state, { type: 'vote', by: a, drawingId }, makeCtx())).toEqual({
-        ok: false,
-        error: 'invalid_field',
-      });
-    }
+    expect(reduceGame(state, { type: 'vote', by: a, drawingId: 'nope' }, makeCtx())).toEqual({
+      ok: false,
+      error: 'invalid_field',
+    });
+  });
+  it('自分の絵にも票を入れられ、票数に入る(プレイテスト 2)。2票目は wrong_phase', () => {
+    const [a, b, c] = keys(3) as [PlayerKey, PlayerKey, PlayerKey];
+    let state = toVoting(mode, 3);
+    state = apply(state, { type: 'vote', by: a, drawingId: drawingOf(a) });
+    expect(reduceGame(state, { type: 'vote', by: a, drawingId: drawingOf(b) }, makeCtx())).toEqual({
+      ok: false,
+      error: 'wrong_phase',
+    });
+    state = apply(state, { type: 'vote', by: b, drawingId: drawingOf(a) });
+    state = apply(state, { type: 'vote', by: c, drawingId: drawingOf(c) });
+    expect(state).toMatchObject({ phase: 'finished', mode });
+    if (state.phase !== 'finished') return;
+    expect(state.result.winners).toEqual([a]);
+    expect(state.result.tally).toEqual({
+      [drawingOf(a)]: 2,
+      [drawingOf(b)]: 0,
+      [drawingOf(c)]: 1,
+    });
+  });
+  it('2人: それぞれ自分に入れると同点で judging。同じ絵に入れると、その持ち主が勝つ', () => {
+    const [a, b] = keys(2) as [PlayerKey, PlayerKey];
+    let own = toVoting(mode, 2);
+    own = apply(own, { type: 'vote', by: a, drawingId: drawingOf(a) });
+    own = apply(own, { type: 'vote', by: b, drawingId: drawingOf(b) });
+    expect(stepOf(own)).toBe('judging');
+    let same = toVoting(mode, 2);
+    same = apply(same, { type: 'vote', by: a, drawingId: drawingOf(b) });
+    same = apply(same, { type: 'vote', by: b, drawingId: drawingOf(b) });
+    expect(same).toMatchObject({ phase: 'finished' });
+    if (same.phase === 'finished') expect(same.result.winners).toEqual([b]);
   });
 
   it('comment は wrong_phase', () => {
@@ -397,7 +426,7 @@ function runSteps(mode: (typeof VOTE_MODES)[number], n: number, steps: Step[]) {
 }
 
 describe('描いて投票のプロパティ', () => {
-  it('Property 5: 1人の絵は高々1枚、票は高々1つ。自分の絵に票を入れない。勝者は票が最大の絵の持ち主全員', () => {
+  it('Property 5: 1人の絵は高々1枚、票は高々1つ(自分の絵への票も入る)。勝者は票が最大の絵の持ち主全員', () => {
     fc.assert(
       fc.property(
         fc.constantFrom(...VOTE_MODES),
@@ -408,7 +437,6 @@ describe('描いて投票のプロパティ', () => {
           if (state.phase === 'lobby') return false;
           if (state.phase === 'playing') {
             for (const [voter, drawingId] of Object.entries(tablesOf(state).votes)) {
-              if (tablesOf(state).drawings[voter] === drawingId) return false;
               if (!(voter in tablesOf(state).drawings)) return false;
               if (!Object.values(tablesOf(state).drawings).includes(drawingId)) return false;
             }
@@ -423,7 +451,7 @@ describe('描いて投票のプロパティ', () => {
     );
   });
 
-  it('Property 5: 勝者は、票が最大の絵の持ち主だけ(自分の絵への票は票数に入らない)', () => {
+  it('Property 5: 勝者は、票が最大の絵の持ち主だけ(自分の絵への票も数える)', () => {
     fc.assert(
       fc.property(
         fc.constantFrom(...VOTE_MODES),
@@ -434,8 +462,8 @@ describe('描いて投票のプロパティ', () => {
           const players = keys(n);
           for (const [i, by] of players.entries()) {
             if (state.phase !== 'playing') break;
-            const others = players.filter((key) => key !== by);
-            const target = others[(picks[i] ?? 0) % others.length] as PlayerKey;
+            // 自分を含む全員の絵から選ぶ(プレイテスト 2)
+            const target = players[(picks[i] ?? 0) % players.length] as PlayerKey;
             state = apply(state, { type: 'vote', by, drawingId: drawingOf(target) });
           }
           state = failJudging(state);

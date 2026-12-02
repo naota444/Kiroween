@@ -119,13 +119,21 @@ describe('GameService: vote_submit', () => {
     });
   });
 
-  it('自分の絵、ゲームにない絵への投票は invalid_field', async () => {
-    const { store, service, ids, ports } = await playedUntilVoting(3);
+  it('ゲームにない絵への投票は invalid_field で、状態は変わらない', async () => {
+    const { store, service, ports } = await playedUntilVoting(3);
     const before = (await store.getRoomById(ROOM_ID))?.game;
-    await service.handle(conn(1), vote(1, ids[0] as string));
     await service.handle(conn(1), vote(1, 'nope'));
-    expect(errors(ports.messagesTo('c1'))).toEqual(['invalid_field', 'invalid_field']);
+    expect(errors(ports.messagesTo('c1'))).toEqual(['invalid_field']);
     expect((await store.getRoomById(ROOM_ID))?.game).toEqual(before);
+  });
+  it('自分の絵への投票も受け付ける(プレイテスト 2)', async () => {
+    const { store, service, ids, ports } = await playedUntilVoting(3);
+    await service.handle(conn(1), vote(1, ids[0] as string));
+    expect(errors(ports.messagesTo('c1'))).toEqual([]);
+    const game = (await store.getRoomById(ROOM_ID))?.game;
+    expect(
+      game?.phase === 'playing' && game.mode === 'theme_contest' && Object.keys(game.votes),
+    ).toHaveLength(1);
   });
 
   it('2票目は wrong_phase で、票は増えない', async () => {

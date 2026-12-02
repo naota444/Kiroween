@@ -130,7 +130,7 @@ export function drawAndVoteDrawing(
   );
 }
 
-/** 票を1つ入れる。絵を出した人が、1人1票まで。自分の絵と、存在しない絵には入れられない */
+/** 票を1つ入れる。絵を出した人が、1人1票まで。自分の絵にも入れられる(プレイテスト 2)。存在しない絵には入れられない */
 export function drawAndVoteVote(
   state: DrawAndVotePlaying,
   by: PlayerKey,
@@ -141,7 +141,7 @@ export function drawAndVoteVote(
   if (!voters(state).includes(by) || hasKey(state.votes, by)) {
     return { ok: false, error: 'wrong_phase' };
   }
-  if (!Object.values(state.drawings).includes(drawingId) || state.drawings[by] === drawingId) {
+  if (!Object.values(state.drawings).includes(drawingId)) {
     return { ok: false, error: 'invalid_field' };
   }
   return settle({ ...state, votes: { ...state.votes, [by]: drawingId } }, ctx);
