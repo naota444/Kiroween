@@ -125,6 +125,8 @@ function setup(
     random?: () => number;
     /** ボットの返信の待ちを、本物の時間で待つ(待つことの確認用)。既定は待たない */
     realSleepMs?: number;
+    /** 人の参加でボットを加える(ボットの動きの確認用)。既定は偽(本番と同じ) */
+    botJoinsRooms?: boolean;
   } = {},
 ) {
   const store = new MemoryRoomStore();
@@ -148,6 +150,7 @@ function setup(
     ...(options.random ? { random: options.random } : {}),
     preparedDrawings: BOT_ASSETS,
     ...(options.aiLimits ? { aiLimits: options.aiLimits } : {}),
+    ...(options.botJoinsRooms !== undefined ? { botJoinsRooms: options.botJoinsRooms } : {}),
     // ボットの返信の待ち。待たずに、呼ばれた長さだけを記録する
     sleep: async (ms) => {
       sleeps.push(ms);
@@ -179,7 +182,7 @@ async function roomCodeOf(t: ReturnType<typeof setup>, id: string): Promise<stri
 }
 
 describe('createWsHandler', () => {
-  it('create → join by code → drawing: both receive the drawing and then the bot reply', async () => {
+  it('create → join by code → drawing: no bot joins, both receive the drawing and the AI comment', async () => {
     const t = setup();
     await t.connect('conn-aaaa');
     await t.connect('conn-bbbb');
@@ -189,11 +192,21 @@ describe('createWsHandler', () => {
     const roomId = t.connections.states.get('conn-aaaa')?.roomId ?? '';
     expect(roomId).not.toBe('');
     expect(t.connections.states.get('conn-bbbb')?.roomId).toBe(roomId);
-    await t.send('conn-aaaa', { type: 'drawing_submit', roomId, imageData: IMAGE, imageKey: null });
-    // 人の絵1枚と、そのあとのボットの絵1枚(同じ呼び出しの中で届く)
+    await t.send('conn-aaaa', { type: 'drawing_submit', roomId, imageData: PNG, imageKey: null });
+    // プレイテスト 1: ボットは部屋に入らない。人の絵1枚だけが届き、AI 司会者のコメントは今までどおり届く
     for (const id of ['conn-aaaa', 'conn-bbbb']) {
-      expect(t.fake.to(id).filter((m) => m.type === 'drawing_added')).toHaveLength(2);
+      expect(t.fake.to(id).filter((m) => m.type === 'drawing_added')).toHaveLength(1);
+      expect(t.fake.to(id).filter((m) => m.type === 'ai_comment')).toHaveLength(1);
+      expect(t.fake.to(id).filter((m) => m.type === 'participant_joined')).toHaveLength(
+        id === 'conn-aaaa' ? 1 : 0,
+      );
     }
+    const room = await t.store.getRoomById(roomId);
+    expect(room?.participants.map((p) => p.connectionId).sort()).toEqual([
+      'conn-aaaa',
+      'conn-bbbb',
+    ]);
+    expect(t.fake.attempts.some((id) => id.startsWith('bot:'))).toBe(false);
   });
 
   it('accepts a body of exactly MAX_MESSAGE_BYTES and rejects 1 byte over without calling RoomService', async () => {
@@ -359,7 +372,7 @@ describe('createWsHandler with the bot', () => {
   }
 
   it('adds the bot when the first person creates a room, and never posts to a bot: connection', async () => {
-    const t = setup();
+    const t = setup({ botJoinsRooms: true });
     const { roomId } = await createRoomFor(t, 'conn-aaaa');
     const messages = t.fake.to('conn-aaaa');
     const joined = messages.find((m) => m.type === 'room_joined');
@@ -380,7 +393,7 @@ describe('createWsHandler with the bot', () => {
   });
 
   it('does not add a second bot when another person joins', async () => {
-    const t = setup();
+    const t = setup({ botJoinsRooms: true });
     const { code } = await createRoomFor(t, 'conn-aaaa');
     await t.connect('conn-bbbb');
     await t.send('conn-bbbb', { type: 'join_by_code', roomCode: code });
@@ -391,7 +404,7 @@ describe('createWsHandler with the bot', () => {
   });
 
   it('after a drawing: the drawing, the ai_comment and the bot reply all arrive before the handler returns', async () => {
-    const t = setup();
+    const t = setup({ botJoinsRooms: true });
     const { roomId } = await createRoomFor(t, 'conn-aaaa');
     const botIdentity = (() => {
       const m = t.fake.to('conn-aaaa').find((x) => x.type === 'participant_joined');
@@ -421,7 +434,7 @@ describe('createWsHandler with the bot', () => {
   });
 
   it('really waits for the bot reply before returning (the Lambda would be frozen otherwise)', async () => {
-    const t = setup({ realSleepMs: 40 });
+    const t = setup({ botJoinsRooms: true, realSleepMs: 40 });
     const { roomId } = await createRoomFor(t, 'conn-aaaa');
     t.fake.sent.length = 0;
     const started = Date.now();
@@ -431,7 +444,7 @@ describe('createWsHandler with the bot', () => {
   });
 
   it('does not send a drawing that is not a PNG to the AI, and the bot still replies', async () => {
-    const t = setup();
+    const t = setup({ botJoinsRooms: true });
     const { roomId } = await createRoomFor(t, 'conn-aaaa');
     t.fake.sent.length = 0;
     await t.send('conn-aaaa', { type: 'drawing_submit', roomId, imageData: IMAGE, imageKey: null });
@@ -442,7 +455,7 @@ describe('createWsHandler with the bot', () => {
     expect(t.fake.to('conn-aaaa').filter((m) => m.type === 'drawing_added')).toHaveLength(2);
   });
   it('keeps delivering when the AI host fails', async () => {
-    const t = setup({ aiHost: new FakeAiHost({ ok: false }) });
+    const t = setup({ botJoinsRooms: true, aiHost: new FakeAiHost({ ok: false }) });
     const { roomId } = await createRoomFor(t, 'conn-aaaa');
     t.fake.sent.length = 0;
     const res = await t.send('conn-aaaa', {
@@ -458,7 +471,7 @@ describe('createWsHandler with the bot', () => {
   });
 
   it('logs ai_daily_cap_reached with only the type and the cap, and the bot still replies', async () => {
-    const t = setup({ aiLimits: { windowMs: 20_000, dailyCap: 0 } });
+    const t = setup({ botJoinsRooms: true, aiLimits: { windowMs: 20_000, dailyCap: 0 } });
     const { roomId, code } = await createRoomFor(t, 'conn-aaaa');
     await t.send('conn-aaaa', { type: 'drawing_submit', roomId, imageData: PNG, imageKey: null });
     expect(t.aiHost.calls).toHaveLength(0);
@@ -474,7 +487,7 @@ describe('createWsHandler with the bot', () => {
   });
 
   it('removes the bot when the last person disconnects, and sends nothing to it', async () => {
-    const t = setup();
+    const t = setup({ botJoinsRooms: true });
     const { roomId } = await createRoomFor(t, 'conn-aaaa');
     await t.handler(t.ev('$disconnect', 'conn-aaaa'));
     const room = await t.store.getRoomById(roomId);
@@ -483,7 +496,9 @@ describe('createWsHandler with the bot', () => {
     expect(botAttempts(t)).toEqual([]);
   });
   it('game: one person cannot start; with two people a game starts and the AI host and the bot stay quiet while playing', async () => {
-    const t = setup();
+    // 乱数を固定して、最初に絵を描くモード(ENABLED_MODES の先頭の story)を選ぶ。
+    // 固定しないと picture_chain(最初は言葉の場面)が選ばれたときに、絵が断られて落ちる
+    const t = setup({ botJoinsRooms: true, random: () => 0 });
     const { roomId, code } = await createRoomFor(t, 'conn-aaaa');
     const errorCodes = (id: string) =>
       t.fake.to(id).flatMap((m) => (m.type === 'error' ? [m.code] : []));

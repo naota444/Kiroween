@@ -49,6 +49,8 @@ export type HandlerDeps = {
   aiLimits?: AiSlotLimits;
   /** ボットの返信までの待ち(テストで差し替える)。既定は setTimeout */
   sleep?: (ms: number) => Promise<void>;
+  /** 人の参加でボットを加えるか(テスト用)。既定は偽(プレイテスト 1: ボットは部屋に入らない) */
+  botJoinsRooms?: boolean;
 };
 
 const ERROR_TEXT: Partial<Record<ErrorCode, string>> = {
@@ -86,6 +88,7 @@ export function createWsHandler(
     preparedDrawings,
     aiLimits,
     sleep,
+    botJoinsRooms,
   } = deps;
 
   return async (event) => {
@@ -125,6 +128,7 @@ export function createWsHandler(
       ...(aiLimits !== undefined ? { aiLimits } : {}),
       scheduleDelay: inline.scheduleDelay,
       log,
+      ...(botJoinsRooms !== undefined ? { botJoinsRooms } : {}),
     });
     ref.service = roomService;
 

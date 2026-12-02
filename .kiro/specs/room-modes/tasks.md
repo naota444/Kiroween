@@ -426,7 +426,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - テスト: Property 1(既定の `ENABLED_MODES` で、4つが等確率で、`find_the_one` は選ばれない。`ENABLED_MODES` は `ROOM_MODES` から `find_the_one` を除いたものと同じ)。`find_the_one` の状態がパーサーと `toGameView` で読めること(既存のテストが通ること)
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
     - _Requirements: 1.3, 5.15, 14.8_
-  - [ ] 7.2 ボットを部屋に入れない
+  - [x] 7.2 ボットを部屋に入れない
     - 触るファイル: `packages/core/src/bot-service.ts`(`BotServiceOptions.botJoinsRooms`。既定は偽。偽のとき `maintainBot` は `ensureBot` を呼ばない)、`bot-test-support.ts`(既存のボットのテストのため、既定で真を渡す)、`bot-services.ts`(設定を通す)、テスト
     - ボットのコード、手描きの絵、テストの部品は消さない(判断 23)。local-server と Lambda は、設定を渡さない(偽)
     - テスト: Property 24(既定で、人が部屋を作る・入る・2人目が入る・全員が出る、のどれでもボットが入らない。ボットのいない部屋で、`lobby` と `finished` の人の絵のあとに AI 司会者がコメントする。部屋ごとの 20 秒は守る)。`botJoinsRooms: true` で今までどおり。local-server の統合テストで、部屋の参加者が人だけであること(ボットがいる前提のテストは直す)

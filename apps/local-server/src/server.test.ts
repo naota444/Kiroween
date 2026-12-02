@@ -131,10 +131,37 @@ function botReplyInOneSecond(): void {
 const sameIdentity = (a: Identity, b: Identity): boolean =>
   a.color === b.color && a.icon === b.icon;
 
+describe('createLocalServer without the bot (default, playtest 1)', () => {
+  it('adds no bot to a new room, and still sends ai_comment after a drawing', async () => {
+    server = await createLocalServer({ port: 0, host: '127.0.0.1' });
+    const socket = await connect(server.port);
+    const inbox = collect(socket);
+    socket.send(JSON.stringify({ type: 'create_room', geohash: null }));
+    const created = await inbox.waitFor('room_created');
+    const joined = await inbox.waitFor('room_joined');
+    expect(joined.participants).toHaveLength(1);
+    socket.send(
+      JSON.stringify({
+        type: 'drawing_submit',
+        roomId: created.roomId,
+        imageData: TINY_PNG,
+        imageKey: null,
+      }),
+    );
+    await inbox.waitFor('drawing_added', (m) => sameIdentity(m.sender, joined.you));
+    const comment = await inbox.waitFor('ai_comment');
+    expect(DEFAULT_MOCK_COMMENTS).toContain(comment.text);
+    // ボットの返信(1〜5 秒後)を待たない代わりに、少し待って、ボットの参加も絵もないことを確かめる
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(inbox.messages.filter((m) => m.type === 'participant_joined')).toEqual([]);
+    expect(inbox.messages.filter((m) => m.type === 'drawing_added')).toHaveLength(1);
+  });
+});
+
 describe('createLocalServer with the bot', () => {
   it('adds a bot when the first person creates a room, and tells them with participant_joined', async () => {
     botReplyInOneSecond();
-    server = await createLocalServer({ port: 0, host: '127.0.0.1' });
+    server = await createLocalServer({ port: 0, host: '127.0.0.1', botJoinsRooms: true });
     const socket = await connect(server.port);
     const inbox = collect(socket);
     socket.send(JSON.stringify({ type: 'create_room', geohash: null }));
@@ -150,7 +177,7 @@ describe('createLocalServer with the bot', () => {
 
   it('after a drawing, sends ai_comment and then a drawing from the bot', async () => {
     botReplyInOneSecond();
-    server = await createLocalServer({ port: 0, host: '127.0.0.1' });
+    server = await createLocalServer({ port: 0, host: '127.0.0.1', botJoinsRooms: true });
     const socket = await connect(server.port);
     const inbox = collect(socket);
     socket.send(JSON.stringify({ type: 'create_room', geohash: null }));
@@ -185,7 +212,7 @@ describe('createLocalServer with the bot', () => {
     vi.stubEnv('AI_MODE', 'bedrock');
     vi.stubEnv('AI_DAILY_CAP', '0');
     botReplyInOneSecond();
-    server = await createLocalServer({ port: 0, host: '127.0.0.1' });
+    server = await createLocalServer({ port: 0, host: '127.0.0.1', botJoinsRooms: true });
     const socket = await connect(server.port);
     const inbox = collect(socket);
     socket.send(JSON.stringify({ type: 'create_room', geohash: null }));
@@ -208,7 +235,7 @@ describe('createLocalServer with the bot', () => {
 
   it('does not let a second person get a second bot', async () => {
     botReplyInOneSecond();
-    server = await createLocalServer({ port: 0, host: '127.0.0.1' });
+    server = await createLocalServer({ port: 0, host: '127.0.0.1', botJoinsRooms: true });
     const first = await connect(server.port);
     const firstInbox = collect(first);
     first.send(JSON.stringify({ type: 'create_room', geohash: null }));
@@ -225,7 +252,7 @@ describe('createLocalServer with the bot', () => {
 
   it('can be closed while a bot reply is waiting', async () => {
     botReplyInOneSecond();
-    server = await createLocalServer({ port: 0, host: '127.0.0.1' });
+    server = await createLocalServer({ port: 0, host: '127.0.0.1', botJoinsRooms: true });
     const socket = await connect(server.port);
     const inbox = collect(socket);
     socket.send(JSON.stringify({ type: 'create_room', geohash: null }));

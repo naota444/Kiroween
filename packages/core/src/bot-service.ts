@@ -26,6 +26,11 @@ export type BotServiceOptions = {
   scheduleDelay?: (fn: () => void | Promise<void>, ms: number) => void; // 既定 setTimeout をラップ
   botDelayMs?: { min: number; max: number }; // 既定 { min: 1000, max: 5000 }
   log?: (line: string) => void; // 既定は何も出さない。部屋の識別子・位置・画像を含めない
+  /**
+   * 人が部屋を作る・入るときに、ボットを1体加えるか。既定は偽(プレイテスト 1: ボットは部屋に入らない)。
+   * 偽でも、AI 司会者のコメントは今までどおり。真にすると、ai-host の動き(人の参加で1体)に戻る
+   */
+  botJoinsRooms?: boolean;
 };
 
 const DEFAULT_BOT_DELAY_MS = { min: 1000, max: 5000 } as const;
@@ -68,6 +73,7 @@ export class BotService {
   private readonly scheduleDelay: (fn: () => void | Promise<void>, ms: number) => void;
   private readonly botDelayMs: { min: number; max: number };
   private readonly log: (line: string) => void;
+  private readonly botJoinsRooms: boolean;
   /** roomService を呼ぶ処理を1本に並べる(参加・退出・ボットの絵が互いに割り込まないように) */
   private tail: Promise<unknown> = Promise.resolve();
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
@@ -88,6 +94,7 @@ export class BotService {
     this.scheduleDelay = options.scheduleDelay ?? ((fn, ms) => this.defaultSchedule(fn, ms));
     this.botDelayMs = options.botDelayMs ?? DEFAULT_BOT_DELAY_MS;
     this.log = options.log ?? (() => undefined);
+    this.botJoinsRooms = options.botJoinsRooms ?? false;
   }
 
   /**
@@ -299,7 +306,8 @@ export class BotService {
     after: ConnectionState,
     message: ClientMessage,
   ): Promise<void> {
-    if (isJoinMessage(message) && after.roomId !== null) {
+    // 既定(botJoinsRooms が偽)では、人が部屋に入っても、ボットを加えない
+    if (this.botJoinsRooms && isJoinMessage(message) && after.roomId !== null) {
       await this.ensureBot(after.roomId);
     }
     // 人が別の部屋へ移った・退出した場合、元の部屋にボットだけが残らないようにする
