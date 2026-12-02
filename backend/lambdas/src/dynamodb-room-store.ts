@@ -332,6 +332,10 @@ export class DynamoDbRoomStore implements RoomStore {
 
   // ---------- AI の枠 ----------
 
+  async clearDrawings(roomId: string): Promise<void> {
+    await this.deleteDrawingsOf(roomId);
+  }
+
   async claimAiSlot(roomId: string, now: number, limits: AiSlotLimits): Promise<AiSlotResult> {
     const { Key: roomItemKey, ...roomUpdate } = buildClaimAiRoomUpdate(
       roomId,

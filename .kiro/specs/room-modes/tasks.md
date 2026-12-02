@@ -559,7 +559,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - テスト: Property 31(純関数。出来事の列。1人だけ Stay して残りが全員抜ける)
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
     - _Requirements: 18.2〜18.5、18.7、14.16_
-  - [ ] 10.3 `RoomStore.clearDrawings`
+  - [x] 10.3 `RoomStore.clearDrawings`
     - 触るファイル: `packages/core/src/room-store.ts`、`memory-room-store.ts`、`backend/lambdas/src/dynamodb-room-store.ts`(`deleteDrawingsOf` を使う)、契約テスト(メモリと DynamoDB の偽物)
     - `RoomStore` に足すと `DynamoDbRoomStore` が typecheck で落ちるので、同じコミットで直す(`updateGame` と同じやり方)。部屋がなくても失敗しない。ほかの部屋の絵は消さない
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`

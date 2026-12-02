@@ -272,6 +272,26 @@ export function runRoomStoreContract(
         expect(await store.listDrawings('nope')).toEqual([]);
       });
 
+      it('clearDrawings removes every drawing of the room, keeps other rooms, and seq goes on', async () => {
+        const store = await createStore();
+        await store.createRoom(room(), 0);
+        await store.createRoom(room({ roomId: 'r2', roomCode: '5678' }), 0);
+        for (let i = 1; i <= 3; i += 1) await store.appendDrawing('r1', drawing(i), 50);
+        await store.appendDrawing('r2', drawing(9), 50);
+        await store.clearDrawings('r1');
+        expect(await store.listDrawings('r1')).toEqual([]);
+        expect(await store.listDrawings('r2')).toHaveLength(1);
+        const next = await store.appendDrawing('r1', drawing(4), 50);
+        expect(next.ok && next.drawing.seq).toBe(4);
+        expect((await store.listDrawings('r1')).map((d) => d.drawingId)).toEqual(['d4']);
+      });
+      it('clearDrawings does not fail for an unknown room or an empty room', async () => {
+        const store = await createStore();
+        await store.createRoom(room(), 0);
+        await expect(store.clearDrawings('nope')).resolves.toBeUndefined();
+        await expect(store.clearDrawings('r1')).resolves.toBeUndefined();
+        expect(await store.listDrawings('r1')).toEqual([]);
+      });
       it('stores imageKey drawings as given', async () => {
         const store = await createStore();
         await store.createRoom(room(), 0);
