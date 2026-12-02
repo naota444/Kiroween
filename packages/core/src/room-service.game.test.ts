@@ -77,7 +77,7 @@ async function actorOf(
   const room = await env.store.getRoomById(roomId);
   const game = room?.game;
   if (game?.phase !== 'playing' || game.mode !== 'story') throw new Error('not a story game');
-  const key = game.order[game.cursor];
+  const key = game.order[game.turn];
   const participant = room?.participants.find((p) => playerKey(p.identity) === key);
   const found = states.find((s) => s.connectionId === participant?.connectionId);
   if (found === undefined) throw new Error('actor not found');
@@ -124,10 +124,10 @@ describe('RoomService + GameService: game_start とゲームの進行', () => {
     expect(errorsOf(env.ports.messagesTo('c1'))).toEqual(['wrong_phase']);
   });
 
-  it('story を2人で最後まで進めると finished になり、そのあとは自由に描ける', async () => {
+  it('story を2人で最後まで(4コマ)進めると finished になり、そのあとは自由に描ける', async () => {
     const env = setup();
     const { roomId, states } = await startedRoom(env, 2);
-    for (let i = 0; i < 2; i += 1) {
+    for (let i = 0; i < 4; i += 1) {
       const actor = await actorOf(env, roomId, states);
       env.ports.clear();
       await draw(env, actor, roomId);
@@ -135,12 +135,12 @@ describe('RoomService + GameService: game_start とゲームの進行', () => {
     }
     const room = await env.store.getRoomById(roomId);
     expect(room?.game).toMatchObject({ phase: 'finished', mode: 'story' });
-    expect(await env.store.listDrawings(roomId)).toHaveLength(2);
+    expect(await env.store.listDrawings(roomId)).toHaveLength(4);
     // finished では、だれでも自由に描ける(要件 2.7)
     env.ports.clear();
     await draw(env, states[0] as ConnectionState, roomId);
     expect(errorsOf(env.ports.messagesTo('c1'))).toEqual([]);
-    expect(await env.store.listDrawings(roomId)).toHaveLength(3);
+    expect(await env.store.listDrawings(roomId)).toHaveLength(5);
   });
 });
 

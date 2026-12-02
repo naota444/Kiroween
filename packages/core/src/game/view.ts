@@ -1,6 +1,7 @@
 import type { GamePanelView, GameStep, GameView, ParticipantIdentity } from '../messages.js';
 import { PANEL_LABELS, SKIP_AFTER_MS, panelLabelIndex, type RoomMode } from '../room-modes.js';
 import { tiedDrawings } from './draw-and-vote.js';
+import { chainActor, chainTurns, type PictureChainPlaying } from './picture-chain.js';
 import {
   identityFromKey,
   type GameData,
@@ -71,9 +72,10 @@ function modeView(state: Playing): ModeView {
       return {
         ...base,
         step: 'turn',
-        actors: identities(order.slice(s.cursor, s.cursor + 1)),
-        round: Math.min(s.cursor + 1, n),
-        rounds: n,
+        prompt: s.prompt,
+        actors: identities(order.slice(s.turn, s.turn + 1)),
+        round: Math.min(s.cursor + 1, s.panels.length),
+        rounds: s.panels.length,
         panels: storyPanels(s.panels),
       };
     case 'theme_contest':
@@ -128,20 +130,20 @@ function modeView(state: Playing): ModeView {
       };
     }
     case 'picture_chain': {
-      const answerer = s.step === 'word' ? order[(s.cursor + 1) % n] : order[s.cursor];
+      // 言葉は playing の間、誰にも見せない(panels の word は常に null。finished の結果で公開する)
+      const actor = chainActor(s as PictureChainPlaying);
+      const turns = chainTurns(n);
       return {
         ...base,
         step: s.step === 'draw' ? 'drawing' : 'word',
-        actors: identities(answerer === undefined ? [] : [answerer]),
-        round: Math.min(s.cursor + 1, n),
-        rounds: n,
-        hint: s.hint,
-        panels: plainPanels(s.drawings, s.words),
+        actors: identities(actor === null ? [] : [actor]),
+        round: Math.min(s.cursor + 1, turns),
+        rounds: turns,
+        panels: plainPanels(s.drawings, []),
       };
     }
   }
 }
-
 function scoreList(
   scores: Record<PlayerKey, number>,
   keys: readonly PlayerKey[],
@@ -195,6 +197,7 @@ export function toGameView(state: GameData, humans: number): GameView {
       return {
         ...empty,
         mode: state.mode,
+        prompt: state.prompt ?? null,
         ...finishedView(state.result, state.mode),
         result: { ...state.result, judge: state.result.judge ?? null },
       };

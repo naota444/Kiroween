@@ -29,7 +29,14 @@ type Common = {
 };
 
 export type ModeState =
-  | { mode: 'story'; cursor: number; panels: (string | null)[] }
+  | {
+      mode: 'story';
+      prompt: string; // お題(Start のときに一覧から1つ)
+      cursor: number; // 何コマ目か(0 から)。コマ数は panels.length
+      turn: number; // 今描く人の、order の位置
+      left: PlayerKey[]; // 抜けた人(順番から飛ばす)
+      panels: (string | null)[];
+    }
   | {
       mode: 'theme_contest' | 'find_the_one';
       step: 'drawing' | 'voting' | 'judging'; // judging: 同点を AI 審査員が決める(playing のまま)
@@ -49,11 +56,10 @@ export type ModeState =
     }
   | {
       mode: 'picture_chain';
-      cursor: number;
-      step: 'draw' | 'word';
-      hint: string | null;
-      drawings: (string | null)[];
-      words: (string | null)[];
+      cursor: number; // 何番目の Turn か(0 から)。番の人は order[cursor % order.length]
+      step: 'word' | 'draw'; // 同じ人が word → draw の順に行う
+      drawings: (string | null)[]; // 描いた Turn の絵。飛ばした Turn は null
+      words: (string | null)[]; // 送った言葉(playing の間は誰にも送らない)。飛ばした Turn は '-'
     };
 
 export type GameResult = {
@@ -61,14 +67,21 @@ export type GameResult = {
   scores: Record<PlayerKey, number> | null; // whats_this の点数
   tally: Record<string, number> | null; // 投票のモード: drawingId ごとの票数
   panels: (string | null)[] | null; // story / picture_chain: 絵の drawingId を順番に。飛ばしたコマは null
-  words: (string | null)[] | null; // picture_chain の言葉
+  words: (string | null)[] | null; // picture_chain の言葉(finished のときだけ公開する)
+  links: boolean[] | null; // picture_chain: 隣どうしの言葉がつながったか(words.length - 1 個)
   /** 投票のモードで、AI 審査員が同点を決めたときだけ。ない・null は審査なし(古い部屋では欠けている) */
   judge?: { winner: PlayerKey; reason: string } | null;
 };
 
 export type GameData =
   | ({ phase: 'lobby' } & Common)
-  | ({ phase: 'finished'; mode: RoomMode; result: GameResult } & Common)
+  | ({
+      phase: 'finished';
+      mode: RoomMode;
+      result: GameResult;
+      /** story だけが入れる。結果の見出し(GameView.prompt)に使う */
+      prompt?: string;
+    } & Common)
   | ({ phase: 'playing'; stepStartedAt: number; order: PlayerKey[] } & Common & ModeState);
 
 // ---- 規則を決める純関数(2.1 以降)の入出力 ----

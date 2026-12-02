@@ -67,7 +67,7 @@ function finish(state: WhatsThisPlaying, scores: Record<PlayerKey, number>): Red
       mode: 'whats_this',
       version: state.version + 1,
       involved: state.involved,
-      result: { winners, scores, tally: null, panels: null, words: null },
+      result: { winners, scores, tally: null, panels: null, words: null, links: null },
     },
   };
 }

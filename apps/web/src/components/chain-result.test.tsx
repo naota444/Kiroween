@@ -19,7 +19,7 @@ describe('ChainResult', () => {
     const positions = ['AAAA', 'りんご', 'BBBB', 'ごりら'].map((s) => html.indexOf(s));
     expect(positions.every((p) => p >= 0)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
-    expect(html.match(/<li /g)).toHaveLength(2);
+    expect(html.match(/chain-result__step/g)).toHaveLength(2);
   });
 
   it('i 番目の絵を描いた人の名札を、order から出す。order がなければ出さない', () => {
@@ -51,7 +51,9 @@ describe('ChainResult', () => {
   });
 
   it('空の panels でも落ちない', () => {
-    expect(renderToString(<ChainResult panels={[]} images={{}} />)).not.toContain('<li');
+    expect(renderToString(<ChainResult panels={[]} images={{}} />)).not.toContain(
+      'chain-result__step',
+    );
   });
 
   it('言葉の HTML は文字として出る。入力欄も innerHTML もない', () => {
@@ -60,5 +62,34 @@ describe('ChainResult', () => {
     expect(html).not.toContain('<b>');
     expect(html).not.toMatch(/<input|<textarea|contenteditable|<button/);
     expect(source).not.toMatch(/dangerouslySetInnerHTML|innerHTML/);
+  });
+  it('隣どうしの間に ✓ / ✗ を出し、「Links: n / m」と出す。links は渡されたものを使う(画面で計算しない)', () => {
+    const four = [panel('d0', 'a'), panel('d1', 'b'), panel('d2', 'c'), panel('d3', 'd')];
+    const html = renderToString(
+      <ChainResult panels={four} images={images} links={[true, false, true]} />,
+    );
+    expect(html).toContain('Links: 2 / 3');
+    expect(html.match(/chain-result__link--yes/g)).toHaveLength(2);
+    expect(html.match(/chain-result__link--no/g)).toHaveLength(1);
+    // 並び: 絵と言葉、✓、絵と言葉、✗、…
+    const marks = [...html.matchAll(/(\u2713|\u2717)/g)].map((m) => m[1]);
+    expect(marks).toEqual(['\u2713', '\u2717', '\u2713']);
+    expect(html.indexOf('>a<')).toBeLessThan(html.indexOf('\u2713'));
+    expect(html.indexOf('\u2713')).toBeLessThan(html.indexOf('>b<'));
+    expect(html).toContain('aria-label="Linked"');
+    expect(html).toContain('aria-label="Not linked"');
+  });
+  it('links が空なら、Links: 0 / 0 で、✓ も ✗ も出ない。順番は order を繰り返して名札を出す', () => {
+    const html = renderToString(<ChainResult panels={panels} images={images} />);
+    expect(html).toContain('Links: 0 / 0');
+    expect(html).not.toMatch(/\u2713|\u2717/);
+    const order = [
+      { color: 'red', icon: 'cat' },
+      { color: 'blue', icon: 'dog' },
+    ] as const;
+    const four = [panel('d0', 'a'), panel('d1', 'b'), panel('d2', 'c'), panel('d3', 'd')];
+    const named = renderToString(<ChainResult panels={four} images={images} order={[...order]} />);
+    expect(named.match(/aria-label="red cat"/g)).toHaveLength(2);
+    expect(named.match(/aria-label="blue dog"/g)).toHaveLength(2);
   });
 });

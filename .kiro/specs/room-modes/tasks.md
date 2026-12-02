@@ -67,7 +67,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd run lint`(Prettier)
     - _Requirements: 15.1_
 
-  - [ ] 0.2 `product.md` に、ゲームはタブ2つで試せることを足す(ステアリングの変更)
+  - [x] 0.2 `product.md` に、ゲームはタブ2つで試せることを足す(ステアリングの変更)
     - 触るファイル: `.kiro/steering/product.md`
     - 「審査員が**1人・1台でも試せる**こと」に、「1台では、ボットと AI のコメントを試せる。ゲームは人が2人以上で遊ぶので、ブラウザのタブ2つ(または2台)で試す」ことを足す。「AI ボット参加者が自動で入って絵を描く」は、ロビーと終了後の動きだと分かるようにする
     - **ステアリングの変更なので、PR の説明に、どのファイルを何のために変えたかを書く**
@@ -203,6 +203,25 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - ※ 確認コマンド(lint、typecheck、test、build、synth)は、すべて通った(954 件)。画面での確認(1つのタブで Start が押せず案内が出ること、2つのタブで story を最後まで、途中で1人が抜けても進むこと)は、所有者が行う。
     - 段階2の PR をマージしたあとは、デプロイしてよい(要件のとおり、`story` が動くため)。デプロイは、所有者に確認してから行う
 
+  - [x] 2.8 `story` を、お題つきの4コマ以上の物語にする(規則。Spec の修正に続くタスク)
+    - 背景: 所有者が遊んだ結果、`story` は、お題がなく、2人だと2コマで終わるので、何を描けばよいか分からなかった。要件 4(4.1、4.2、4.3、4.6、4.8、4.9)と design の 4.1 を直した
+    - 触るファイル: `packages/core/src/game/content.ts`(`STORY_PROMPTS` を 20 個ほど。英語の短い文で、子ども向け。`promptsFor('story')`)、`game/story.ts`、`game/types.ts`(`story` の状態に `prompt`、`turn`、`left`。`finished` に story だけが入れる任意の `prompt`)、`game/view.ts`(`prompt`、今の人、コマ数)、`game/index.ts`(`modeStart` と、`finished` へ `prompt` を引き継ぐ)、`packages/core/src/room-modes.ts`(`PANEL_LABELS` の `Development` を `Middle` に)と、それぞれのテスト。`game-service.test.ts` ほか、`story` を2コマ前提にしているテスト、`apps/local-server/src/server.game.test.ts`
+    - 規則: コマ数は `max(人の数, 4)`(最大 8)。順番を繰り返す(2人は A, B, A, B)。`start` でお題を `ctx.random` だけで選び、`GameView.prompt` に入れる。抜けた人の番は飛ばして、残りの人で回す。今の人が抜けたコマは空。残りが 2 人未満なら、そこまでで `finished`。`GameService` は変えない(`reduceGame` の結果を使うだけ)
+    - テスト: 4コマの名前が Beginning、Middle、Twist、Ending になること。2人は A, B, A, B で `finished`。3人は A, B, C, A。5〜8人は人数分。スキップと退出(今の人、ほかの人、残りが 2 人未満)。お題が一覧のどれかで、`playing` から `finished` まで変わらないこと。Property 3(N = 4〜8)と Property 4(fast-check)。2人で最後まで進むこと(Property 20)
+    - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
+    - _Requirements: 4.1, 4.2, 4.4, 4.5, 4.8, 4.9, 14.10_
+
+  - [x] 2.9 `story` の画面(お題、今のコマ、前のコマ、結果)
+    - 触るファイル: `apps/web/src/components/game-panel.tsx`、`room-screen.tsx`、`story-result.tsx`、`apps/web/src/labels.ts`、それぞれのテスト
+    - 描く人の下の画面に、お題、「Panel 3 of 4: Twist」のような今のコマ、前のコマの絵の拡大(あれば)を出す。ほかの人には、「<名札> is drawing panel 3: Twist」とお題を出す。結果は、お題を見出しにして、コマを、段階の名前と描いた人の名札つきで順番に並べる。文字は英語で、React のテキストだけで出す
+    - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`。見た目は PC とスマホで目視する(所有者)
+    - _Requirements: 4.3, 4.6, 10.2_
+
+  - [ ] 2.10 チェックポイント(`story` のお題つき4コマ)
+    - 5つの確認コマンド(1.8 と同じ)が通ること。ローカルで、2つのタブで `story` を最後まで遊べること(お題が出る、A, B, A, B で4コマ、結果にお題とコマの名前)。途中で1人が抜けたときに、そこまでで終わること
+    - 画面での確認は所有者が行うので、このタスクは `[x]` にしない
+    - ※ 確認コマンド(lint、typecheck、test、build、synth)は、すべて通った(1198 件)。画面での確認(2つのタブで `story` を最後まで、お題と4コマ、結果のお題と名札、途中で1人が抜けたとき)は、所有者が行う。
+
 - [ ] 3. 【段階3】描いて投票(`theme_contest`、`find_the_one`)
   - [x] 3.1 お題と条件の一覧、描いて投票の規則
     - 触るファイル(新規): `packages/core/src/game/content.ts`(お題 30 個以上、条件 20 個以上。英語の短い文)、`game/draw-and-vote.ts`、`game/draw-and-vote.test.ts`、`game/content.test.ts`
@@ -330,7 +349,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
   - [x] 5.5 画面: しりとりの進行と結果
     - 触るファイル: `apps/web/src/components/answer-bar.tsx`、`game-panel.tsx`、`chain-result.tsx`(新規)、`app-state.ts`、`labels.ts`、各テスト
     - 言葉を答える人には、`AnswerBar`(4.6 と同じ)と、「Draw something that starts with X」の案内(`hint` があるとき)。`invalid_word` の文言。結果は、絵と言葉を交互に並べる。画面が整ったら、`ENABLED_MODES` に `picture_chain` を足す。このとき `ENABLED_MODES` が `ROOM_MODES` と同じ5つになることを、`room-modes.test.ts` のテストで固定する(足し忘れを検出する)
-    - ※ 遊び方を作り直すため、ENABLED_MODES から一時的に外した
+    - ※ 遊び方を作り直すため、ENABLED_MODES から一時的に外した(5.10 で戻した)
     - テスト: 案内の表示、`AnswerBar` が言葉の場面だけにあること、結果の並び、`invalid_word` の表示
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`。見た目は PC とスマホで目視する
     - _Requirements: 7.4, 7.6, 10.2_
@@ -338,6 +357,32 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
   - [ ] 5.6 チェックポイント(段階5)
     - ※ 確認コマンド(lint、typecheck、test、build、synth)は、すべて通った(1171 件)。画面での確認(2つのタブでしりとりを1周)は、所有者が行う。
     - 5つの確認コマンドが通ること。ローカルで、2つのタブでしりとりを1周できること。`main` を取り込み、確認をやり直す
+  - [x] 5.7 【しりとりの作り直し】規則: `game/picture-chain.ts`
+    - 背景: 実機で遊ぶと、答えた言葉から必ずつながるので、「絵で伝わったか」のおもしろさがなかった。要件 7 と design の 4.4 を、新しい遊び方に直した(別のコミット)。このタスクから 5.10 までは、`ENABLED_MODES` から `picture_chain` を外したまま進める
+    - 触るファイル: `packages/core/src/game/picture-chain.ts`、`picture-chain.test.ts`、`types.ts`(`picture_chain` の状態と `GameResult.links`)、`view.ts`(`playing` の間は言葉を出さない)、`index.ts`(`left` に残りの人数を渡す)、`parser.ts`(`result.links`)と、`GameResult` を作る他のモードの `links: null`
+    - 遊び方: Turn の数は `max(人数, 4)`。同じ人が `word` → `draw` の順に行う。番の人は前の絵だけを見る。つながっていない言葉も受け付ける(`invalid_word` を使わない)。`skip` は Turn ごと飛ばす(言葉 `'-'`、絵 `null`)。番の人が抜けたら `skip` と同じ。残りが 2 人未満なら、そこまでで `finished`
+    - 結果に `links`(boolean の配列。`words.length - 1` 個)を持つ。`links[i]` は `startsWithHint(words[i + 1], hintChar(words[i]))`。どちらかが `'-'` なら偽
+    - テスト: 例示(2人で4 Turn、描くのが4回、言葉が4回、つながり3つ。つながる / 切れる、`-`、飛ばし、退出、2人未満)。プロパティ(任意の言葉の列で `links` が規則と一致する、`playing` の `GameView` に言葉が入らない、Turn の数と番の人)
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build`
+    - ※ `apps/web` の `chain-flow.test.tsx` は、5.9 で新しい画面に合わせて書き直し、`describe.skip` を外した。`GameService` の `picture_chain` のテスト(`game-service.comment.test.ts`)は、このタスクで新しい遊び方に直した
+    - _Requirements: 7.1, 7.2, 7.3, 7.5, 7.6, 7.7, 7.9, 14.1_
+  - [x] 5.8 【しりとりの作り直し】`GameService` と local-server
+    - 触るファイル: `packages/core/src/game-service.ts`、`game-service.comment.test.ts`、`apps/local-server/src/server.game.test.ts`(または同じ形のテスト)
+    - `playing` の間は、言葉をどのメッセージにも入れない(`comment_added`、`game_state`、`room_joined`、`ai_comment`)。`finished` の `game_state` で `result.words` と `result.links` を送る。言葉の本文をログに出さない
+    - テスト: 言葉を送っても、全接続(途中参加者を含む)へのメッセージに言葉がないこと。`finished` で `words` と `links` が届くこと。`local-server` で、2人が `picture_chain` を最後まで遊ぶこと(`Math.random` を固定して、モードを選ぶ)
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build`
+    - _Requirements: 7.4, 8.5, 12.7, 14.2, 14.10_
+  - [x] 5.9 【しりとりの作り直し】画面
+    - 触るファイル: `apps/web/src/components/answer-bar.tsx`、`game-panel.tsx`、`chain-result.tsx`、`app-state.ts`(または同じ役割のファイル)、`labels.ts`、各テスト
+    - `word` の場面: 「Write what you will draw (only you can see it)」の入力欄(16px 以上。`textarea` と `contenteditable` を使わない)。送った言葉は、画面が手元に覚える。`draw` の場面: 前の絵の拡大と「You are drawing: <word>」。拒否されたら、覚えた言葉を捨てる。ほかの人の番は「<名札> is drawing…」だけ
+    - 結果: 絵と言葉を順に並べ、間に ✓/✗、「Links: n / m」を出す。React のテキストだけで出す(`innerHTML` を使わない)
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build`
+    - _Requirements: 7.2、7.4、7.8、8.7、8.8、10.2_
+  - [ ] 5.10 【しりとりの作り直し】チェックポイント
+    - `ENABLED_MODES` に `picture_chain` を戻す(`room-modes.test.ts` も、ROOM_MODES と同じ5つに戻す)。`npm.cmd run lint`、`typecheck`、`test`、`build`、`synth -w infra` を1つずつ順に実行して通す
+    - ローカルで、2つのタブでしりとりを最後まで遊べること(画面での確認は所有者が行う。確認されるまで [x] にしない)
+    - ※ 結果(2026-12-01): `ENABLED_MODES` に `picture_chain` を戻し、`room-modes.test.ts` も、ROOM_MODES と同じ5つを確かめる形に戻した。`npm.cmd run lint`、`typecheck`、`test`(1185 件が成功、49 件はスキップ)、`build`、`synth -w infra`(AWS の認証情報なし)は、1つずつ順に実行して、すべて通った
+    - ※ **所有者の確認が必要**: 2つのタブで、Start を押して `picture_chain` が選ばれ、word → draw を最後まで遊べること、結果に ✓/✗ と「Links: n / m」が出ること。まだ確認されていないので、5.10 は [x] にしない
 
 - [ ] 6. 【段階6】仕上げ
   - [ ] 6.1 `docs/judges.md` に、モードの説明を足す
@@ -346,7 +391,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd run lint`(Prettier)
     - _Requirements: 15.3_
 
-  - [ ] 6.2 ai-host の Spec の design に、ゲーム中の AI 司会者の停止を追記する(Spec の修正。別のコミット)
+  - [x] 6.2 ai-host の Spec の design に、ゲーム中の AI 司会者の停止を追記する(Spec の修正。別のコミット)
     - 触るファイル: `.kiro/specs/ai-host/design.md`
     - ゲーム中の AI 司会者の停止は、requirements.md に、要件 3.8、3.9、7.8 として足し済み(room-modes の Spec の修正と同じコミット)。ここでは `design.md` に、`askAiHost` の門(`playing` の間は何も呼ばない)と、呼び出しの途中で `playing` になった結果を捨てることを書く(room-modes の design の「8. ボット」と同じ内容)。複数ボットは書かない(この Spec では使わない)
     - 完了の確認: `npm.cmd run lint`(Prettier)
@@ -400,7 +445,10 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     { "id": 15, "tasks": ["4.8", "5.5"] },
     { "id": 16, "tasks": ["5.6", "6.1", "6.2"] },
     { "id": 17, "tasks": ["6.3", "6.4"] },
-    { "id": 18, "tasks": ["6.5"] }
+    { "id": 18, "tasks": ["6.5"] },
+    { "id": 19, "tasks": ["5.7"] },
+    { "id": 20, "tasks": ["5.8", "5.9"] },
+    { "id": 21, "tasks": ["5.10"] }
   ]
 }
 ```

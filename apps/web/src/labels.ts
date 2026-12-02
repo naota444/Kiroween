@@ -25,7 +25,8 @@ export const LABELS = {
   watching: 'A game is in progress. You are watching.',
   skip: 'Skip',
   drawPrompt: 'Draw:',
-  drawStartsWith: 'Draw something that starts with',
+  youAreDrawing: 'You are drawing:',
+  isDrawing: 'is drawing\u2026',
   tapToVote: 'Tap a drawing in the upper screen, then vote.',
   votes: 'Votes',
   judging: 'The AI judge is deciding\u2026',
@@ -36,6 +37,9 @@ export const LABELS = {
   tie: 'Tie',
   noWinner: 'No winner this time.',
   storyResultTitle: 'The story',
+  storyPrompt: 'Story:',
+  isDrawingPanel: 'is drawing panel',
+  previousPanel: 'Previous panel',
   skippedPanel: 'Skipped',
 
   // Room modes (banner under the room header)
@@ -48,7 +52,7 @@ export const LABELS = {
     picture_chain: {
       icon: '\u{1F517}',
       name: 'Picture Chain',
-      rule: 'Name the last picture, then draw a word that starts with its last letter.',
+      rule: 'Guess the last picture, pick a word that starts with its last letter, then draw it.',
     },
     whats_this: {
       icon: '\u2753',
@@ -82,3 +86,14 @@ export const LABELS = {
   // Layout warning
   turnPhoneUpright: 'Please turn your phone upright.',
 } as const;
+
+/** コマの名前つきの見出し。例: "Panel 3 of 4: Twist"(段階の名前がなければ "Panel 3 of 4") */
+export function panelTitle(round: number, rounds: number, label: string | null): string {
+  const base = `Panel ${round} of ${rounds}`;
+  return label === null || label === '' ? base : `${base}: ${label}`;
+}
+
+/** 待つ人への文の後ろの部分。例: "3: Twist"(名札のあとに、`is drawing panel` に続けて出す) */
+export function panelShort(round: number, label: string | null): string {
+  return label === null || label === '' ? `${round}` : `${round}: ${label}`;
+}

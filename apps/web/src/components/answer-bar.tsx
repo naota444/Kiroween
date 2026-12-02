@@ -6,7 +6,9 @@ export const ANSWER_BAR_LABELS = {
   placeholder: 'Type your answer',
   send: 'Send',
   inputLabel: 'Your answer',
-  startsWith: 'Starts with',
+  /** picture_chain の word の場面: 言葉は自分にだけ見える */
+  chainCaption: 'Write what you will draw (only you can see it)',
+  chainPlaceholder: 'Your word',
 } as const;
 
 type Props = {
@@ -14,8 +16,8 @@ type Props = {
   onSubmit: (text: string) => void;
   /** 全体を使えなくする(答える場面でないとき) */
   disabled?: boolean;
-  /** しりとりのヒント(GameView.hint)。あれば「Starts with X」と出す */
-  hint?: string | null;
+  /** 入力欄の上に出す説明(picture_chain の word の場面)。なければ出さない */
+  caption?: string | null;
   /** サーバーのエラーの文言(invalid_word など)。あれば入力欄の下に出す */
   error?: string | null;
   /** 入力できる文字数(コードポイント)。既定は COMMENT_MAX_CHARS(20) */
@@ -39,7 +41,7 @@ function clip(text: string, maxChars: number): string {
 export function AnswerBar({
   onSubmit,
   disabled = false,
-  hint = null,
+  caption = null,
   error = null,
   maxChars = COMMENT_MAX_CHARS,
   cooldownMs = COMMENT_INTERVAL_MS,
@@ -73,11 +75,7 @@ export function AnswerBar({
 
   return (
     <form className="answer-bar" onSubmit={submit}>
-      {hint !== null && (
-        <p className="answer-bar__hint">
-          {ANSWER_BAR_LABELS.startsWith} <strong>{hint}</strong>
-        </p>
-      )}
+      {caption !== null && <p className="answer-bar__caption">{caption}</p>}
       <div className="answer-bar__row">
         <input
           className="answer-bar__input"

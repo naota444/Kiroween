@@ -12,21 +12,21 @@ export type RoomMode = (typeof ROOM_MODES)[number];
 export const COMMENT_MAX_CHARS = 20; // コードポイント
 export const COMMENT_INTERVAL_MS = 2_000;
 export const SKIP_AFTER_MS = 45_000;
-export const PANEL_LABELS = ['Beginning', 'Development', 'Twist', 'Ending'] as const;
+export const PANEL_LABELS = ['Beginning', 'Middle', 'Twist', 'Ending'] as const;
 
 /** Start に必要な人の参加者数。ボットは数えない。すべてのモードで同じ */
 export const MIN_HUMANS = 2;
 
 /**
  * 規則が実装済みのモード。段階の途中だけ使う(規則のないモードを Start で選ばないため)。
- * 段階5のあとは ROOM_MODES と同じになるが、絵しりとり(picture_chain)は遊び方を作り直すまで、
- * 一時的に外している(作り直したら戻して、ROOM_MODES と同じにする)。モードを必ず1つ以上入れる
+ * 段階5のあとは ROOM_MODES と同じになる。モードを必ず1つ以上入れる
  */
 export const ENABLED_MODES: readonly RoomMode[] = [
   'story',
   'theme_contest',
   'find_the_one',
   'whats_this',
+  'picture_chain',
 ];
 
 /**

@@ -1,17 +1,22 @@
 import type { GameView } from '@doodle-nearby/core';
 import { LABELS } from '../labels.js';
 import type { BoardDrawing } from '../state/app-state.js';
+import { NameTag } from './name-tag.js';
 
 type Props = {
   game: GameView; // story の finished
   drawings: BoardDrawing[];
 };
 
-/** story の結果: コマを順番に並べ、段階の名前を付ける。飛ばしたコマは空き */
+/**
+ * story の結果: お題を見出しにして、コマを順番に並べる。
+ * 各コマに、段階の名前と、描いた人の名札を付ける。飛ばしたコマは空き
+ */
 export function StoryResult({ game, drawings }: Props) {
+  const title = game.prompt !== null && game.prompt !== '' ? game.prompt : LABELS.storyResultTitle;
   return (
     <section className="story-result" aria-label={LABELS.storyResultTitle}>
-      <h2 className="story-result__title">{LABELS.storyResultTitle}</h2>
+      <h2 className="story-result__title">{title}</h2>
       <ol className="story-result__panels">
         {game.panels.map((panel, i) => {
           const drawing =
@@ -20,7 +25,10 @@ export function StoryResult({ game, drawings }: Props) {
               : drawings.find((d) => d.drawingId === panel.drawingId);
           return (
             <li key={`${i}-${panel.drawingId ?? 'blank'}`} className="story-result__panel">
-              <span className="story-result__label">{`${i + 1}. ${panel.label ?? ''}`}</span>
+              <span className="story-result__label">
+                {`${i + 1}. ${panel.label ?? ''}`}
+                {drawing !== undefined ? <NameTag identity={drawing.sender} size={22} /> : null}
+              </span>
               {drawing?.imageData ? (
                 <img
                   className="story-result__img"

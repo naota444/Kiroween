@@ -2,7 +2,15 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { SKIP_AFTER_MS } from '../room-modes.js';
 import { reduceGame } from './index.js';
-import { chainActor, SKIPPED_WORD, type PictureChainPlaying } from './picture-chain.js';
+import {
+  MIN_CHAIN_TURNS,
+  SKIPPED_WORD,
+  chainActor,
+  chainLinks,
+  chainTurns,
+  isLinked,
+  type PictureChainPlaying,
+} from './picture-chain.js';
 import { LOBBY, keys, makeCtx } from './test-support.js';
 import { toGameView } from './view.js';
 import { hintChar, startsWithHint } from './text.js';
@@ -19,252 +27,283 @@ function begin(n: number): PictureChainPlaying {
   }
   return result.state;
 }
-
 function asPlaying(state: GameData): PictureChainPlaying {
   if (state.phase !== 'playing' || state.mode !== 'picture_chain') throw new Error('not playing');
   return state;
 }
-
 function apply(state: GameData, event: GameEvent, ctx = makeCtx()): GameData {
   const result = reduceGame(state, event, ctx);
   if (!result.ok) throw new Error(`${event.type}: ${result.error}`);
   return result.state;
 }
-
 const actorOf = (state: GameData): PlayerKey => chainActor(asPlaying(state)) as PlayerKey;
-
-const draw = (state: GameData, drawingId: string): GameData =>
-  apply(state, { type: 'drawing', by: actorOf(state), drawingId });
-
 const say = (state: GameData, text: string): GameData =>
   apply(state, { type: 'comment', by: actorOf(state), text, commentId: 'c' });
-
+const draw = (state: GameData, drawingId: string): GameData =>
+  apply(state, { type: 'drawing', by: actorOf(state), drawingId });
 const result = (state: GameData, event: GameEvent, now = 1_000) =>
   reduceGame(state, event, makeCtx({ now }));
+/** 1 Turn: 言葉を送って、絵を描く */
+const turn = (state: GameData, word: string, drawingId: string): GameData =>
+  draw(say(state, word), drawingId);
+
+describe('Turn の数', () => {
+  it('max(人数, 4)。2〜8人で 4 以上、最大 8', () => {
+    expect(MIN_CHAIN_TURNS).toBe(4);
+    expect([2, 3, 4, 5, 8].map(chainTurns)).toEqual([4, 4, 4, 5, 8]);
+  });
+});
+
+describe('isLinked / chainLinks', () => {
+  it('隣どうしがつながれば真。「ー」と小さい仮名を直す。飛ばした言葉は偽', () => {
+    expect(isLinked('りんご', 'ごりら')).toBe(true);
+    expect(isLinked('りんご', 'いぬ')).toBe(false);
+    expect(isLinked('コーヒー', 'ひよこ')).toBe(true);
+    expect(isLinked('きゃ', 'やま')).toBe(true);
+    expect(isLinked('apple', 'dog')).toBe(false);
+    expect(isLinked('cat', 'tiger')).toBe(true);
+    expect(isLinked(SKIPPED_WORD, 'ごりら')).toBe(false);
+    expect(isLinked('りんご', SKIPPED_WORD)).toBe(false);
+    expect(isLinked(null, 'ごりら')).toBe(false);
+  });
+  it('links は words.length - 1 個。空や 1 つなら空', () => {
+    expect(chainLinks([])).toEqual([]);
+    expect(chainLinks(['りんご'])).toEqual([]);
+    expect(chainLinks(['りんご', 'ごりら', 'いぬ'])).toEqual([true, false]);
+  });
+});
 
 describe('picture_chain の規則', () => {
-  it('start: 1人目が描く。hint はなく、絵も言葉もまだない', () => {
+  it('start: 1人目の word の場面。絵も言葉もまだない', () => {
     const state = begin(3);
-    expect(state).toMatchObject({ cursor: 0, step: 'draw', hint: null, drawings: [], words: [] });
+    expect(state).toMatchObject({ cursor: 0, step: 'word', drawings: [], words: [] });
     expect(actorOf(state)).toBe(state.order[0]);
   });
-
-  it('2人: 描く → 言葉を答えて描く → 最初の人が最後の絵の言葉を答える、で finished(絵2枚、言葉2つ)', () => {
+  it('同じ人が word → draw の順に行い、描いたら次の人の word になる', () => {
+    let state: GameData = begin(3);
+    const [a, b] = asPlaying(state).order as [PlayerKey, PlayerKey];
+    expect(actorOf(state)).toBe(a);
+    state = say(state, 'りんご');
+    expect(asPlaying(state)).toMatchObject({ step: 'draw', cursor: 0, words: ['りんご'] });
+    expect(actorOf(state)).toBe(a);
+    state = draw(state, 'd0');
+    expect(asPlaying(state)).toMatchObject({ step: 'word', cursor: 1, drawings: ['d0'] });
+    expect(actorOf(state)).toBe(b);
+  });
+  it('2人: Turn は 4 つ(A, B, A, B)。描くのが4回、言葉が4回、つながりが3つで finished', () => {
     let state: GameData = begin(2);
     const [a, b] = asPlaying(state).order as [PlayerKey, PlayerKey];
-    state = draw(state, 'd0');
-    expect(asPlaying(state)).toMatchObject({ step: 'word', cursor: 0 });
-    expect(actorOf(state)).toBe(b);
-    state = say(state, 'りんご');
-    expect(asPlaying(state)).toMatchObject({ step: 'draw', cursor: 1, hint: 'ご' });
-    expect(actorOf(state)).toBe(b);
-    state = draw(state, 'd1');
-    expect(asPlaying(state)).toMatchObject({ step: 'word', cursor: 1 });
-    expect(actorOf(state)).toBe(a);
-    state = say(state, 'ごりら');
+    const actors: PlayerKey[] = [];
+    const words = ['りんご', 'ごりら', 'らっぱ', 'ぱん'];
+    for (let i = 0; i < 4; i += 1) {
+      actors.push(actorOf(state));
+      state = turn(state, words[i] as string, `d${i}`);
+    }
+    expect(actors).toEqual([a, b, a, b]);
     expect(state).toMatchObject({
       phase: 'finished',
       mode: 'picture_chain',
-      result: { winners: [], panels: ['d0', 'd1'], words: ['りんご', 'ごりら'] },
+      result: {
+        winners: [],
+        panels: ['d0', 'd1', 'd2', 'd3'],
+        words,
+        links: [true, true, true],
+      },
     });
   });
-
-  it('4人: 全員の絵と言葉が、順番に並ぶ', () => {
-    let state: GameData = begin(4);
-    const words = ['りんご', 'ごりら', 'らっぱ', 'ぱん'];
-    for (let i = 0; i < 4; i += 1) {
-      state = draw(state, `d${i}`);
-      state = say(state, words[i] as string);
+  it('5人: Turn は 5 つで、全員が1回ずつ', () => {
+    let state: GameData = begin(5);
+    const order = asPlaying(state).order;
+    for (let i = 0; i < 5; i += 1) {
+      expect(actorOf(state)).toBe(order[i]);
+      expect(toGameView(state, 5)).toMatchObject({ round: i + 1, rounds: 5 });
+      state = turn(state, 'あ', `d${i}`);
     }
-    expect(state).toMatchObject({
-      phase: 'finished',
-      result: { panels: ['d0', 'd1', 'd2', 'd3'], words },
-    });
+    expect(state.phase).toBe('finished');
   });
-
-  it('最初の言葉は何でもよい。ヒントは、末尾の「ー」と小さい仮名を直した最後の文字', () => {
-    let state: GameData = draw(begin(3), 'd0');
-    state = say(state, 'コーヒー');
-    expect(asPlaying(state).hint).toBe('ひ');
-    state = draw(state, 'd1');
-    state = say(state, 'ひよこ');
-    expect(asPlaying(state).hint).toBe('こ');
+  it('つながっていない言葉も受け付ける(invalid_word にしない)。結果の links が偽になる', () => {
+    let state: GameData = begin(2);
+    state = turn(state, 'りんご', 'd0');
+    state = turn(state, 'いぬ', 'd1'); // つながらない
+    state = turn(state, 'ぬいぐるみ', 'd2'); // つながる
+    state = turn(state, 'ねこ', 'd3'); // つながらない
+    expect(state).toMatchObject({ phase: 'finished', result: { links: [false, true, false] } });
   });
-
-  it('invalid_word: ヒントで始まらない言葉。状態は変わらず、もう一度送れる', () => {
-    let state: GameData = draw(begin(3), 'd0');
-    state = say(state, 'りんご');
-    state = draw(state, 'd1');
-    const by = actorOf(state);
-    expect(result(state, { type: 'comment', by, text: 'いぬ', commentId: 'c' })).toEqual({
-      ok: false,
-      error: 'invalid_word',
-    });
-    state = say(state, 'ゴリラ'); // カタカナでも、整形して合えば通る
-    expect(asPlaying(state)).toMatchObject({ step: 'draw', cursor: 2, hint: 'ら' });
+  it('最初の言葉も、つながり方も自由。整形すると空の言葉も、ここでは拒否しない(長さは呼び出し側)', () => {
+    const state = begin(3);
+    const r = result(state, { type: 'comment', by: actorOf(state), text: '!!!', commentId: 'c' });
+    expect(r).toMatchObject({ ok: true });
   });
-
-  it('invalid_word: 整形すると空になる言葉(最初の言葉でも)', () => {
-    const state = draw(begin(3), 'd0');
-    expect(
-      result(state, { type: 'comment', by: actorOf(state), text: '!!!', commentId: 'c' }),
-    ).toEqual({ ok: false, error: 'invalid_word' });
-  });
-
-  it('wrong_phase: 描く番でない人の絵、答える番でない人の言葉、場面が違う出来事', () => {
+  it('wrong_phase: 番でない人、場面が違う出来事、投票', () => {
     const state = begin(3);
     const other = state.order[1] as PlayerKey;
-    const drawer = actorOf(state);
-    expect(result(state, { type: 'drawing', by: other, drawingId: 'x' })).toEqual({
+    const me = actorOf(state);
+    expect(result(state, { type: 'comment', by: other, text: 'ねこ', commentId: 'c' })).toEqual({
       ok: false,
       error: 'wrong_phase',
     });
-    expect(result(state, { type: 'comment', by: drawer, text: 'ねこ', commentId: 'c' })).toEqual({
+    expect(result(state, { type: 'drawing', by: me, drawingId: 'x' })).toEqual({
       ok: false,
       error: 'wrong_phase',
     });
-    const word = draw(state, 'd0');
-    expect(result(word, { type: 'drawing', by: other, drawingId: 'x' })).toEqual({
+    const drawing = say(state, 'ねこ');
+    expect(result(drawing, { type: 'comment', by: me, text: 'いぬ', commentId: 'c' })).toEqual({
       ok: false,
       error: 'wrong_phase',
     });
-    expect(result(word, { type: 'comment', by: drawer, text: 'ねこ', commentId: 'c' })).toEqual({
+    expect(result(drawing, { type: 'drawing', by: other, drawingId: 'x' })).toEqual({
       ok: false,
       error: 'wrong_phase',
     });
-    expect(result(word, { type: 'vote', by: other, drawingId: 'x' })).toEqual({
+    expect(result(drawing, { type: 'vote', by: other, drawingId: 'x' })).toEqual({
       ok: false,
       error: 'wrong_phase',
     });
   });
-
-  it('スキップ(言葉の場面): 言葉は "-"、ヒントはなし。次の人は何でも描ける', () => {
-    let state: GameData = draw(begin(3), 'd0');
-    state = apply(state, { type: 'skip', by: 'red:cat' }, makeCtx({ now: 1_000 + SKIP_AFTER_MS }));
-    expect(asPlaying(state)).toMatchObject({
-      step: 'draw',
-      cursor: 1,
-      hint: null,
-      words: [SKIPPED_WORD],
-    });
-  });
-
-  it('スキップ(描く場面): 絵は空、言葉は "-" で、答える場面は作らず、次の人が描く', () => {
+  it('スキップ(word の場面): 言葉は "-"、絵は null で、次の人の word になる', () => {
     let state: GameData = begin(3);
     state = apply(state, { type: 'skip', by: 'red:cat' }, makeCtx({ now: 1_000 + SKIP_AFTER_MS }));
     expect(asPlaying(state)).toMatchObject({
-      step: 'draw',
+      step: 'word',
       cursor: 1,
       drawings: [null],
       words: [SKIPPED_WORD],
     });
   });
-
-  it('スキップは、45 秒より前なら wrong_phase。最後の場面のスキップで finished', () => {
+  it('スキップ(draw の場面): 送った言葉も "-" にして、絵は null。次の人の word になる', () => {
+    let state: GameData = say(begin(3), 'りんご');
+    state = apply(state, { type: 'skip', by: 'red:cat' }, makeCtx({ now: 1_000 + SKIP_AFTER_MS }));
+    expect(asPlaying(state)).toMatchObject({
+      step: 'word',
+      cursor: 1,
+      drawings: [null],
+      words: [SKIPPED_WORD],
+    });
+  });
+  it('スキップは、45 秒より前なら wrong_phase。全部の Turn を飛ばすと finished で、links はすべて偽', () => {
     const state = begin(2);
     expect(result(state, { type: 'skip', by: 'red:cat' }, 1_000 + SKIP_AFTER_MS - 1)).toEqual({
       ok: false,
       error: 'wrong_phase',
     });
-    let s: GameData = apply(state, { type: 'skip', by: 'red:cat' }, makeCtx({ now: 50_000 }));
-    s = apply(s, { type: 'skip', by: 'red:cat' }, makeCtx({ now: 100_000 }));
+    let s: GameData = state;
+    for (let i = 0; i < 4; i += 1) {
+      s = apply(s, { type: 'skip', by: 'red:cat' }, makeCtx({ now: 50_000 * (i + 1) }));
+    }
     expect(s).toMatchObject({
       phase: 'finished',
-      result: { panels: [null, null], words: ['-', '-'] },
+      result: {
+        panels: [null, null, null, null],
+        words: ['-', '-', '-', '-'],
+        links: [false, false, false],
+      },
     });
   });
-
+  it('飛ばした Turn の前後のつながりは、偽になる', () => {
+    let state: GameData = turn(begin(2), 'りんご', 'd0');
+    state = apply(state, { type: 'skip', by: 'red:cat' }, makeCtx({ now: 1_000 + SKIP_AFTER_MS }));
+    state = turn(state, 'ごりら', 'd2');
+    state = turn(state, 'らっぱ', 'd3');
+    expect(state).toMatchObject({
+      phase: 'finished',
+      result: {
+        panels: ['d0', null, 'd2', 'd3'],
+        words: ['りんご', '-', 'ごりら', 'らっぱ'],
+        links: [false, false, true],
+      },
+    });
+  });
   it('退出: 今の人が抜けると skip と同じ(待たない)。ほかの人なら変わらない', () => {
-    const state = draw(begin(3), 'd0');
+    const state = say(begin(3), 'りんご');
     const actor = actorOf(state);
     const other = asPlaying(state).order.find((k) => k !== actor) as PlayerKey;
     const same = result(state, { type: 'left', who: other, humansLeft: 2 });
     expect(same).toMatchObject({ ok: true });
     if (same.ok) expect(same.state).toBe(state);
     const next = apply(state, { type: 'left', who: actor, humansLeft: 2 });
-    expect(asPlaying(next)).toMatchObject({ step: 'draw', cursor: 1, words: [SKIPPED_WORD] });
+    expect(asPlaying(next)).toMatchObject({ step: 'word', cursor: 1, words: [SKIPPED_WORD] });
   });
-
-  it('退出: 人が0人なら、勝者なしで finished', () => {
+  it('退出: 残りが2人未満なら、そこまでの絵と言葉で finished(勝者なし)', () => {
+    let state: GameData = turn(begin(3), 'りんご', 'd0');
+    state = say(state, 'ごりら');
+    expect(apply(state, { type: 'left', who: 'red:cat', humansLeft: 1 })).toMatchObject({
+      phase: 'finished',
+      result: { winners: [], panels: ['d0', null], words: ['りんご', 'ごりら'], links: [true] },
+    });
     expect(apply(begin(2), { type: 'left', who: 'red:cat', humansLeft: 0 })).toMatchObject({
       phase: 'finished',
-      result: { winners: [] },
+      result: { winners: [], panels: [], words: [], links: [] },
     });
   });
-
-  it('GameView に、言葉と hint が出る', () => {
-    let state: GameData = draw(begin(3), 'd0');
-    state = say(state, 'りんご');
+  it('GameView: playing の間は、言葉も hint も出ない(絵は出る)', () => {
+    let state: GameData = turn(begin(3), 'りんご', 'd0');
+    state = say(state, 'ごりら');
     const view = toGameView(state, 3);
-    expect(view).toMatchObject({ step: 'drawing', hint: 'ご' });
-    expect(view.panels).toEqual([{ drawingId: 'd0', label: null, word: 'りんご' }]);
+    expect(view).toMatchObject({ step: 'drawing', hint: null, result: null });
+    expect(view.panels).toEqual([{ drawingId: 'd0', label: null, word: null }]);
+    expect(JSON.stringify(view)).not.toMatch(/りんご|ごりら/);
+  });
+  it('GameView: finished で、言葉と links が公開される', () => {
+    let state: GameData = begin(2);
+    for (const [i, w] of ['りんご', 'ごりら', 'いぬ', 'ぬ'].entries()) {
+      state = turn(state, w, `d${i}`);
+    }
+    const view = toGameView(state, 2);
+    expect(view.panels.map((p) => p.word)).toEqual(['りんご', 'ごりら', 'いぬ', 'ぬ']);
+    expect(view.result).toMatchObject({ links: [true, false, true] });
   });
 });
 
-type Step = { kind: 'draw' | 'good' | 'bad' | 'skip' | 'left'; who: number };
+type Step = { kind: 'word' | 'draw' | 'skip' | 'left'; who: number };
 const stepArb = fc.record({
-  kind: fc.constantFrom('draw', 'good', 'bad', 'skip', 'left'),
+  kind: fc.constantFrom('word', 'draw', 'skip', 'left'),
   who: fc.nat(7),
 }) as fc.Arbitrary<Step>;
-
-/** ヒントで始まる言葉(「あ」で始まり、最後の文字がバラバラ) */
-const wordFor = (hint: string | null, tail: string): string => `${hint ?? 'あ'}${tail}`;
+const textArb = fc.string({ minLength: 1, maxLength: 12 });
 
 describe('picture_chain のプロパティ', () => {
-  it('Property 9: 受け付けた言葉(最初以外)は、直前のヒントで始まる。ヒントは言葉の最後の文字', () => {
+  it('Property 9: links[i] は、startsWithHint(words[i+1], hintChar(words[i])) と等しい。"-" が隣なら偽', () => {
+    fc.assert(
+      fc.property(
+        fc.array(fc.oneof(textArb, fc.constant(SKIPPED_WORD)), { maxLength: 12 }),
+        (words) => {
+          const links = chainLinks(words);
+          if (links.length !== Math.max(words.length - 1, 0)) return false;
+          return links.every((linked, i) => {
+            const a = words[i] as string;
+            const b = words[i + 1] as string;
+            if (a === SKIPPED_WORD || b === SKIPPED_WORD) return linked === false;
+            const hint = hintChar(a);
+            return linked === (hint !== null && startsWithHint(b, hint));
+          });
+        },
+      ),
+    );
+  });
+  it('どんな列でも、playing の GameView に送った言葉は出ない', () => {
     fc.assert(
       fc.property(
         fc.integer({ min: 2, max: 8 }),
-        fc.array(stepArb, { maxLength: 60 }),
-        fc.array(fc.constantFrom('あ', 'い', 'ん', 'ー', 'ゃ', 'k', 'ア'), {
-          minLength: 1,
-          maxLength: 60,
-        }),
-        (n, steps, tails) => {
+        fc.array(stepArb, { maxLength: 40 }),
+        (n, steps) => {
           let state: GameData = begin(n);
           let now = 1_000;
-          let humans = n;
-          let tailIndex = 0;
           for (const step of steps) {
             if (state.phase !== 'playing' || state.mode !== 'picture_chain') break;
             const actor = chainActor(state) as PlayerKey;
-            const tail = tails[tailIndex++ % tails.length] as string;
-            let event: GameEvent;
-            if (step.kind === 'draw') event = { type: 'drawing', by: actor, drawingId: 'p' };
-            else if (step.kind === 'good') {
-              event = {
-                type: 'comment',
-                by: actor,
-                text: wordFor(state.hint, tail),
-                commentId: 'c',
-              };
-            } else if (step.kind === 'bad') {
-              event = { type: 'comment', by: actor, text: 'zzz', commentId: 'c' };
-            } else if (step.kind === 'skip') {
-              now += SKIP_AFTER_MS;
-              event = { type: 'skip', by: actor };
-            } else {
-              if (humans <= 1) continue;
-              humans -= 1;
-              event = { type: 'left', who: actor, humansLeft: humans };
-            }
-            const before = state;
+            const event: GameEvent =
+              step.kind === 'word'
+                ? { type: 'comment', by: actor, text: 'ひみつのことば', commentId: 'c' }
+                : step.kind === 'draw'
+                  ? { type: 'drawing', by: actor, drawingId: 'p' }
+                  : step.kind === 'skip'
+                    ? { type: 'skip', by: actor }
+                    : { type: 'left', who: actor, humansLeft: n };
+            now += SKIP_AFTER_MS;
             const r = reduceGame(state, event, makeCtx({ now }));
-            if (!r.ok) {
-              // 拒否された言葉は、状態を変えない
-              continue;
-            }
-            state = r.state;
-            if (event.type === 'comment' && state.phase !== 'finished' && state.phase !== 'lobby') {
-              const word = event.text;
-              if (
-                before.phase === 'playing' &&
-                before.mode === 'picture_chain' &&
-                before.hint !== null
-              ) {
-                if (!startsWithHint(word, before.hint)) return false;
-              }
-              if (asPlaying(state).hint !== hintChar(word)) return false;
+            if (r.ok) state = r.state;
+            if (state.phase === 'playing') {
+              if (JSON.stringify(toGameView(state, n)).includes('ひみつのことば')) return false;
             }
           }
           return true;
@@ -272,28 +311,47 @@ describe('picture_chain のプロパティ', () => {
       ),
     );
   });
-
-  it('Property 20: 2人でも、規則どおりに並べると必ず finished(描くのが2回、言葉が2つ)', () => {
+  it('Turn と番の人: 描くたびに cursor が 1 増え、番の人は order を繰り返す', () => {
     fc.assert(
-      fc.property(fc.constantFrom('あ', 'い', 'う', 'ん', 'ー'), (tail) => {
-        let state: GameData = begin(2);
-        let draws = 0;
-        let words = 0;
-        while (state.phase === 'playing') {
-          if (asPlaying(state).step === 'draw') {
-            state = draw(state, `d${draws}`);
-            draws += 1;
-          } else {
-            state = say(state, wordFor(asPlaying(state).hint, `${tail}い`));
-            words += 1;
-          }
-          if (draws + words > 10) return false;
+      fc.property(fc.integer({ min: 2, max: 8 }), (n) => {
+        let state: GameData = begin(n);
+        const order = asPlaying(state).order;
+        const turns = chainTurns(n);
+        for (let i = 0; i < turns; i += 1) {
+          if (state.phase !== 'playing') return false;
+          if (actorOf(state) !== order[i % n]) return false;
+          if (asPlaying(state).cursor !== i) return false;
+          state = turn(state, 'あい', `d${i}`);
         }
-        return draws === 2 && words === 2 && state.phase === 'finished';
+        return (
+          state.phase === 'finished' &&
+          state.result.panels?.length === turns &&
+          state.result.words?.length === turns &&
+          state.result.links?.length === turns - 1
+        );
       }),
     );
   });
-
+  it('Property 20: 2人でも、規則どおりに並べると必ず finished(描くのが4回、言葉が4回)', () => {
+    fc.assert(
+      fc.property(fc.array(textArb, { minLength: 4, maxLength: 4 }), (words) => {
+        let state: GameData = begin(2);
+        let draws = 0;
+        let said = 0;
+        while (state.phase === 'playing') {
+          if (asPlaying(state).step === 'word') {
+            state = say(state, words[said] as string);
+            said += 1;
+          } else {
+            state = draw(state, `d${draws}`);
+            draws += 1;
+          }
+          if (draws + said > 10) return false;
+        }
+        return draws === 4 && said === 4 && state.phase === 'finished';
+      }),
+    );
+  });
   it('Property 14: どんな列のあとでも、スキップを重ねれば finished になる', () => {
     fc.assert(
       fc.property(
@@ -306,10 +364,10 @@ describe('picture_chain のプロパティ', () => {
             if (state.phase !== 'playing' || state.mode !== 'picture_chain') break;
             const actor = chainActor(state) as PlayerKey;
             const event: GameEvent =
-              step.kind === 'draw'
-                ? { type: 'drawing', by: actor, drawingId: 'p' }
-                : step.kind === 'good'
-                  ? { type: 'comment', by: actor, text: wordFor(state.hint, 'い'), commentId: 'c' }
+              step.kind === 'word'
+                ? { type: 'comment', by: actor, text: 'あい', commentId: 'c' }
+                : step.kind === 'draw'
+                  ? { type: 'drawing', by: actor, drawingId: 'p' }
                   : { type: 'skip', by: actor };
             now += SKIP_AFTER_MS;
             const r = reduceGame(state, event, makeCtx({ now }));

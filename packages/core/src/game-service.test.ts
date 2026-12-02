@@ -260,7 +260,7 @@ describe('GameService: gateDrawing', () => {
       mode: 'story',
       version: 5,
       involved: keys(2),
-      result: { winners: [], scores: null, tally: null, panels: [], words: null },
+      result: { winners: [], scores: null, tally: null, panels: [], words: null, links: null },
     };
     for (const game of [null, LOBBY, finished]) {
       const { store, ports, service } = await setup({ humans: 2, game });

@@ -49,7 +49,7 @@ export function decideStartMode(ctx: GameContext): RoomMode {
 function modeStart(mode: RoomMode, order: readonly PlayerKey[], ctx: GameContext): ModeState {
   switch (mode) {
     case 'story':
-      return storyStart(order);
+      return storyStart(order, ctx);
     case 'theme_contest':
     case 'find_the_one':
       return drawAndVoteStart(mode, ctx);
@@ -95,7 +95,8 @@ function finishWithoutWinner(state: Extract<GameData, { phase: 'playing' }>): Re
       mode: state.mode,
       version: state.version + 1,
       involved: state.involved,
-      result: { winners: [], scores: null, tally: null, panels, words: null },
+      ...(state.mode === 'story' ? { prompt: state.prompt } : {}),
+      result: { winners: [], scores: null, tally: null, panels, words: null, links: null },
     },
   };
 }
@@ -138,11 +139,13 @@ export function reduceGame(state: GameData, event: GameEvent, ctx: GameContext):
   }
   switch (event.type) {
     case 'left':
+      if (isPictureChain(state)) {
+        return pictureChainLeft(state, event.who, event.humansLeft, ctx);
+      }
       if (event.humansLeft <= 0) return finishWithoutWinner(state);
       if (isStory(state)) return storyLeft(state, event.who, ctx);
       if (isDrawAndVote(state)) return drawAndVoteLeft(state, event.who, ctx);
       if (isWhatsThis(state)) return whatsThisLeft(state, event.who, ctx);
-      if (isPictureChain(state)) return pictureChainLeft(state, event.who, ctx);
       return { ok: true, effects: [], state };
     case 'skip':
       if (ctx.now - state.stepStartedAt < SKIP_AFTER_MS) return { ok: false, error: 'wrong_phase' };

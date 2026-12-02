@@ -12,7 +12,7 @@ const playing = (mode: (typeof ROOM_MODES)[number]) =>
       mode,
       version: 3,
       involved: [],
-      result: { winners: [], scores: null, tally: null, panels: null, words: null },
+      result: { winners: [], scores: null, tally: null, panels: null, words: null, links: null },
     },
     2,
   );

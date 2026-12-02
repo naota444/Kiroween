@@ -56,7 +56,15 @@ function conclude(
       mode: state.mode,
       version: state.version + 1,
       involved: state.involved,
-      result: { winners, scores: null, tally: tallyOf(state), panels: null, words: null, judge },
+      result: {
+        winners,
+        scores: null,
+        tally: tallyOf(state),
+        panels: null,
+        words: null,
+        links: null,
+        judge,
+      },
     },
   };
 }

@@ -252,6 +252,7 @@ describe('審査員(judging と result.judge)のメッセージ', () => {
           tally: { d1: 1, d2: 1 },
           panels: null,
           words: null,
+          links: null,
           judge: { winner: 'red:cat', reason: 'Nice colors!' },
         },
       },

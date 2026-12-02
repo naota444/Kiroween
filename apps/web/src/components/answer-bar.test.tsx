@@ -37,21 +37,23 @@ describe('AnswerBar(つくり)', () => {
     expect(css).toMatch(/\.answer-bar__input\s*\{[^}]*font-size:\s*16px/);
   });
 
-  it('ヒントとエラーは、渡したときだけ出る。ラベルは英語', () => {
+  it('説明とエラーは、渡したときだけ出る。ラベルは英語', () => {
     const plain = renderToString(<AnswerBar onSubmit={() => undefined} />);
-    expect(plain).not.toContain('Starts with');
+    expect(plain).not.toContain('answer-bar__caption');
     expect(plain).not.toContain('role="alert"');
     expect(plain).toContain('Send');
     const html = renderToString(
-      <AnswerBar onSubmit={() => undefined} hint="ご" error="Start with the last letter." />,
+      <AnswerBar
+        onSubmit={() => undefined}
+        caption="Write what you will draw (only you can see it)"
+        error="That word is not allowed."
+      />,
     );
-    expect(html).toContain('Starts with');
-    expect(html).toContain('<strong>ご</strong>');
+    expect(html).toContain('Write what you will draw (only you can see it)');
     expect(html).toContain('role="alert"');
-    expect(html).toContain('Start with the last letter.');
+    expect(html).toContain('That word is not allowed.');
   });
 });
-
 describe('AnswerBar(動き)', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());

@@ -22,20 +22,27 @@ export function storyView(n: number, cursor: number, stepStartedAt = 1_000): Gam
     stepStartedAt,
     order,
     mode: 'story',
+    prompt: 'A cat goes on an adventure',
     cursor,
-    panels: order.map(() => null),
+    turn: cursor % n,
+    left: [],
+    panels: Array.from({ length: Math.max(n, 4) }, () => null),
   };
   return toGameView(state, n);
 }
 
-export function finishedStoryView(panels: (string | null)[]): GameView {
+export function finishedStoryView(
+  panels: (string | null)[],
+  prompt = 'A cat goes on an adventure',
+): GameView {
   return toGameView(
     {
       phase: 'finished',
       mode: 'story',
+      prompt,
       version: 5,
       involved: [...KEYS].slice(0, panels.length),
-      result: { winners: [], scores: null, tally: null, panels, words: null },
+      result: { winners: [], scores: null, tally: null, panels, words: null, links: null },
     },
     panels.length,
   );
@@ -81,6 +88,7 @@ export function finishedVoteView(
         tally,
         panels: null,
         words: null,
+        links: null,
       },
     },
     n,
@@ -131,20 +139,23 @@ export function finishedWhatsThisView(scores: number[]): GameView {
         tally: null,
         panels: null,
         words: null,
+        links: null,
       },
     },
     scores.length,
   );
 }
 
-/** picture_chain が playing。drawings は描かれた絵の drawingId、words は付いた言葉。step は draw か word */
+/**
+ * picture_chain が playing。drawings は描かれた絵の drawingId、words は送られた言葉(GameView には出ない)。
+ * step は word か draw。番の人は、order[cursor % n]
+ */
 export function chainView(
   n: number,
   cursor: number,
   step: 'draw' | 'word',
   drawings: (string | null)[],
-  words: string[],
-  hint: string | null,
+  words: string[] = [],
 ): GameView {
   const order = KEYS.slice(0, n) as unknown as string[];
   return toGameView(
@@ -157,22 +168,25 @@ export function chainView(
       mode: 'picture_chain',
       cursor,
       step,
-      hint,
       drawings,
       words,
     },
     n,
   );
 }
-
-export function finishedChainView(drawings: (string | null)[], words: string[]): GameView {
+/** picture_chain が finished。links は、隣どうしの言葉がつながったか(words.length - 1 個) */
+export function finishedChainView(
+  drawings: (string | null)[],
+  words: string[],
+  links: boolean[],
+): GameView {
   return toGameView(
     {
       phase: 'finished',
       mode: 'picture_chain',
       version: 9,
       involved: [...KEYS].slice(0, drawings.length),
-      result: { winners: [], scores: null, tally: null, panels: drawings, words },
+      result: { winners: [], scores: null, tally: null, panels: drawings, words, links },
     },
     drawings.length,
   );
@@ -216,6 +230,7 @@ export function finishedJudgedView(n: number, winner: number, reason: string | n
         tally,
         panels: null,
         words: null,
+        links: null,
         judge: reason === null ? null : { winner: keys[winner] as string, reason },
       },
     },
