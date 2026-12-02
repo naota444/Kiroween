@@ -1,5 +1,7 @@
 # Kiro で流すプロンプト集
 
+> **Note (December 2026):** this file is the planning prompt set we wrote before building (in Japanese). It is kept as a record of how we started with Kiro. The specs in `.kiro/specs/` changed a lot after play-testing, so they are the source of truth for what the app does; some ideas in the prompts below were never built. See [docs/how-we-used-kiro.md](docs/how-we-used-kiro.md).
+
 ## 使い方
 
 1. Kiro で `Kiroween` フォルダ(このリポジトリ)を開く(`.kiro/steering/` の4ファイルが自動で読み込まれる)

@@ -14,6 +14,7 @@ flowchart LR
   CF -->|"/ws"| APIGW["API Gateway WebSocket API (stage ws)"]
   APIGW --> Lambda["Lambda (WsHandler)"]
   Lambda --> DDB[("DynamoDB table (TTL)")]
+  Lambda -->|"Converse API"| Bedrock["Amazon Bedrock"]
   Lambda -->|"post to connection"| APIGW
 ```
 
@@ -81,9 +82,17 @@ Check these in order.
 5. **Stack state.** `aws cloudformation describe-stacks --stack-name DoodleNearbyApiStack` (and the other two). A stack in a `_FAILED` or `ROLLBACK` state needs its first failed event read before any retry.
 6. **CD failures.** When the CD workflow fails, read its job summary on the GitHub Actions run page.
 
-## The AI host and the bot
+## The AI roles
 
-When someone enters a room, a bot joins it and answers each drawing with one picture from a small prepared set. On top of that, the Lambda function asks Amazon Bedrock (the model `amazon.nova-lite-v1:0`) for a short English comment on a drawing. The comment is asked for at most once per room every 20 seconds, and for at most `AI_DAILY_CAP` times per UTC day over all rooms. A failed call is not retried: the drawing is delivered anyway, and the room just gets no comment.
+No bot joins rooms: everyone in a room is a person. The Lambda function asks Amazon Bedrock (the model `amazon.nova-lite-v1:0`) in three roles:
+
+| Role      | When                                           | Limits                                                                     |
+| --------- | ---------------------------------------------- | -------------------------------------------------------------------------- |
+| AI host   | A drawing is sent in the lobby or after a game | Once per room every 20 seconds, 4-second timeout, never during a game      |
+| AI judge  | A vote in "Theme contest" ties                 | Once per tie, 8-second timeout                                             |
+| AI reader | After each drawing in "Picture chain"          | Once per drawing, 8-second timeout, inside the Lambda that got the drawing |
+
+All three roles share the same daily limit: at most `AI_DAILY_CAP` calls per UTC day over all rooms. A failed or late call is not retried: the drawing is delivered anyway, and the game goes on (no comment, the tie stands, or the drawing counts as fitting the chain). The Lambda timeout is 15 seconds, which the 8-second reader call and the other work in one invocation fit in.
 
 Three environment variables of the function control this. Their values come from `infra/lib/constants.ts`.
 
@@ -93,9 +102,9 @@ Three environment variables of the function control this. Their values come from
 | `AI_MODEL_ID`  | `amazon.nova-lite-v1:0` | The model. The role may use this one model only.                       |
 | `AI_DAILY_CAP` | `2000`                  | Most Bedrock calls per UTC day, for all rooms together (0 to 100,000). |
 
-### Turn the AI host off at once
+### Turn the AI off at once
 
-Set `AI_MODE` to `mock` on the function. No code change or deploy is needed. The bot and the fixed comments keep working; only the calls to Bedrock stop.
+Set `AI_MODE` to `mock` on the function. No code change or deploy is needed. The games keep working with fixed mock answers; only the calls to Bedrock stop.
 
 `aws lambda update-function-configuration` replaces the whole environment, so read the current values first and send all of them back:
 
@@ -111,11 +120,11 @@ The next `cdk deploy` (including the CD workflow) puts the values of `constants.
 
 ### Change the daily limit
 
-Set `AI_DAILY_CAP` in the same way, or change `AI_DAILY_CAP` in `infra/lib/constants.ts` and deploy. It must be a whole number from 0 to 100,000; any other value is replaced by 2000. With 0, Bedrock is never called, and the bot still draws. The count starts again at 00:00 UTC. A call that fails still counts.
+Set `AI_DAILY_CAP` in the same way, or change `AI_DAILY_CAP` in `infra/lib/constants.ts` and deploy. It must be a whole number from 0 to 100,000; any other value is replaced by 2000. With 0, Bedrock is never called, and the games still work. The count starts again at 00:00 UTC. A call that fails still counts.
 
 ### Change the model
 
-Change `AI_MODEL_ID` in `infra/lib/constants.ts` and deploy, so that the environment variable and the permission change together. The role is allowed to use only the model in that constant. If you change only the environment variable of the function, Bedrock answers `AccessDeniedException`; the call fails safely (no comment, nothing breaks), but the AI host does not work. The model must also be available in the selected Region.
+Change `AI_MODEL_ID` in `infra/lib/constants.ts` and deploy, so that the environment variable and the permission change together. The role is allowed to use only the model in that constant. If you change only the environment variable of the function, Bedrock answers `AccessDeniedException`; the call fails safely (no comment, nothing breaks), but the AI roles do not work. The model must also be available in the selected Region.
 
 ### Cost and the spend limit
 
