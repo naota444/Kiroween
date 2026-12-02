@@ -29,6 +29,7 @@ export const LABELS = {
   isDrawing: 'is drawing\u2026',
   tapToVote: 'Tap a drawing in the upper screen, then vote.',
   votes: 'Votes',
+  judging: 'The AI judge is deciding\u2026',
   vote: 'Vote for this',
   close: 'Close',
   enlargedDrawing: 'Enlarged drawing',

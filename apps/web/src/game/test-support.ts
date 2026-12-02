@@ -191,3 +191,49 @@ export function finishedChainView(
     drawings.length,
   );
 }
+
+/** theme_contest が審査の場面(n 人。互いに票が割れて、人 0 と人 1 の絵が同点) */
+export function judgingView(n = 2, prompt = 'a cat'): GameView {
+  const order = KEYS.slice(0, n) as unknown as string[];
+  const drawings = Object.fromEntries(order.map((k, i) => [k, `d${i}`]));
+  return toGameView(
+    {
+      phase: 'playing',
+      version: 4,
+      involved: order,
+      stepStartedAt: 1_000,
+      order,
+      mode: 'theme_contest',
+      step: 'judging',
+      prompt,
+      drawings,
+      votes: { [order[0] as string]: 'd1', [order[1] as string]: 'd0' },
+    },
+    n,
+  );
+}
+
+/** 審査のあと finished。winner は人の番号。reason が null なら、審査員が使えなかった(同点のまま) */
+export function finishedJudgedView(n: number, winner: number, reason: string | null): GameView {
+  const keys = KEYS.slice(0, n) as unknown as string[];
+  const tally = { d0: 1, d1: 1 };
+  return toGameView(
+    {
+      phase: 'finished',
+      mode: 'theme_contest',
+      version: 7,
+      involved: keys,
+      result: {
+        winners:
+          reason === null ? [keys[0] as string, keys[1] as string] : [keys[winner] as string],
+        scores: null,
+        tally,
+        panels: null,
+        words: null,
+        links: null,
+        judge: reason === null ? null : { winner: keys[winner] as string, reason },
+      },
+    },
+    n,
+  );
+}

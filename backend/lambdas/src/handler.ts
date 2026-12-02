@@ -9,6 +9,7 @@ import {
   createBotRoomServices,
   parseClientMessage,
   type AiHost,
+  type AiJudge,
   type AiSlotLimits,
   type BotDrawingAsset,
   type Clock,
@@ -40,6 +41,8 @@ export type HandlerDeps = {
   log: (line: string) => void;
   /** AI 司会者(AI_MODE が bedrock のときだけ Bedrock。それ以外は固定の仮コメント) */
   aiHost: AiHost;
+  /** 描いて投票の同点を決める AI 審査員(AI_MODE が bedrock のときだけ Bedrock)。省略すると MockAiJudge */
+  aiJudge?: AiJudge;
   /** ボットが返す事前の絵(@doodle-nearby/core/bot-drawings の BOT_DRAWINGS) */
   preparedDrawings: readonly BotDrawingAsset[];
   /** AI を呼ぶ間隔と 1 日の上限。省略すると core の既定(20 秒、2,000 回) */
@@ -79,6 +82,7 @@ export function createWsHandler(
     newId,
     log,
     aiHost,
+    aiJudge,
     preparedDrawings,
     aiLimits,
     sleep,
@@ -116,6 +120,7 @@ export function createWsHandler(
       ...(random !== undefined ? { random } : {}),
       ...(newId !== undefined ? { newId } : {}),
       aiHost,
+      ...(aiJudge !== undefined ? { aiJudge } : {}),
       preparedDrawings,
       ...(aiLimits !== undefined ? { aiLimits } : {}),
       scheduleDelay: inline.scheduleDelay,

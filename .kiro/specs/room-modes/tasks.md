@@ -248,6 +248,31 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - ※ 確認コマンド(lint、typecheck、test、build、synth)は、すべて通った(1088 件)。画面での確認(2つのタブで、描いて投票の2つのモードを最後まで)は、所有者が行う。
     - 5つの確認コマンドが通ること。ローカルで、2つのタブで、2つのモードを最後まで遊べること(モードは、乱数を固定して選ぶ)。`main` を取り込み、確認をやり直す
 
+  - [x] 3.5 規則: 同点の `judging`
+    - 触るファイル: `packages/core/src/game/types.ts`(`step` に `judging`、`GameResult.judge`、出来事 `judged`、`judge_failed`)、`game/draw-and-vote.ts`、`game/index.ts`、`game/view.ts`、`messages.ts`、`parser.ts`、`message-specs.ts` の関連、各テスト
+    - 最多票が2人以上のとき `judging` に進む。`judged`(同点の絵の drawingId と reason)は、持ち主1人を勝者にして `finished`(`result.judge`)。`judge_failed` と `skip` は、同数の全員が勝者で `judge = null`。`judging` では `drawing`、`vote` は `wrong_phase`。`left` は審査を止めない。`tiedDrawings(state)` を足す。`GameResult` に `judge` を足す(ほかのモードは `null`)。`GameView.step` に `judging` を足し、パーサーも通す(古い部屋の `judge` の欠けは `null` として扱う)
+    - テスト: 例示(2人の同点は `judging`、3人の同点、単独の最多は `finished`、票なし、`judged`、同点でない id、`judge_failed`、`skip`、`left`、`judging` の `drawing` と `vote`)、Property 5、20、21(規則の部分)、パーサーの往復
+    - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
+    - _Requirements: 5.5, 5.9, 5.10, 5.11, 5.13_
+  - [x] 3.6 AI 審査員: `AiJudge`、`MockAiJudge`、`BedrockAiJudge`
+    - 触るファイル(新規): `packages/core/src/ai-judge.ts`、`ai-judge.test.ts`、`backend/lambdas/src/ai/bedrock-ai-judge.ts`、`bedrock-ai-judge.test.ts`、`select-ai-judge.ts`、`select-ai-judge.test.ts`。`packages/core/src/index.ts`(export)
+    - design の 11 のとおり。Bedrock のクライアントは偽物で。本物は呼ばない
+    - テスト: Mock が入力から決まること、リクエスト(モデル ID、画像の数と順、`maxTokens: 200`、お題)、答えの検査(Property 22)、8 秒、再試行しない、ログに画像・お題・reason が出ないこと、`selectAiJudge`(`AI_MODE` が `bedrock` のときだけクライアントを作る)
+    - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
+    - _Requirements: 5.9, 5.10, 5.11, 5.12_
+  - [x] 3.7 `GameService` と配線
+    - 触るファイル: `packages/core/src/game-service.ts`、`bot-services.ts`、`apps/local-server/src/*`、`backend/lambdas/src/handler.ts`、`index.ts`、各テスト
+    - `publish` の最後で `judging` に入ったことを見て、`AiJudge` を1回呼び、`judged` か `judge_failed` を反映して `publish` する。1日の上限は `claimAiSlot(roomId, now, { windowMs: 0, dailyCap })`。local-server は Mock、Lambda は `selectAiJudge`。IAM は変えない(変える必要があれば、理由を書いて止まる)
+    - テスト: 1回だけ呼ぶこと、渡すものがお題と絵だけであること、あらゆる失敗が同点で終わること、上限、`skip` のあとの遅れた答えの破棄、同点でないときは呼ばないこと、`ai_comment` を送らないこと。local-server で、2人が `theme_contest` を最後まで遊び、Mock の審査で勝者が1人になる(`Math.random` を固定してモードを選ぶ)
+    - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
+    - _Requirements: 5.9, 5.10, 5.11, 5.12, 5.13, 11.6, 12.6_
+  - [ ] 3.8 画面と確認
+    - ※ 確認コマンド(lint、typecheck、test、build、synth)は、1つずつ順に実行して、すべて通った(1248 件)。画面での確認(2つのタブで 	heme_contest を最後まで。Mock の審査員が勝者を1人選ぶ)は、所有者が行う。本物の Bedrock での確認は、CONFIRM_BEDROCK=yes AWS_REGION=<Region> npx tsx tests/smoke/bedrock-judge.ts(呼び出しは2回まで。実行していない)。
+    - 触るファイル: `apps/web/src/components/game-panel.tsx`、`room-screen.tsx`、`vote-result.tsx`、`labels.ts`、各テスト
+    - `judging` の間は全員に「The AI judge is deciding…」(スキップが使えるときは、ボタンも)。結果は、勝者の名札に「AI judge's pick」と reason(React のテキストだけ)。`judge` が `null` のときは今までどおり
+    - テスト: 待ちの表示、結果の表示、`judge = null` のときの表示、reason が HTML として解釈されないこと
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build`、`npm.cmd run synth -w infra` を1つずつ順に。画面での確認(2つのタブで `theme_contest` を最後まで)は所有者が行う(`[x]` にしない)
+    - _Requirements: 5.14, 10.6_
 - [ ] 4. 【段階4】`whats_this`(テキストと流れるコメント)
   - [x] 4.1 Comment の整形・制限・禁止語
     - 触るファイル(新規): `packages/core/src/game/text.ts`、`game/banned-words.ts`、`game/text.test.ts`

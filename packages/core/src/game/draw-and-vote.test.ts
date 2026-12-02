@@ -54,6 +54,10 @@ function tablesOf(state: GameData): {
   return { drawings: {}, votes: {} };
 }
 
+/** 審査の場面なら、審査員が使えなかったことにして終わらせる(同点の全員が勝者) */
+function failJudging(state: GameData): GameData {
+  return stepOf(state) === 'judging' ? apply(state, { type: 'judge_failed' }) : state;
+}
 const stepOf = (state: GameData): string | null =>
   state.phase === 'playing' && 'step' in state ? state.step : null;
 
@@ -84,23 +88,120 @@ describe.each(VOTE_MODES)('%s の規則', (mode) => {
     });
   });
 
-  it('2人: 互いに相手へ票を入れ、1票ずつの同点で両方が勝者になる', () => {
+  it('2人: 互いに相手へ票を入れると必ず同点で、finished にならず judging に進む(待ち時間も数え直す)', () => {
+    const [a, b] = keys(2) as [PlayerKey, PlayerKey];
+    let state = toVoting(mode, 2);
+    state = apply(state, { type: 'vote', by: a, drawingId: drawingOf(b) });
+    state = apply(state, { type: 'vote', by: b, drawingId: drawingOf(a) }, makeCtx({ now: 5_000 }));
+    expect(stepOf(state)).toBe('judging');
+    if (state.phase !== 'playing') throw new Error('not playing');
+    expect(state.stepStartedAt).toBe(5_000);
+    const view = toGameView(state, 2);
+    expect(view).toMatchObject({ phase: 'playing', step: 'judging', actors: [], votes: null });
+    expect(view.panels.map((p) => p.drawingId).sort()).toEqual([drawingOf(a), drawingOf(b)].sort());
+    expect(view.result).toBeNull();
+  });
+  it('judging: judged で、選ばれた絵の持ち主1人が勝者になり、judge に reason が入る', () => {
     const [a, b] = keys(2) as [PlayerKey, PlayerKey];
     let state = toVoting(mode, 2);
     state = apply(state, { type: 'vote', by: a, drawingId: drawingOf(b) });
     state = apply(state, { type: 'vote', by: b, drawingId: drawingOf(a) });
-    expect(state.phase).toBe('finished');
+    state = apply(state, { type: 'judged', drawingId: drawingOf(b), reason: 'Great colors!' });
+    expect(state).toMatchObject({ phase: 'finished', mode });
     if (state.phase !== 'finished') return;
-    expect([...state.result.winners].sort()).toEqual([a, b].sort());
+    expect(state.result.winners).toEqual([b]);
+    expect(state.result.judge).toEqual({ winner: b, reason: 'Great colors!' });
+    expect(state.result.tally).toEqual({ [drawingOf(a)]: 1, [drawingOf(b)]: 1 });
+    expect(toGameView(state, 2).result?.judge).toEqual({ winner: b, reason: 'Great colors!' });
+  });
+  it('judging: judge_failed と skip は、同点の全員が勝者で、judge は null', () => {
+    const [a, b] = keys(2) as [PlayerKey, PlayerKey];
+    let state = toVoting(mode, 2);
+    state = apply(state, { type: 'vote', by: a, drawingId: drawingOf(b) });
+    state = apply(state, { type: 'vote', by: b, drawingId: drawingOf(a) });
+    const failed = apply(state, { type: 'judge_failed' });
+    const skipped = apply(state, { type: 'skip', by: a }, makeCtx({ now: 1_000 + SKIP_AFTER_MS }));
+    for (const done of [failed, skipped]) {
+      expect(done.phase).toBe('finished');
+      if (done.phase !== 'finished') return;
+      expect([...done.result.winners].sort()).toEqual([a, b].sort());
+      expect(done.result.judge).toBeNull();
+      expect(toGameView(done, 2).result?.judge).toBeNull();
+    }
+  });
+  it('judging: 同点の絵でない id と空の reason は、審査員が使えなかったことになる', () => {
+    const [a, b, c] = keys(3) as [PlayerKey, PlayerKey, PlayerKey];
+    let state = toVoting(mode, 3);
+    state = apply(state, { type: 'vote', by: a, drawingId: drawingOf(b) });
+    state = apply(state, { type: 'vote', by: b, drawingId: drawingOf(a) });
+    state = apply(state, { type: 'vote', by: c, drawingId: drawingOf(a) });
+    // a が2票、b が1票。同点ではないので judging には入らない
+    expect(state.phase).toBe('finished');
+    let tie = toVoting(mode, 4);
+    tie = apply(tie, { type: 'vote', by: keys(4)[0] as PlayerKey, drawingId: drawingOf(b) });
+    tie = apply(tie, { type: 'vote', by: keys(4)[1] as PlayerKey, drawingId: drawingOf(c) });
+    tie = apply(tie, { type: 'vote', by: keys(4)[2] as PlayerKey, drawingId: drawingOf(b) });
+    tie = apply(tie, { type: 'vote', by: keys(4)[3] as PlayerKey, drawingId: drawingOf(c) });
+    expect(stepOf(tie)).toBe('judging');
+    for (const event of [
+      { type: 'judged', drawingId: drawingOf(a), reason: 'x' }, // 票が少ない絵
+      { type: 'judged', drawingId: 'nope', reason: 'x' },
+      { type: 'judged', drawingId: drawingOf(b), reason: '  ' },
+    ] as const) {
+      const done = apply(tie, event);
+      expect(done.phase).toBe('finished');
+      if (done.phase !== 'finished') return;
+      expect([...done.result.winners].sort()).toEqual([b, c].sort());
+      expect(done.result.judge).toBeNull();
+    }
+  });
+  it('judging でないときの judged と judge_failed は wrong_phase(遅れた答えを捨てる)', () => {
+    const states = [begin(mode, 2), toVoting(mode, 2)];
+    for (const state of states) {
+      for (const event of [
+        { type: 'judged', drawingId: 'x', reason: 'x' },
+        { type: 'judge_failed' },
+      ] as const) {
+        expect(reduceGame(state, event, makeCtx())).toEqual({ ok: false, error: 'wrong_phase' });
+      }
+    }
+    const [a, b] = keys(2) as [PlayerKey, PlayerKey];
+    let done = toVoting(mode, 2);
+    done = apply(done, { type: 'vote', by: a, drawingId: drawingOf(b) });
+    done = apply(done, { type: 'vote', by: b, drawingId: drawingOf(a) });
+    done = apply(done, { type: 'judge_failed' });
+    expect(reduceGame(done, { type: 'judge_failed' }, makeCtx())).toEqual({
+      ok: false,
+      error: 'wrong_phase',
+    });
+  });
+  it('judging: 絵・票・スキップ前のスキップは wrong_phase。抜けても審査は続く(最後の1人が抜けたら勝者なし)', () => {
+    const [a, b] = keys(2) as [PlayerKey, PlayerKey];
+    let state = toVoting(mode, 2);
+    state = apply(state, { type: 'vote', by: a, drawingId: drawingOf(b) });
+    state = apply(state, { type: 'vote', by: b, drawingId: drawingOf(a) });
+    for (const event of [
+      { type: 'drawing', by: a, drawingId: 'late' },
+      { type: 'vote', by: a, drawingId: drawingOf(b) },
+      { type: 'skip', by: a },
+    ] as const) {
+      expect(reduceGame(state, event, makeCtx())).toEqual({ ok: false, error: 'wrong_phase' });
+    }
+    const afterLeft = apply(state, { type: 'left', who: a, humansLeft: 1 });
+    expect(stepOf(afterLeft)).toBe('judging');
+    const none = apply(afterLeft, { type: 'left', who: b, humansLeft: 0 });
+    expect(none).toMatchObject({ phase: 'finished', result: { winners: [] } });
   });
 
-  it('同数のときは、最大の票の絵の持ち主全員が勝者になる', () => {
+  it('同数のときは judging に進み、審査員が使えなければ、最大の票の絵の持ち主全員が勝者になる', () => {
     const [a, b, c, d] = keys(4) as [PlayerKey, PlayerKey, PlayerKey, PlayerKey];
     let state = toVoting(mode, 4);
     state = apply(state, { type: 'vote', by: a, drawingId: drawingOf(b) });
     state = apply(state, { type: 'vote', by: b, drawingId: drawingOf(c) });
     state = apply(state, { type: 'vote', by: c, drawingId: drawingOf(b) });
     state = apply(state, { type: 'vote', by: d, drawingId: drawingOf(c) });
+    expect(stepOf(state)).toBe('judging'); // b と c が2票ずつ
+    state = failJudging(state);
     if (state.phase !== 'finished') throw new Error('not finished');
     expect([...state.result.winners].sort()).toEqual([b, c].sort());
   });
@@ -161,14 +262,15 @@ describe.each(VOTE_MODES)('%s の規則', (mode) => {
     expect(stepOf(state)).toBe('voting');
   });
 
-  it('退出: 投票の場面で、まだ入れていない人が抜けて、残りがそろうと終わる。出した絵は残る', () => {
+  it('退出: 投票の場面で、まだ入れていない人が抜けて、残りがそろうと数える(同点なら judging)。出した絵は残る', () => {
     const [a, b, c] = keys(3) as [PlayerKey, PlayerKey, PlayerKey];
     let state = toVoting(mode, 3);
     state = apply(state, { type: 'vote', by: a, drawingId: drawingOf(b) });
     state = apply(state, { type: 'vote', by: b, drawingId: drawingOf(a) });
     state = apply(state, { type: 'left', who: c, humansLeft: 2 });
-    expect(state.phase).toBe('finished');
-    if (state.phase !== 'finished') return;
+    expect(stepOf(state)).toBe('judging'); // a と b が1票ずつ
+    state = failJudging(state);
+    if (state.phase !== 'finished') throw new Error('not finished');
     expect(Object.keys(state.result.tally ?? {})).toContain(drawingOf(c));
   });
 
@@ -336,6 +438,7 @@ describe('描いて投票のプロパティ', () => {
             const target = others[(picks[i] ?? 0) % others.length] as PlayerKey;
             state = apply(state, { type: 'vote', by, drawingId: drawingOf(target) });
           }
+          state = failJudging(state);
           if (state.phase !== 'finished') return false;
           const tally = state.result.tally ?? {};
           const max = Math.max(...Object.values(tally));
@@ -346,14 +449,22 @@ describe('描いて投票のプロパティ', () => {
     );
   });
 
-  it('Property 20: 2人でも、規則どおりに並べると必ず finished になり、両方が勝者になる', () => {
+  it('Property 20: 2人でも、規則どおりに並べると judging を経て必ず finished になる(judged は1人、失敗は両方が勝者)', () => {
     fc.assert(
       fc.property(fc.constantFrom(...VOTE_MODES), (mode) => {
         const [a, b] = keys(2) as [PlayerKey, PlayerKey];
         let state = toVoting(mode, 2);
         state = apply(state, { type: 'vote', by: a, drawingId: drawingOf(b) });
         state = apply(state, { type: 'vote', by: b, drawingId: drawingOf(a) });
-        return state.phase === 'finished' && state.result.winners.length === 2;
+        if (stepOf(state) !== 'judging') return false;
+        const judged = apply(state, { type: 'judged', drawingId: drawingOf(a), reason: 'ok' });
+        const failed = apply(state, { type: 'judge_failed' });
+        return (
+          judged.phase === 'finished' &&
+          judged.result.winners.length === 1 &&
+          failed.phase === 'finished' &&
+          failed.result.winners.length === 2
+        );
       }),
     );
   });
@@ -366,7 +477,7 @@ describe('描いて投票のプロパティ', () => {
         fc.array(stepArb, { maxLength: 30 }),
         (mode, n, steps) => {
           let state = runSteps(mode, n, steps);
-          for (let i = 0; i < 3 && state.phase === 'playing'; i += 1) {
+          for (let i = 0; i < 4 && state.phase === 'playing'; i += 1) {
             // 場面が変わるたびに待ち時間が数え直されるので、時計を進めてから飛ばす
             const ctx = makeCtx({ now: 10_000_000 * (i + 1) });
             state = apply(state, { type: 'skip', by: 'red:cat' }, ctx);

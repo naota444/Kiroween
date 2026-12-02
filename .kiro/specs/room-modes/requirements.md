@@ -34,7 +34,7 @@
 
 - 部屋の目的の変更、ゲームのやり直し(同じ部屋で2回目)、複数ラウンド制の長いゲーム
 - 文字のチャット。文字は、`whats_this` と `picture_chain` の答えだけ
-- AI による判定。AI の司会(`ai_comment`)は、`lobby` と `finished` では今までどおりで、`playing` の間は止める(要件 11.6)
+- AI による判定。ただし、描いて投票の同点を AI の審査員が決めることは範囲内(要件 5.9〜5.14)。AI の司会(`ai_comment`)は、`lobby` と `finished` では今までどおりで、`playing` の間は止める(要件 11.6)
 - ボットがゲームに加わること(絵、投票、答え、しりとりの言葉)。1人でゲームを遊べること。AI(Bedrock)が、人の絵を見て、ボットとして `whats_this` の答えを送る機能は、任意のタスク(タスク 6.4)で、5つのゲームがすべて終わった後にだけ検討する。入れるときは、ゲーム中の AI の規則(要件 11.6、12.6)を、そのとき改めて決める
 - 常駐のタイマー(Lambda にはないため)。進行は、メッセージを受けたときだけ進む
 - 日本語の「ん」で終わると負け、長音や小さい仮名の細かい規則(基本の規則だけ)
@@ -67,6 +67,8 @@
 - **Hint_Char**: `picture_chain` の結果で、つながりを判定するための文字。前の言葉の最後の文字(最後の「ー」を除き、小さい仮名は大きくする)。ゲーム中は、誰にも見せない
 - **Turn**: `picture_chain` の1番。同じ人が、言葉(`word` の場面)と絵(`draw` の場面)をこの順に行う
 - **Link**: `picture_chain` の結果で、隣どうしの言葉がしりとりの規則でつながっていること(✓)。切れていれば ✗
+- **Judging_Phase**: 描いて投票で、最多票が2人以上の同点になったときの場面(`step = 'judging'`、Game は `playing` のまま)。AI_Judge の答えを待つ
+- **AI_Judge**: 同点の絵の中から勝者を1人選び、理由を英語で1行返す AI(Amazon Bedrock、または固定のモック)。呼ぶのは、Judging_Phase に入ったときの1回だけ。ai-host の AI 司会者とは別のインターフェース(`AiJudge`)で、1日の上限(Ai_Daily_Cap)だけを共有する
 - **Skip_After**: `game_skip` が使えるようになるまでの待ち。その場面の開始から45秒
 - **Game_State**: サーバーが保存する、ゲームの全状態(秘密を含む)
 - **Game_View**: Game_State から秘密を除いた、全員に見せてよい部分。`game_state` メッセージで配る
@@ -152,10 +154,16 @@
 2. THE Game_Service SHALL let every participant submit exactly one drawing in the Drawing_Phase, and SHALL reject a second drawing from the same participant with `wrong_phase`.
 3. WHEN every participant has submitted a drawing, or a participant sends `game_skip` as in Requirement 3, THE Game_Service SHALL move to the Voting_Phase if at least 2 drawings were submitted; otherwise it SHALL set the Game to `finished` with no winner.
 4. THE Game_Service SHALL let each participant who submitted a drawing vote exactly once, for a drawing of another participant, using `vote_submit`, and SHALL reject a vote for the voter's own drawing, a second vote, and a vote for a drawing that is not in the Game with `invalid_field` or `wrong_phase`.
-5. WHEN every voter has voted, or a participant sends `game_skip`, THE Game_Service SHALL set the Game to `finished` and SHALL name as winners the participants whose drawings got the most votes; a tie SHALL name all tied participants, and a Game with no votes SHALL have no winner. With two Human_Participants, each can vote only for the other, so the Game ends in a tie of one vote each and both are winners; this is intended.
+5. WHEN every voter has voted, or a participant sends `game_skip` in the Voting_Phase, THE Game_Service SHALL count the votes. IF exactly one drawing has the most votes, THEN THE Game_Service SHALL set the Game to `finished` and name the owner of that drawing as the only winner. IF no vote was cast, THEN it SHALL set the Game to `finished` with no winner. IF two or more drawings share the most votes (a tie), THEN it SHALL move the Game to the Judging_Phase (criterion 9) instead of finishing it. With two Human_Participants, each can vote only for the other, so the votes always tie one to one and the Game always goes to the Judging_Phase; this is intended.
 6. WHILE the Game is in the Voting_Phase, THE Game_View SHALL show only how many votes have been cast and how many are needed, and SHALL NOT show who voted for what.
 7. THE Web_App SHALL show the winners by their name tags and the vote counts when the Game is `finished`.
 8. THE two modes SHALL NOT use any text input.
+9. WHEN the Game moves to the Judging_Phase, THE Game_Service SHALL keep the Game `playing` with `step = 'judging'`, SHALL send the new Game_View to everyone, and SHALL call the AI_Judge exactly once for that Game. The input of the AI_Judge SHALL be the Prompt and the tied drawings only (at most 8 images, each with an opaque id); it SHALL NOT include names, identities, who voted for what, or the vote counts. The Room's `roomId` MAY be passed for logs only and SHALL NOT reach the model.
+10. IF the AI_Judge picks one of the tied drawings, THEN THE Game_Service SHALL set the Game to `finished` with the owner of that drawing as the only winner, and SHALL put `judge: { winner, reason }` into the result, where `reason` is one line of English text of at most `MAX_AI_TEXT_LENGTH` characters. The write SHALL be one atomic update (requirement 3.1).
+11. IF the AI_Judge cannot be used, THEN THE Game_Service SHALL set the Game to `finished` as a tie, as in criterion 5 before this feature (all tied participants are winners) and with `judge: null`. "Cannot be used" means: the call failed, took longer than 8 seconds, the answer was not valid (not JSON of the agreed form, a number outside the range, an empty reason), the AI_Judge judged the drawings inappropriate (unsafe), the Ai_Daily_Cap was reached, or fewer than two of the tied drawings were available as images.
+12. THE AI_Judge call SHALL count against the Ai_Daily_Cap in the same way as an `ai_comment` (one Ai_Slot claim), SHALL NOT use the Ai_Call_Window of the Room, and SHALL NOT send `ai_comment`. The AI_Judge SHALL NOT be called in any other situation (not in `lobby`, `finished`, a Room without a Game, or any other step or mode).
+13. WHILE the Game is in the Judging_Phase, THE Game_Service SHALL reject `drawing_submit`, `vote_submit` and `comment_submit` with `wrong_phase`, and SHALL accept `game_skip` at least Skip_After after the Judging_Phase began, which sets the Game to `finished` as a tie with `judge: null`. A result of the AI_Judge that arrives after the Game left the Judging_Phase SHALL be discarded. WHEN the last human participant leaves, the Game becomes `finished` with no winner (requirement 3.4); a human who leaves during the Judging_Phase SHALL NOT stop the judging.
+14. WHILE the Game is in the Judging_Phase, THE Web_App SHALL show everyone "The AI judge is deciding…". WHEN the Game is `finished` with a `judge`, THE Web_App SHALL show the winner's name tag with "AI judge's pick" and the `reason`, as plain text (never as HTML). WHEN `judge` is `null`, THE Web_App SHALL show the result as before (the tied winners and the vote counts).
 
 ### Requirement 6: このやつなんでしょう(whats_this)
 
@@ -242,7 +250,7 @@
 3. WHILE the Game is `playing`, a bot SHALL stay in the Room and SHALL NOT act: it SHALL NOT draw, vote, answer, or send a Word, and SHALL NOT reply to a human drawing. THE Turn_Order, the Panels, the Drawers, the voters, the scores, and the winners SHALL be made of Human_Participants only, and no bot SHALL appear in them.
 4. WHEN the last human participant has left, THE Bot_Service SHALL remove the bot (ai-host requirement 1.6).
 5. THE system SHALL NOT send any message to a bot (the existing guard remains).
-6. WHILE the Game is `playing`, THE Bot_Service SHALL NOT call the AI host of ai-host (neither Bedrock_Ai_Host nor Mock_Ai_Host), SHALL NOT claim an Ai_Slot, and SHALL NOT send `ai_comment`, because an AI comment names what a drawing shows, which is the answer in `whats_this` and the Word in `picture_chain` (requirement 12.2). This applies to the drawings of bots and of humans alike. IF an AI host call that began before the Game became `playing` returns while the Game is `playing`, THEN THE Bot_Service SHALL discard its result and SHALL NOT send `ai_comment`. WHILE the Game is `lobby` or `finished`, and in a Room without a Game, THE AI host SHALL work as in ai-host, with the Ai_Call_Window (20 seconds per Room) and the Ai_Daily_Cap unchanged.
+6. WHILE the Game is `playing`, THE Bot_Service SHALL NOT call the AI host of ai-host (neither Bedrock_Ai_Host nor Mock_Ai_Host), SHALL NOT claim an Ai_Slot, and SHALL NOT send `ai_comment`, because an AI comment names what a drawing shows, which is the answer in `whats_this` and the Word in `picture_chain` (requirement 12.2). This applies to the drawings of bots and of humans alike. IF an AI host call that began before the Game became `playing` returns while the Game is `playing`, THEN THE Bot_Service SHALL discard its result and SHALL NOT send `ai_comment`. WHILE the Game is `lobby` or `finished`, and in a Room without a Game, THE AI host SHALL work as in ai-host, with the Ai_Call_Window (20 seconds per Room) and the Ai_Daily_Cap unchanged. The only exception is the single AI_Judge call of the Judging_Phase (requirement 5.9 to 5.12); it is not the AI host, it gives no `ai_comment`, and it sees only the tied drawings of a voting mode, where no secret exists.
 
 ### Requirement 12: 秘密の扱い
 
@@ -255,7 +263,7 @@
 3. WHEN a participant joins in the middle of a round, THE system SHALL NOT give that participant the Secret_Word.
 4. THE Game_View SHALL NOT contain any participant's `connectionId`.
 5. WHILE the Game is in the Voting_Phase, THE system SHALL NOT reveal who voted for which drawing, to anyone, until the Game is `finished`; after that, only the vote counts SHALL be shown.
-6. WHILE the Game is `playing`, THE system SHALL NOT let the AI host comment on any drawing, so that the answer of a drawing cannot be read from an `ai_comment` (requirement 11.6).
+6. WHILE the Game is `playing`, THE system SHALL NOT let the AI host comment on any drawing, so that the answer of a drawing cannot be read from an `ai_comment` (requirement 11.6). The one AI_Judge call of the Judging_Phase is the only exception (requirement 5.9); it returns no text about a drawing except the `reason` of the pick, which is shown only after the Game is `finished`.
 7. WHILE a `picture_chain` Game is `playing`, THE system SHALL NOT send any Word to anyone (the server does not even send it back to the participant who wrote it): the Game_View, `game_state`, `comment_added`, `room_joined`, `ai_comment`, error messages and logs SHALL NOT contain any Word. The Words are published in the Game_View when the Game is `finished`.
 
 ### Requirement 13: 契約・保存・実行環境
@@ -290,7 +298,9 @@
 7. THE project SHALL have a check that the source of the Web_App does not use `dangerouslySetInnerHTML`.
 8. THE project SHALL have tests for the choice of the Room_Mode with a fixed random number generator: for every value of the generator one of the 5 modes is chosen, moving the generator evenly from 0 to 1 chooses each mode the same number of times, and the chosen Room_Mode does not change until the Room expires. THE project SHALL also have tests for `game_start`: with one human participant (a bot in the Room is not counted) it is refused with `not_enough_players` and the Game does not change; with two or more it is accepted.
 9. THE project SHALL have tests for the AI host while the Game is `playing`: a drawing of a human or of a bot causes no call to the AI host (a spy on Mock_Ai_Host and on a fake Bedrock client both see 0 calls), no Ai_Slot claim, and no `ai_comment`; a result that returns after the Game became `playing` is discarded; in `lobby`, in `finished` and in a Room without a Game, the AI host works as before.
-10. THE project SHALL have tests that each mode can be played to the end by two human participants (`story` with 4 Panels, A, B, A, B, a vote that ends in a tie of both, `whats_this` with 2 rounds, `picture_chain` with 4 Turns: 4 drawings, 4 Words and 3 links), and that the Panel_Label rule of requirement 4.2 holds for every N from 4 to 8.
+10. THE project SHALL have tests that each mode can be played to the end by two human participants (`story` with 4 Panels, A, B, A, B, a vote that ends in a tie, which the AI_Judge settles, and the same tie finishing as a tie when the AI_Judge fails, `whats_this` with 2 rounds, `picture_chain` with 4 Turns: 4 drawings, 4 Words and 3 links), and that the Panel_Label rule of requirement 4.2 holds for every N from 4 to 8.
+
+11. THE project SHALL have tests for the AI_Judge: the rules of the Judging_Phase as pure functions (a tie goes to `judging`, the judged and failed events, skip, leaving), the Game_Service (one call per Game, the prompt and at most 8 images only, the daily cap, every kind of failure ends as a tie, a late result is discarded), the Mock_Ai_Judge (deterministic), the Bedrock_Ai_Judge with a fake client (the request, the JSON answer, 8 seconds, no retry, logs without images, prompt or reason), and the Web_App (the waiting text, the result with the reason as text).
 
 ### Requirement 15: 方針と文書の更新
 

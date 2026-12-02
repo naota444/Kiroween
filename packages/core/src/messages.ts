@@ -147,7 +147,7 @@ type DrawingAddedBase = {
 export type DrawingAdded = DrawingAddedBase &
   ({ imageData: string; imageKey: null } | { imageData: null; imageKey: string }); // DrawingSubmit と同じ「どちらか一方」の形
 
-export const GAME_STEPS = ['drawing', 'voting', 'guessing', 'word', 'turn'] as const;
+export const GAME_STEPS = ['drawing', 'voting', 'guessing', 'word', 'turn', 'judging'] as const;
 export type GameStep = (typeof GAME_STEPS)[number];
 export type GamePanelView = {
   drawingId: string | null;

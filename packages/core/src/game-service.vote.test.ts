@@ -82,7 +82,7 @@ describe('GameService: vote_submit', () => {
     expect(Object.keys(view?.votes ?? {}).sort()).toEqual(['cast', 'needed']);
   });
 
-  it('2人は互いに相手へ投票し、1票ずつの同点で、両方が勝者になる', async () => {
+  it('2人は互いに相手へ投票すると、1票ずつの同点で、審査の場面(judging)を通る。審査員がなければ、同点のまま両方が勝者で finished', async () => {
     const { store, service, ids, ports } = await playedUntilVoting(2);
     await service.handle(conn(1), vote(1, ids[1] as string));
     await service.handle(conn(2), vote(2, ids[0] as string));
@@ -90,14 +90,13 @@ describe('GameService: vote_submit', () => {
     expect(game).toMatchObject({ phase: 'finished', mode: 'theme_contest' });
     if (game?.phase !== 'finished') return;
     expect(game.result.winners).toHaveLength(2);
+    expect(game.result.judge ?? null).toBeNull();
     expect(Object.values(game.result.tally ?? {})).toEqual([1, 1]);
-    const last = ports
+    const steps = ports
       .messagesTo('c1')
-      .flatMap((m) => (m.type === 'game_state' ? [m.view] : []))
-      .at(-1);
-    expect(last?.phase).toBe('finished');
+      .flatMap((m) => (m.type === 'game_state' ? [`${m.view.phase}:${m.view.step}`] : []));
+    expect(steps.slice(-2)).toEqual(['playing:judging', 'finished:null']);
   });
-
   it('3人の投票が完了して finished になり、最多得票の人が勝者になる', async () => {
     const { store, service, ids } = await playedUntilVoting(3);
     await service.handle(conn(1), vote(1, ids[2] as string));

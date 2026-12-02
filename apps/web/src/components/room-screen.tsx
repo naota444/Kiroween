@@ -63,6 +63,14 @@ function winnersOf(game: GameView): ParticipantIdentity[] {
     return identity === null ? [] : [identity];
   });
 }
+/** AI 審査員の選び(GameResult.judge)。ないとき、名札にできないときは null */
+function judgeOf(game: GameView): { winner: ParticipantIdentity; reason: string } | null {
+  const judge = game.result?.judge ?? null;
+  if (judge === null) return null;
+  const winner = identityFromKey(judge.winner);
+  return winner === null ? null : { winner, reason: judge.reason };
+}
+
 export function RoomScreen({
   roomId,
   roomCode,
@@ -207,6 +215,7 @@ export function RoomScreen({
               entries={voteEntries(game, drawings)}
               winners={winnersOf(game)}
               onEnlarge={setEnlargedId}
+              judge={judgeOf(game)}
             />
           ) : (
             <SharedBoard
@@ -254,6 +263,7 @@ export function RoomScreen({
           onAction={onAction}
           onSendMessage={onSendMessage}
           secretWord={secretWord}
+          {...(now === undefined ? {} : { now })}
           answerError={answerError}
           sentWord={sentWord}
           onWordSent={setSentWord}

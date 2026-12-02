@@ -80,7 +80,7 @@ class TimeoutError extends Error {
 }
 
 /** モデルの返答から JSON を取り出す。コードブロックで囲まれていても、最初の { から最後の } までを読む */
-function parseModelJson(text: string): unknown {
+export function parseModelJson(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {

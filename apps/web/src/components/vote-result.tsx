@@ -9,6 +9,7 @@ export const VOTE_RESULT_LABELS = {
   noWinner: 'No winner this time',
   cantShow: "Can't show this drawing",
   enlarge: 'Enlarge drawing',
+  judgePick: "AI judge's pick",
 } as const;
 
 /** 結果に並べる絵1枚(theme_contest と find_the_one) */
@@ -32,12 +33,14 @@ type Props = {
   winners: ParticipantIdentity[];
   /** 渡すと、絵をタップして拡大できる */
   onEnlarge?: (drawingId: string) => void;
+  /** AI 審査員が同点を決めたとき(GameResult.judge)。null や省略は、審査なし(今までの表示) */
+  judge?: { winner: ParticipantIdentity; reason: string } | null;
 };
 
 const votesText = (votes: number): string => `${votes} ${votes === 1 ? 'vote' : 'votes'}`;
 
 /** 描いて投票のゲームの結果。props だけで動く。票の多い順に並べる */
-export function VoteResult({ prompt, entries, winners, onEnlarge }: Props) {
+export function VoteResult({ prompt, entries, winners, onEnlarge, judge = null }: Props) {
   const sorted = [...entries].sort((a, b) => b.votes - a.votes);
   return (
     <section className="vote-result" aria-label={VOTE_RESULT_LABELS.title}>
@@ -60,6 +63,13 @@ export function VoteResult({ prompt, entries, winners, onEnlarge }: Props) {
           </>
         )}
       </p>
+      {judge !== null && (
+        <p className="vote-result__judge">
+          <NameTag identity={judge.winner} size={24} />
+          <span className="vote-result__badge">{VOTE_RESULT_LABELS.judgePick}</span>
+          <span className="vote-result__reason">{judge.reason}</span>
+        </p>
+      )}
       <ul className="vote-result__list">
         {sorted.map((entry) => (
           <li
