@@ -2,7 +2,7 @@
 
 ## Overview
 
-人が Start を押したときに、5つのモード(`theme_contest`、`picture_chain`、`whats_this`、`story`、`find_the_one`)のうち1つを、同じ確率でランダムに決め、その部屋で1回きりのミニゲームが始まるようにする。**ゲームは人だけで遊ぶ。** Start には人の参加者が2人以上必要で(ボットは数えない)、1人のときは `not_enough_players` で断り、画面は Start を押せなくして案内を出す。ボットは、ゲーム中も部屋にいるが何もしない(順番、コマ、投票、答え、言葉に加わらない)。ロビーの間は、上の画面に「Start で遊ぶゲームが決まる」ことを出し、決まったあとに目的を表示する。文字入力は、`whats_this` の答えと `picture_chain` の言葉だけに許す。ゲーム中は、AI 司会者(ai-host)のコメントを出さない。1台だけで試す審査員は、ボットと AI のコメントを試せる。ゲームは、タブ2つ(または2台)で試す。
+人が Start を押したときに、5つのモード(`theme_contest`、`picture_chain`、`whats_this`、`story`、`find_the_one`)のうち1つを、同じ確率でランダムに決め、その部屋で1回きりのミニゲームが始まるようにする。**ゲームは人だけで遊ぶ。** Start には人の参加者が2人以上必要で(ボットは数えない)、1人のときは `not_enough_players` で断り、画面は Start を押せなくして案内を出す。ボットは、ゲーム中も部屋にいるが何もしない(順番、コマ、投票、答え、言葉に加わらない)。**プレイテスト 1 のあとは、ボットは部屋に入らず、Start で選ぶのは `find_the_one` を除く4つで、`whats_this` の答えは一覧に残る(段階7)。**ロビーの間は、上の画面に「Start で遊ぶゲームが決まる」ことを出し、決まったあとに目的を表示する。文字入力は、`whats_this` の答えと `picture_chain` の言葉だけに許す。ゲーム中は、AI 司会者(ai-host)のコメントを出さない。1台だけで試す審査員は、AI のコメントを試せる(段階7のあとは、ボットはいない)。ゲームは、タブ2つ(または2台)で試す。
 
 新しく書くのは、`packages/core` のモードと定数(必要最低人数 `MIN_HUMANS` を含む)、ゲームの規則(純関数 `reduceGame`。`start` でモードを決める)、`GameService`、`RoomStore.updateGame`、新しいメッセージ、ゲーム中の AI 司会者の停止、`DynamoDbRoomStore` と `ConnectionStore` の属性、`apps/web` のバナー・役割ごとの下の画面・答えの入力・投票・拡大表示・流れるコメント・結果である。CDK の変更は要らない。
 
@@ -21,6 +21,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
 | 4    | `whats_this`(Comment の整形・制限・禁止語、拡大表示、流れるコメント、秘密の言葉)                 | 4        |
 | 5    | `picture_chain`(言葉の入力、しりとりの規則、結果の並び)                                          | 5        |
 | 6    | 仕上げ: 文書、Spec の追記、実機の確認                                                            | 6        |
+| 7    | プレイテスト 1 の変更: `find_the_one` を Start で選ばない、ボットを部屋に入れない、`whats_this` の答えの一覧 | 7        |
 
 **公開(デプロイ)するのは、段階2が終わってからにする。** 段階1だけでは、目的が表示されるだけで、Start を押してもゲームが始まらないため。段階1を `main` に入れても、`cd.yml` が自動でデプロイする場合は、段階2を続けて入れる。
 
@@ -54,6 +55,9 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
 | ⑫   | ゲーム中は、AI 司会者を呼ばず、`ai_comment` も送らないこと(Property 19) | 2.4、2.5 | 11.6、12.6、14.9 |
 | ⑬   | Start に人が2人以上必要なこと(`not_enough_players`。ボットは数えない)と、画面の Start の無効化と案内 | 2.2、2.6 | 1.1、2.3、2.8、10.7、13.10、14.8 |
 | ⑭   | 2人でも、4つの規則が最後まで進むこと(Property 20) | 2.1、3.1、4.3、5.2 | 4.1、5.5、6.1、7.1、14.10 |
+| ⑮   | Start で選ぶのは4つで、`find_the_one` は選ばれないこと(Property 1)。古い `find_the_one` の状態が読めること | 7.1 | 1.3、5.15、14.8 |
+| ⑯   | 既定ではボットが部屋に入らず、AI 司会者はボットなしでもコメントすること(Property 24) | 7.2 | 11.1、14.5 |
+| ⑰   | `whats_this` の答えの一覧: `comment_added.correct`、リデューサー、一覧の表示(Property 23)。秘密が漏れないこと(Property 12) | 7.4、7.5 | 6.10〜6.13、9.8、13.11、14.12 |
 
 必須のテスト以外は、任意(`*`)にする。任意にするのは、6.4(AI が `whats_this` で答える)だけである。
 
@@ -398,8 +402,8 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - _Requirements: 15.4_
 
   - [ ] 6.3 実機で確認する(手動。コーディングのタスクではない)
-    - iPhone で、答えの入力欄にキーボードが出ても、送信ボタンが隠れないこと。拡大表示と流れるコメント。1台では、ボットと AI のコメントが動き、人が1人のとき Start が押せず案内が出ること。ゲームは、タブ2つ、または2台で、5つのモードを1回ずつ遊べること。ロビーで「The game is chosen when someone presses Start」が出て、Start のあとにモード名が出ること。ゲーム中は AI のコメントが出ず、ボットが何もしないこと。位置情報を許可しない端末でも遊べること
-    - **完了の条件**: 2つのタブ(または2台)で、5つのモードがそれぞれ最後まで遊べること。2台で、`whats_this` の答えが相手の絵の上に流れること
+    - iPhone で、答えの入力欄にキーボードが出ても、送信ボタンが隠れないこと。拡大表示と流れるコメント。1台では、AI のコメントが動き(段階7のあとは、ボットはいない)、人が1人のとき Start が押せず案内が出ること。ゲームは、タブ2つ、または2台で、4つのモードを1回ずつ遊べること(段階7のあと。`find_the_one` は選ばれない)。`whats_this` で、答えの一覧に、誰が何と答えたか、誰が当てたかが残ること。ロビーで「The game is chosen when someone presses Start」が出て、Start のあとにモード名が出ること。ゲーム中は AI のコメントが出ず、ボットが何もしないこと。位置情報を許可しない端末でも遊べること
+    - **完了の条件**: 2つのタブ(または2台)で、4つのモードがそれぞれ最後まで遊べること。2台で、`whats_this` の答えが相手の絵の上に流れること
     - _Requirements: 9.1, 9.2, 9.3, 10.4_
 
   - [ ]\* 6.4 AI(Bedrock)が人の絵を見て、ボットとして `whats_this` の答えを送る(任意)
@@ -411,8 +415,47 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - _Requirements: (範囲外)_
 
   - [ ] 6.5 最終チェックポイント
-    - `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build`、`npm.cmd run synth -w infra` がルートで通ること。`npm.cmd ci` が成功すること。すべての Property(1〜20)に、テストがあること。保留しているタスクがあれば報告する
+    - `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build`、`npm.cmd run synth -w infra` がルートで通ること。`npm.cmd ci` が成功すること。すべての Property(1〜24)に、テストがあること。保留しているタスクがあれば報告する
     - デプロイは、所有者に確認してから行う
+
+- [ ] 7. 【段階7】プレイテスト 1 の変更
+  - 背景: みんなで遊んだ結果、(1) `find_the_one` は `theme_contest` と違いが分からない、(2) ボットがいても Start が押せず分かりにくい、(3) `whats_this` の答えが流れて消え、誰が当てたか分からない、の3つを直す。requirements と design は、先に直した(別のコミット。要件 1.3、5.15、6.10〜6.13、8.5、9.8、11、13.11、14.5、14.8、14.12、15.3、15.5、15.6。判断 22〜24。Property 1、23、24)
+  - [ ] 7.1 `find_the_one` を Start で選ばない
+    - 触るファイル: `packages/core/src/room-modes.ts`(`ENABLED_MODES` から外す。コメント)、`room-modes.test.ts`、`game-service` と `reduceGame` のテストで、`find_the_one` を Start で選ぶことを前提にしたもの(`enabledModes: ROOM_MODES` を渡す形に直す)
+    - `ROOM_MODES`、パーサー、`reduceGame` の `find_the_one` の規則、お題の一覧、画面のモード名(`labels.ts`)は残す
+    - テスト: Property 1(既定の `ENABLED_MODES` で、4つが等確率で、`find_the_one` は選ばれない。`ENABLED_MODES` は `ROOM_MODES` から `find_the_one` を除いたものと同じ)。`find_the_one` の状態がパーサーと `toGameView` で読めること(既存のテストが通ること)
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
+    - _Requirements: 1.3, 5.15, 14.8_
+  - [ ] 7.2 ボットを部屋に入れない
+    - 触るファイル: `packages/core/src/bot-service.ts`(`BotServiceOptions.botJoinsRooms`。既定は偽。偽のとき `maintainBot` は `ensureBot` を呼ばない)、`bot-test-support.ts`(既存のボットのテストのため、既定で真を渡す)、`bot-services.ts`(設定を通す)、テスト
+    - ボットのコード、手描きの絵、テストの部品は消さない(判断 23)。local-server と Lambda は、設定を渡さない(偽)
+    - テスト: Property 24(既定で、人が部屋を作る・入る・2人目が入る・全員が出る、のどれでもボットが入らない。ボットのいない部屋で、`lobby` と `finished` の人の絵のあとに AI 司会者がコメントする。部屋ごとの 20 秒は守る)。`botJoinsRooms: true` で今までどおり。local-server の統合テストで、部屋の参加者が人だけであること(ボットがいる前提のテストは直す)
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
+    - _Requirements: 11.1, 11.2, 11.3, 14.5_
+  - [ ] 7.3 方針と ai-host の Spec を直す(ステアリングと Spec の修正。別のコミット)
+    - 触るファイル: `.kiro/steering/product.md`(「審査員が1人・1台でも試せる」を外し、1台では AI のコメント、ゲームはタブ2つか2台、に直す。ボットは部屋に入らない。主な体験の流れの「5種類のミニゲーム」を4つに)、`.kiro/specs/ai-host/requirements.md` と `design.md`(ボットの参加は、設定 `botJoinsRooms` が偽のとき行わない。AI 司会者はボットなしで今までどおり)
+    - **PR の説明に、ステアリングの変更を書く**
+    - 完了の確認: `npm.cmd run lint`(Prettier)
+    - _Requirements: 15.5, 15.6_
+  - [ ] 7.4 `comment_added.correct` を足す(契約。3人のレビュー対象)
+    - 触るファイル: `packages/core/src/messages.ts`、`parser.ts`(`correct` がなければ `false`)、`message-specs.ts`、`packages/core/README.md` の表、`game-service.ts`(`comment` で、`applied.changed` を `correct` に使う。正解の `comment_added` は `game_state` の前に送る)、テスト
+    - 得点、20 文字、2 秒、禁止語、秘密の扱いは変えない
+    - テスト: パーサーの往復(`correct` あり、なし)。`GameService`: 間違いは `correct: false`、勝った答えだけ `correct: true`、正解のあとに届いた答えは `wrong_phase` で `comment_added` なし、スキップで終わったラウンドに `correct: true` はない(Property 23 の (a))。Property 12 のテストが通ること
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
+    - _Requirements: 6.11, 6.13, 13.11, 14.12_
+  - [ ] 7.5 画面: 答えの一覧と「4つのゲーム」
+    - 触るファイル: `apps/web/src/state/app-state.ts`(`room.answers`)、`components/answer-list.tsx`(新規)、`components/room-screen.tsx`、`styles/game.css`、テスト
+    - 推測の場面は今のラウンドの一覧、次のラウンドの描く場面と結果の画面は前のラウンドの一覧。勝った答えに ✓ と「Winner」。本文はテキストとして出す。流れるコメントは残す
+    - テスト: リデューサー(届いた順、同じ `commentId` は1回、`correct` の印、1ラウンド 50 件、2ラウンドまで、退出で捨てる。Property 23 の (b)(c))。一覧の表示(名札とテキスト、勝った答えの印、HTML として解釈しない)。画面の場面ごとに、どの一覧が出るか
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build`
+    - _Requirements: 6.10, 6.11, 6.12, 9.8, 14.12_
+  - [ ] 7.6 `docs/judges.md` を直す
+    - 触るファイル: `docs/judges.md`(英語)
+    - 4つのゲーム(`find_the_one` の行を消す)。ボットの節を消し、1台では AI のコメントを試せること、ゲームはタブ2つ(または2台)で試すことにする。`whats_this` の答えが一覧に残り、誰が当てたか分かること
+    - 完了の確認: `npm.cmd run lint`(Prettier)
+    - _Requirements: 15.3_
+  - [ ] 7.7 チェックポイント(段階7)
+    - `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build` がルートで通ること。ローカルで、1つのタブで部屋を作るとボットが入らず、絵を送ると AI のコメント(モック)が出ること。2つのタブで、4つのモードのどれかが選ばれ、`whats_this` で答えの一覧が残ること(画面での確認は所有者が行う)
 
 ## Notes
 
@@ -448,7 +491,10 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     { "id": 18, "tasks": ["6.5"] },
     { "id": 19, "tasks": ["5.7"] },
     { "id": 20, "tasks": ["5.8", "5.9"] },
-    { "id": 21, "tasks": ["5.10"] }
+    { "id": 21, "tasks": ["5.10"] },
+    { "id": 22, "tasks": ["7.1", "7.2", "7.3", "7.4"] },
+    { "id": 23, "tasks": ["7.5", "7.6"] },
+    { "id": 24, "tasks": ["7.7"] }
   ]
 }
 ```
