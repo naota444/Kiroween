@@ -5,6 +5,7 @@ import {
   MemoryRoomStore,
   MockAiHost,
   MockAiJudge,
+  MockAiWordReader,
   SWEEP_INTERVAL_MS,
   createBotRoomServices,
   orderRoomSummaries,
@@ -89,6 +90,7 @@ export async function createLocalServer(options: LocalServerOptions): Promise<Lo
     aiHost: new MockAiHost(),
     // 同点の審査も固定のモック(ローカルで Bedrock を呼ばない)
     aiJudge: new MockAiJudge(),
+    aiWordReader: new MockAiWordReader(),
     preparedDrawings: BOT_DRAWINGS,
     ...(options.enabledModes === undefined ? {} : { enabledModes: options.enabledModes }),
     ...(options.botJoinsRooms === undefined ? {} : { botJoinsRooms: options.botJoinsRooms }),

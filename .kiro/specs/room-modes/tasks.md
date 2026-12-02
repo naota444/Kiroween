@@ -512,7 +512,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - テスト: Mock が決まった順に返すこと、尽きたら最後の値、null は失敗
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
     - _Requirements: 7.13、14.14_
-  - [ ] 9.3 `GameService`: 読み取りと `naming`、配線
+  - [x] 9.3 `GameService`: 読み取りと `naming`、配線
     - 触るファイル: `packages/core/src/game-service.ts`(`runReader`。`GateResult.publish` が受理した絵を受け取る形に直す(`room-service.ts` も)。`comment` を `naming` の Intent に通す。`wrong_phase` の捨て方)、`bot-services.ts`(`aiWordReader` を渡す。既定は `MockAiWordReader`)、`apps/local-server/src/server.ts`(Mock)、テスト
     - 1回の読み取りにつき `claimAiSlot(windowMs: 0)` を1回。再試行なし。`ai_comment` は送らない。読めない場合はすべて null。遅れた答えは捨てる
     - テスト: Property 28(`playing` の間は Reading と Intent がどのメッセージにもない。AI の偽物が単語を返しても。`finished` で `result.chain` に入る)。上限、失敗、遅れ、1日の上限。AI 司会者の「ゲーム中は呼ばない」のテストが変わらず通ること

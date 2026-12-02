@@ -43,7 +43,8 @@ export class MockAiWordReader implements AiWordReader {
   get callCount(): number {
     return this.calls;
   }
-  async read(_input: AiWordReadInput): Promise<AiWordReadResult> {
+  async read(input: AiWordReadInput): Promise<AiWordReadResult> {
+    void input; // 入力は見ない(答えは列だけで決まる)
     const answer = this.sequence[Math.min(this.calls, this.sequence.length - 1)] as MockReading;
     this.calls += 1;
     if (answer === null) return { ok: false };

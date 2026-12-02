@@ -270,7 +270,7 @@ export class RoomService {
 
     // ゲーム中は、描いてよい人だけが送れる。許されなければ、保存も配布もしない(要件 3.2)
     let drawingId = this.newId();
-    let publish = async (): Promise<void> => {};
+    let publish: (image: DrawingImage) => Promise<void> = async () => {};
     if (this.games !== null) {
       const gate = await this.games.gateDrawing(state, room.roomId);
       if (!gate.ok) return this.fail(state, gate.error);
@@ -298,7 +298,7 @@ export class RoomService {
     for (const participant of room.participants) {
       await this.send(participant.connectionId, added);
     }
-    await publish();
+    await publish(appended.drawing.image);
     return state;
   }
 

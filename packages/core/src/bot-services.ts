@@ -1,4 +1,5 @@
 import { MockAiJudge, type AiJudge } from './ai-judge.js';
+import { MockAiWordReader, type AiWordReader } from './ai-word-reader.js';
 import { BotService, type BotServiceOptions } from './bot-service.js';
 import { guardBotPorts } from './bot-ports.js';
 import { GameService } from './game-service.js';
@@ -11,6 +12,8 @@ export type BotRoomServicesOptions = Omit<RoomServiceOptions, 'gameService'> &
     enabledModes?: readonly RoomMode[];
     /** 描いて投票の同点を決める AI 審査員。既定は MockAiJudge(Bedrock は呼ばない) */
     aiJudge?: AiJudge;
+    /** picture_chain の絵を英単語として読む AI。既定は MockAiWordReader(Bedrock は呼ばない) */
+    aiWordReader?: AiWordReader;
   };
 
 /**
@@ -37,6 +40,7 @@ export function createBotRoomServices(options: BotRoomServicesOptions): {
     ...(options.newId === undefined ? {} : { newId: options.newId }),
     ...(options.enabledModes === undefined ? {} : { enabledModes: options.enabledModes }),
     aiJudge: options.aiJudge ?? new MockAiJudge(),
+    aiWordReader: options.aiWordReader ?? new MockAiWordReader(),
     ...(options.aiLimits === undefined ? {} : { aiLimits: options.aiLimits }),
     ...(options.log === undefined ? {} : { log: options.log }),
   });
