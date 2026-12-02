@@ -52,7 +52,7 @@ export const LABELS = {
     picture_chain: {
       icon: '\u{1F517}',
       name: 'Picture Chain',
-      rule: 'Guess the last picture, pick a word that starts with its last letter, then draw it.',
+      rule: 'Type a word, draw it, pass on only the drawing. Words are revealed at the end.',
     },
     whats_this: {
       icon: '\u2753',
