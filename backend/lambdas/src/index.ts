@@ -18,6 +18,7 @@ import { createBedrockClient } from './ai/create-bedrock-client.js';
 import type { BedrockClientLike } from './ai/bedrock-ai-host.js';
 import { selectAiHost } from './ai/select-ai-host.js';
 import { selectAiJudge } from './ai/select-ai-judge.js';
+import { selectAiWordReader } from './ai/select-ai-word-reader.js';
 import { DynamoDbConnectionStore } from './connection-store.js';
 import { DynamoDbRoomStore } from './dynamodb-room-store.js';
 import { createWsHandler } from './handler.js';
@@ -58,6 +59,7 @@ let bedrockClient: BedrockClientLike | undefined;
 const sharedClient = (): BedrockClientLike => (bedrockClient ??= createBedrockClient());
 const aiHost = selectAiHost(process.env, { createClient: sharedClient, log });
 const aiJudge = selectAiJudge(process.env, { getClient: sharedClient, log });
+const aiWordReader = selectAiWordReader(process.env, { getClient: sharedClient, log });
 const aiLimits = {
   windowMs: AI_CALL_WINDOW_MS,
   dailyCap: parseAiDailyCap(process.env['AI_DAILY_CAP']),
@@ -71,6 +73,7 @@ export const handler = createWsHandler({
   log,
   aiHost,
   aiJudge,
+  aiWordReader,
   preparedDrawings: BOT_DRAWINGS,
   aiLimits,
 });

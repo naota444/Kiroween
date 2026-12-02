@@ -518,7 +518,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - テスト: Property 28(`playing` の間は Reading と Intent がどのメッセージにもない。AI の偽物が単語を返しても。`finished` で `result.chain` に入る)。上限、失敗、遅れ、1日の上限。AI 司会者の「ゲーム中は呼ばない」のテストが変わらず通ること
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
     - _Requirements: 7.3、7.5、7.6、7.8、7.13、11.6、12.7、14.14_
-  - [ ] 9.4 `BedrockAiWordReader` と Lambda の配線
+  - [x] 9.4 `BedrockAiWordReader` と Lambda の配線
     - 触るファイル: `backend/lambdas/src/ai/bedrock-ai-word-reader.ts`(新規)、`select-ai-word-reader.ts`(新規)、`backend/lambdas/src/index.ts`、`handler.ts`、テスト
     - `BedrockAiJudge` と同じクライアント、モデル、8 秒、再試行なし。ログに画像と単語を出さない。CDK の変更は要らない(IAM と環境変数はそのまま)。実際の Bedrock の呼び出しは、所有者に確認してから(デプロイ後)
     - テスト: 偽のクライアントで、要求(画像1枚)、JSON の答え(`{"words": [...]}`、3つまで)、`unsafe`、8 秒の時間切れ、再試行なし、ログ

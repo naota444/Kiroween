@@ -10,6 +10,7 @@ import {
   parseClientMessage,
   type AiHost,
   type AiJudge,
+  type AiWordReader,
   type AiSlotLimits,
   type BotDrawingAsset,
   type Clock,
@@ -43,6 +44,8 @@ export type HandlerDeps = {
   aiHost: AiHost;
   /** 描いて投票の同点を決める AI 審査員(AI_MODE が bedrock のときだけ Bedrock)。省略すると MockAiJudge */
   aiJudge?: AiJudge;
+  /** picture_chain の絵を英単語として読む AI(AI_MODE が bedrock のときだけ Bedrock)。省略すると MockAiWordReader */
+  aiWordReader?: AiWordReader;
   /** ボットが返す事前の絵(@doodle-nearby/core/bot-drawings の BOT_DRAWINGS) */
   preparedDrawings: readonly BotDrawingAsset[];
   /** AI を呼ぶ間隔と 1 日の上限。省略すると core の既定(20 秒、2,000 回) */
@@ -85,6 +88,7 @@ export function createWsHandler(
     log,
     aiHost,
     aiJudge,
+    aiWordReader,
     preparedDrawings,
     aiLimits,
     sleep,
@@ -124,6 +128,7 @@ export function createWsHandler(
       ...(newId !== undefined ? { newId } : {}),
       aiHost,
       ...(aiJudge !== undefined ? { aiJudge } : {}),
+      ...(aiWordReader !== undefined ? { aiWordReader } : {}),
       preparedDrawings,
       ...(aiLimits !== undefined ? { aiLimits } : {}),
       scheduleDelay: inline.scheduleDelay,
