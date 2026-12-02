@@ -586,7 +586,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 触るファイル(予定): `apps/web/src/game/auto-skip.ts`(新規。予約と再送)、`components/game-panel.tsx`(Skip ボタンは、あきらめたときだけ。`finished` の帯)、`room-screen.tsx`、`room-list` の部品、`state/app-state.ts`(`game_state` が `finished` から `lobby` に変わったときの手元の掃除、`game_in_progress` のエラー)、`labels.ts`、`styles/*.css`、テスト
     - テスト: Property 29(偽の時計)、参加を断られた表示、一覧の "In game"、Stay と Leave、`Waiting for others`
     - _Requirements: 10.1、10.9、16.1、16.2、16.5、16.7、17.2、17.7、18.1、18.5、18.8、14.16_
-  - [ ] 10.8 文書: `docs/judges.md`
+  - [x] 10.8 文書: `docs/judges.md`
     - 触るファイル: `docs/judges.md`(英語)
     - 45 秒で自動で進むこと(ボタンなし)、ゲーム中は入れず一覧に "In game" と出ること、ゲームのあとの Stay と Leave、部屋は作ってから約3時間で消えること
     - 完了の確認: `npm.cmd run lint`(Prettier)

@@ -33,7 +33,7 @@ There is no bot participant: everyone in a room is a person. The mini-games need
 
 ## Mini-games
 
-Each room can play one short game. Someone in the room presses **Start**, and the app picks one of four games at random. "What's this?" needs three or more people, so with two people the app picks one of the other three games. Before that, the upper screen says the game is chosen when someone presses Start. After it, the upper screen shows the game's name and a one-line rule. A room plays one game only.
+Each game is short. Someone in the room presses **Start**, and the app picks one of four games at random. "What's this?" needs three or more people, so with two people the app picks one of the other three games. Before that, the upper screen says the game is chosen when someone presses Start. After it, the upper screen shows the game's name and a one-line rule. After a game, the room can play another one (see "After a game" below).
 
 ### How to try the games
 
@@ -68,7 +68,17 @@ The app has no text chat. Text is used in only two places: guesses in "What's th
 - Texts are shown as plain text and are not logged by the server.
 - In "Picture chain", what you meant to draw is sent to no one while the game runs. Everyone sees it after the game ends, next to each drawing, together with the word the AI read and a ✓ or ✗ for whether the drawing fit the chain. The result also shows the other words the AI considered for a drawing, for example "AI saw: kitten (also: cat, kitty)", so you can see why a chain broke. If the AI could not read some drawings, the result says so.
 
-If someone is slow, any player can press **Skip** after 45 seconds so the game keeps moving. If everyone leaves, the game ends.
+If someone is slow, the game moves on by itself after 45 seconds: the screens of the players send the skip automatically, so nobody has to press a button. (A **Skip** button appears only if the automatic skip does not work after several tries.) If everyone leaves, the game ends.
+
+### Joining and leaving
+
+- While a game is being played, a new person cannot join the room, whether they use the 4-digit code or the room list. They see "A game is in progress. You can join when it ends." In the room list, such a room is marked "In game" and cannot be tapped.
+- If your connection is lost during a game (for example, a phone turns its screen off), you are taken out of the room and cannot come back to that game. You can join the room again after the game ends.
+- When the game is over, anyone can join the room again.
+
+### After a game
+
+When a game ends, the result screen shows **Stay** and **Leave**. **Leave** takes you out of the room. **Stay** means "one more game". When two people have chosen Stay, or everyone who is still in the room has chosen Stay, the room goes back to the lobby: the old result and the old drawings are cleared, and the next **Start** picks a game at random again. People who have not chosen stay in the room and come back to the lobby too. If only one person chooses Stay, they wait for the others (the screen says "Waiting for others"). Playing again does not extend the life of the room: it is still deleted about 3 hours after it was created.
 
 ## If the connection is lost
 
