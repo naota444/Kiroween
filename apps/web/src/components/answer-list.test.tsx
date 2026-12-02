@@ -167,12 +167,17 @@ describe('RoomScreen の答えの一覧', () => {
       { drawingId: 'd3', round: 3, entries: [entry('c', KEYS[0], 'moon')] },
     ];
     const el = show(finishedWhatsThisView([2, 2, 0]), KEYS[0], all);
-    const scroll = el.querySelector('.room-screen__result-scroll');
-    const titles = [...(scroll?.querySelectorAll('.answer-list__title') ?? [])].map(
+    const result = el.querySelector('.scores-result.result-layout');
+    // 勝者と点数は要約(上に固定)、答えの一覧は中身(スクロール)に入る(プレイテスト 2)
+    const summary = result?.querySelector('.result-layout__summary');
+    const body = result?.querySelector('.result-layout__body');
+    expect(summary?.querySelector('.scores-result__winners')).not.toBeNull();
+    expect(summary?.querySelector('.scores-result__list')).not.toBeNull();
+    expect(summary?.querySelector('.answer-list')).toBeNull();
+    const titles = [...(body?.querySelectorAll('.answer-list__title') ?? [])].map(
       (h) => h.textContent,
     );
     expect(titles).toEqual(['Round 1', 'Round 2', 'Round 3']);
-    expect(scroll?.querySelector('.scores-result')).not.toBeNull();
     expect(el.querySelector('.room-screen__answers')).toBeNull();
   });
   it('ほかのモードでは、一覧を出さない', () => {

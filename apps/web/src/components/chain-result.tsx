@@ -2,6 +2,7 @@ import type { GamePanelView, ParticipantIdentity } from '@doodle-nearby/core';
 import { Fragment } from 'react';
 import '../styles/game.css';
 import { NameTag } from './name-tag.js';
+import { ResultLayout } from './result-layout.js';
 
 export const CHAIN_LABELS = {
   title: 'Picture Chain',
@@ -34,9 +35,16 @@ type Props = {
 export function ChainResult({ panels, images, order = [], links = [] }: Props) {
   const linked = links.filter(Boolean).length;
   return (
-    <section className="chain-result" aria-label={CHAIN_LABELS.title}>
-      <h2 className="chain-result__title">{CHAIN_LABELS.title}</h2>
-      <p className="chain-result__summary">{`${CHAIN_LABELS.links} ${linked} / ${links.length}`}</p>
+    <ResultLayout
+      className="chain-result"
+      label={CHAIN_LABELS.title}
+      summary={
+        <>
+          <h2 className="chain-result__title">{CHAIN_LABELS.title}</h2>
+          <p className="chain-result__summary">{`${CHAIN_LABELS.links} ${linked} / ${links.length}`}</p>
+        </>
+      }
+    >
       <ol className="chain-result__list">
         {panels.map((panel, i) => {
           const drawer = order.length === 0 ? null : (order[i % order.length] ?? null);
@@ -82,6 +90,6 @@ export function ChainResult({ panels, images, order = [], links = [] }: Props) {
           );
         })}
       </ol>
-    </section>
+    </ResultLayout>
   );
 }

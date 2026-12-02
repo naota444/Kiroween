@@ -481,7 +481,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - テスト: 20 個前後で重複がない、どれも空でなく短い(既存のテスト)
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
     - _Requirements: 4.8, 14.13_
-  - [ ] 8.4 画面: 自分の絵への投票、投票の場面の上下の配分、結果の画面の並び
+  - [x] 8.4 画面: 自分の絵への投票、投票の場面の上下の配分、結果の画面の並び
     - **画面の設計を先に出し、承認を得てから実装する**(`implementation-workflow.md`)
     - 触るファイル(予定): `apps/web/src/components/room-screen.tsx`(自分の絵にも投票ボタンを出す。投票の場面の配分。結果の画面の要約と中身)、`vote-result.tsx`、`scores-result.tsx`、`story-result.tsx`、`chain-result.tsx`、`styles/room.css`、`styles/game.css`、テスト
     - PC とスマホの縦画面で確認する(所有者)

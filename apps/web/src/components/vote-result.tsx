@@ -1,6 +1,7 @@
 import type { ParticipantIdentity } from '@doodle-nearby/core';
 import '../styles/game.css';
 import { NameTag } from './name-tag.js';
+import { ResultLayout } from './result-layout.js';
 
 export const VOTE_RESULT_LABELS = {
   title: 'Result',
@@ -43,33 +44,44 @@ const votesText = (votes: number): string => `${votes} ${votes === 1 ? 'vote' : 
 export function VoteResult({ prompt, entries, winners, onEnlarge, judge = null }: Props) {
   const sorted = [...entries].sort((a, b) => b.votes - a.votes);
   return (
-    <section className="vote-result" aria-label={VOTE_RESULT_LABELS.title}>
-      <h2 className="vote-result__title">{VOTE_RESULT_LABELS.title}</h2>
-      {prompt !== null && <p className="vote-result__prompt">{prompt}</p>}
-      <p className="vote-result__winners">
-        {winners.length === 0 ? (
-          VOTE_RESULT_LABELS.noWinner
-        ) : (
-          <>
-            <span className="vote-result__crown" aria-hidden="true">
-              {'\u{1F451}'}
-            </span>
-            <span>
-              {winners.length === 1 ? VOTE_RESULT_LABELS.winner : VOTE_RESULT_LABELS.winners}
-            </span>
-            {winners.map((identity) => (
-              <NameTag key={`${identity.color}:${identity.icon}`} identity={identity} size={28} />
-            ))}
-          </>
-        )}
-      </p>
-      {judge !== null && (
-        <p className="vote-result__judge">
-          <NameTag identity={judge.winner} size={24} />
-          <span className="vote-result__badge">{VOTE_RESULT_LABELS.judgePick}</span>
-          <span className="vote-result__reason">{judge.reason}</span>
-        </p>
-      )}
+    <ResultLayout
+      className="vote-result"
+      label={VOTE_RESULT_LABELS.title}
+      summary={
+        <>
+          <h2 className="vote-result__title">{VOTE_RESULT_LABELS.title}</h2>
+          {prompt !== null && <p className="vote-result__prompt">{prompt}</p>}
+          <p className="vote-result__winners">
+            {winners.length === 0 ? (
+              VOTE_RESULT_LABELS.noWinner
+            ) : (
+              <>
+                <span className="vote-result__crown" aria-hidden="true">
+                  {'\u{1F451}'}
+                </span>
+                <span>
+                  {winners.length === 1 ? VOTE_RESULT_LABELS.winner : VOTE_RESULT_LABELS.winners}
+                </span>
+                {winners.map((identity) => (
+                  <NameTag
+                    key={`${identity.color}:${identity.icon}`}
+                    identity={identity}
+                    size={28}
+                  />
+                ))}
+              </>
+            )}
+          </p>
+          {judge !== null && (
+            <p className="vote-result__judge">
+              <NameTag identity={judge.winner} size={24} />
+              <span className="vote-result__badge">{VOTE_RESULT_LABELS.judgePick}</span>
+              <span className="vote-result__reason">{judge.reason}</span>
+            </p>
+          )}
+        </>
+      }
+    >
       <ul className="vote-result__list">
         {sorted.map((entry) => (
           <li
@@ -105,6 +117,6 @@ export function VoteResult({ prompt, entries, winners, onEnlarge, judge = null }
           </li>
         ))}
       </ul>
-    </section>
+    </ResultLayout>
   );
 }
