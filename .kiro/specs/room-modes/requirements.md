@@ -17,7 +17,7 @@
 この Spec が足すもの:
 
 1. **モードの決定と表示**: Start を受けたときに、遊べる4つの中からランダムに1つ決め、上の画面に名前と一行の説明を出す。ロビーの間は、まだ決まっていないことを出す
-2. **ゲームの進行**: ロビー(開始前)→ プレイ中 → 終了。開始(人が2人以上)、順番、投票、スキップ。1つの部屋で、ゲームは1回きり
+2. **ゲームの進行**: ロビー(開始前)→ プレイ中 → 終了。開始(人が2人以上)、順番、投票、スキップ(45秒たつと画面が自動で送る)。1つのゲームは1回きりで、終わったら Leave か Stay を選び、Stay の人がそろえばロビーに戻って、また遊べる(プレイテスト 3)
 3. **4つのモードの規則**(`find_the_one` の規則は、Start では使わないが、コードに残す)
 4. **ボットは部屋に入らない**: 人が部屋に入っても、ボットは加わらない(ボットのコードは残し、設定で戻せる)。順番と投票は、人だけで作る。ゲーム中は AI 司会者も止める
 5. **テキストの限定的な解禁**: 文字入力は、`whats_this` と `picture_chain` の、答えを送る場面だけ。長さ、頻度、禁止語を制限する。`whats_this` の答えは、拡大した絵の上を右から左へ流し、同じ答えを、誰が何と答えたかが分かる一覧にも残す(プレイテスト 1)
@@ -53,6 +53,11 @@
 6. 描く部分が終わったら、1番目の Turn から順に、その絵を描いた人が、何を描いたつもりだったか(Intent)を文字で送る(20文字、2秒に1回、禁止語の制限は今までどおり。45秒で飛ばせる)
 7. 結果: 絵を順に並べ、それぞれに Intent、Reading、つながり(✓/✗)を出す。どこで、なぜ終わったか(✗、同じ単語、上限まで続いた)を出す。結果の画面は、要約(何ターン続いたかと終わった理由)が上、中身が下の形(要件 10.9)
 
+### プレイテスト 3 の変更(部屋の流れ。全モード共通)
+みんなで遊んでみて、部屋の流れに次の3つを直す(要件 16、17、18。要件 2.2、2.6、2.7、3.5、3.6、3.8 を直した)。
+1. **放置したら自動で進める。** 45 秒たつと Skip ボタンが出て、人が押すまで進まなかった。45 秒たったら、画面が自動で `game_skip` を送る。サーバーには、常に動くタイマーを置かない。45 秒たったかは、今までどおりサーバーが `stepStartedAt` と時計で判断する(要件 16)
+2. **ゲーム中は部屋に入れない。** `playing` の間は、新しい人は、部屋番号でも一覧からも入れない。断られた人には、理由を英語で出す。一覧では、ゲーム中の部屋だと分かる。ロビーに戻ったら、また入れる(要件 17)
+3. **もう1回(Leave か Stay)。** ゲームが終わったら、結果の画面で、各自が Leave(部屋を出る)か Stay(もう1回)を選ぶ。Stay の人が2人そろったら、部屋をロビーに戻し、次の Start でモードをもう一度ランダムに選ぶ。「1つの部屋で1回きり」をやめる(要件 18)
 ### 前提(依存)
 
 - Spec「local-prototype」の `RoomService`、`RoomStore`、メッセージ型・パーサー、画面(`apps/web`)が実装済みであること
@@ -62,11 +67,11 @@
 
 ### 範囲外
 
-- 部屋の目的の変更、ゲームのやり直し(同じ部屋で2回目)、複数ラウンド制の長いゲーム
+- 部屋の目的の変更、複数ラウンド制の長いゲーム。同じ部屋で2回目を遊ぶことは、プレイテスト 3 で範囲内にした(要件 18。Leave か Stay で、ロビーに戻る)。部屋の期限(3時間)は延ばさない
 - 文字のチャット。文字は、`whats_this` と `picture_chain` の答えだけ
 - AI による判定。ただし、描いて投票の同点を AI の審査員が決めることは範囲内(要件 5.9〜5.14)。AI の司会(`ai_comment`)は、`lobby` と `finished` では今までどおりで、`playing` の間は止める(要件 11.6)
 - ボットがゲームに加わること(絵、投票、答え、しりとりの言葉)。ボットを部屋に入れること(プレイテスト 1 で止めた)。`find_the_one` を遊べるようにすること(プレイテスト 1 で外した。違いを出せたときに戻す)。1人でゲームを遊べること。AI(Bedrock)が、人の絵を見て、ボットとして `whats_this` の答えを送る機能は、任意のタスク(タスク 6.4)で、ゲームがすべて終わった後にだけ検討する。入れるときは、ゲーム中の AI の規則(要件 11.6、12.6)を、そのとき改めて決める
-- 常駐のタイマー(Lambda にはないため)。進行は、メッセージを受けたときだけ進む
+- サーバーの常駐のタイマー(Lambda にはないため)。進行は、メッセージを受けたときだけ進む。45 秒の自動スキップは、画面の時計が、人の参加者として `game_skip` を送る形で行う(要件 16)
 - 日本語の「ん」で終わると負け、長音や小さい仮名の細かい規則(基本の規則だけ)
 - 部屋の一覧(`room_list`)にモードを出すこと
 
@@ -106,6 +111,11 @@
 - **Judging_Phase**: 描いて投票で、最多票が2人以上の同点になったときの場面(`step = 'judging'`、Game は `playing` のまま)。AI_Judge の答えを待つ
 - **AI_Judge**: 同点の絵の中から勝者を1人選び、理由を英語で1行返す AI(Amazon Bedrock、または固定のモック)。呼ぶのは、Judging_Phase に入ったときの1回だけ。ai-host の AI 司会者とは別のインターフェース(`AiJudge`)で、1日の上限(Ai_Daily_Cap)だけを共有する
 - **Skip_After**: `game_skip` が使えるようになるまでの待ち。その場面の開始から45秒
+- **Auto_Skip**: Skip_After がたったとき、画面(Web_App)が自動で送る `game_skip`。ゲームの参加者(Spectator でない人)の画面が、それぞれ、少しずつ時間をずらして送る。サーバーに、タイマーはない
+- **Stay**: 結果の画面(`finished`)で、もう1回遊びたいと選ぶこと。`game_stay` を送る。選ぶと、その人は「残る人」として数えられる
+- **Leave**: 結果の画面で、部屋を出ると選ぶこと。今までの `leave` と同じ(部屋から外れ、ホームへ戻る)
+- **One_More**: `finished` の部屋が、Stay の人がそろったときに `lobby` へ戻ること。部屋の期限は延びない
+- **Game_In_Progress**: Game が `playing` の間の部屋。新しい人は入れない(エラーコード `game_in_progress`)
 - **Game_State**: サーバーが保存する、ゲームの全状態(秘密を含む)
 - **Game_View**: Game_State から秘密を除いた、全員に見せてよい部分。`game_state` メッセージで配る
 - **Version**: Game_State の更新ごとに1ずつ増える整数。更新の衝突を防ぐ
@@ -141,12 +151,12 @@
 #### Acceptance Criteria
 
 1. WHEN a Room is created, THE Game SHALL be in `lobby`, and drawing SHALL work as in local-prototype.
-2. WHILE the Game is in `lobby`, THE Game_Service SHALL reject mode actions (`comment_submit`, `vote_submit`, `game_skip`) with the error code `wrong_phase`.
+2. WHILE the Game is in `lobby`, THE Game_Service SHALL reject mode actions (`comment_submit`, `vote_submit`) with the error code `wrong_phase`, and SHALL drop `game_skip` and `game_stay` without changing the Game and without sending an error message (requirement 16.3).
 3. WHEN a human participant sends `game_start` while the Game is in `lobby` and the Room has at least Min_Humans Human_Participants (bots are not counted), THE Game_Service SHALL decide the Room_Mode as in requirement 1.3, decide the Turn_Order at random among the Human_Participants only, set the Game to `playing`, and send the Game_View to every participant. THE Bot_Service SHALL NOT add bots for this.
 4. IF `game_start` is sent while the Game is not in `lobby`, THEN THE Game_Service SHALL reject it with `wrong_phase`, and SHALL NOT change the Game.
 5. IF `game_start` is sent by a connection that is not a participant of the Room, THEN THE Game_Service SHALL reject it with `invalid_field`.
-6. WHEN a participant joins a Room whose Game is `playing`, THE Room_Service SHALL make that participant a Spectator, and SHALL send the Game_View right after `room_joined`.
-7. WHEN the Game is `finished`, THE Room SHALL allow free drawing again, and THE Game SHALL NOT be restarted in the same Room.
+6. A new participant SHALL NOT join a Room whose Game is `playing` (requirement 17). IF a participant still ends up in a Room while the Game starts at the same moment (a join and a `game_start` that race), THEN THE Room_Service SHALL treat that participant as a Spectator, and SHALL send the Game_View right after `room_joined`.
+7. WHEN the Game is `finished`, THE Room SHALL allow free drawing again. THE Game SHALL return to `lobby` only as defined in requirement 18 (Stay), and SHALL NOT be restarted in any other way.
 8. IF `game_start` is sent while the Game is in `lobby` and the Room has fewer than Min_Humans Human_Participants (bots are not counted), THEN THE Game_Service SHALL reject it with the error code `not_enough_players`, and SHALL NOT change the Game.
 
 ### Requirement 3: ゲーム進行の共通の規則
@@ -159,10 +169,10 @@
 2. WHILE the Game is `playing`, THE Room_Service SHALL accept a `drawing_submit` only from a participant who may draw at that moment, and SHALL reject any other with `wrong_phase` without storing or delivering the drawing.
 3. WHEN the participant who must act leaves the Room or disconnects, THE Game_Service SHALL skip that participant's action and continue.
 4. WHEN the last human participant leaves a Room whose Game is `playing`, THE Game_Service SHALL set the Game to `finished` with no winner.
-5. WHEN a human participant sends `game_skip` at least Skip_After after the current step began, THE Game_Service SHALL end the current step as defined by the mode; otherwise it SHALL reject it with `wrong_phase`.
-6. THE system SHALL NOT use timers to advance a Game; every change SHALL be caused by a message of a human participant.
+5. WHEN a human participant sends `game_skip` at least Skip_After after the current step began, THE Game_Service SHALL end the current step as defined by the mode; otherwise it SHALL drop it without changing the Game (requirement 16.3).
+6. THE server SHALL NOT use timers to advance a Game; every change SHALL be caused by a message of a human participant. The Auto_Skip (requirement 16) is such a message: the Web_App of a participant sends it when its own clock shows that Skip_After has passed; the server decides again with its own clock.
 7. WHILE a Game is not `lobby`, THE Room_Service SHALL NOT give a newly joined participant the Participant_Identity of anyone who took part in that Game, even if that participant has left.
-8. WHEN the Game becomes `finished`, THE Game_State SHALL keep the result until the Room expires.
+8. WHEN the Game becomes `finished`, THE Game_State SHALL keep the result until the Room expires or returns to `lobby` (requirement 18).
 
 ### Requirement 4: 物語(story)
 
@@ -335,6 +345,8 @@
 11. THE `comment_added` message SHALL gain a field `correct` (boolean; requirement 6.11). THE parser SHALL read a `comment_added` without it as `correct: false`, and `MESSAGE_SPECS` and the README table of the core package SHALL list it. No other existing field of any message changes.
 12. THE contract SHALL change for `picture_chain` (chain v3) only by additions: `GameStep` gains `reading` and `naming` (the old `word` stays readable); `GameResult` gains an optional `chain` (the Turns with drawing, drawer, Intent, Reading, `linkedFrom`, the other Candidates and link; the Chain_End with its Turn; the number of drawn Turns that were not read), read as `null` when it is missing. THE `words` and `links` of `GameResult` stay in the contract and are `null` for a chain v3 Game. No message carries a Candidate, a Reading or an Intent while the Game is `playing`.
 
+13. THE contract SHALL change for the Room flow (playtest 3) only by additions: the client message `game_stay` (`{ type: 'game_stay', roomId }`), the error code `game_in_progress`, `inGame` (boolean) in each `RoomSummary` of `room_list`, and `stay` (the Participant_Identity of the Stayers) in the Game_View. THE `finished` Game_State SHALL gain an optional list of Stayers (a stored state without it is read as "no Stayer"); THE parser SHALL read a Game_View without `stay` as an empty list; THE `RoomStore` SHALL gain `clearDrawings(roomId)`, implemented by the in-memory and the DynamoDB stores under the same contract test; `MESSAGE_SPECS` and the README table of the core package SHALL list the new message. No existing field changes.
+
 ### Requirement 14: テスト
 
 **User Story:** As a developer, I want automated tests for the rules, so that I can change them safely.
@@ -358,6 +370,8 @@
 14. THE project SHALL have tests for chain v3: the Turn limit for 2 to 8 Human_Participants; the link between Candidates (any pair; a pair through a non-first candidate, such as cat and kitten, links); the choice of the Reading and `linkedFrom` (the first candidate that is not an earlier Reading); no linking pair ends the chain as `broken`; every linking candidate equal to an earlier Reading ends it as `repeat`; Turns without Candidates (every kind of AI_Reader failure) count as linked, are counted as not read, and the Game ends with `limit`; the normalization of words (case, articles, spaces and symbols, empty, too long, duplicates, at most 3); skip and leaving in the drawing, reading and naming parts; a late AI answer is discarded; one Ai_Slot claim per reading and no retry; no Candidate, Reading or Intent in any message while `playing` (with an AI_Reader that returns words); the naming part in Turn order; a stored old `playing` Game becomes `finished` with `limit`, and an old `finished` Game is shown; the Mock_AI_Reader can make linked, broken, repeated and unreadable chains; and the Bedrock AI_Reader with a fake client (the request with one image, the JSON answer with up to 3 words, 8 seconds, no retry, logs without images or words).
 15. THE local server and Lambda tests that choose a mode SHALL fix it with `enabledModes`, not with the random number generator, so that they do not depend on the number and the order of the modes.
 
+16. THE project SHALL have tests for playtest 3: (a) Auto_Skip: with a fake clock, the Web_App sends `game_skip` at `skipAvailableAt` plus the margin and its stagger, once per step, cancels it when a newer Version arrives, sends it again after the retry time and gives up after the maximum, shows the Skip button only then, in every step, `reading` and `naming` included; the Game_Service drops an early or second `game_skip` without an error message and ends the step once when two arrive together; a `reading` that the Lambda left behind is ended by the Auto_Skip and a late reading is discarded. (b) Join: a new connection is refused with `game_in_progress` by code and by id while `playing`, the Room and the other participants do not change, a connection in another Room is not taken out, a re-join of the same connection works, a Room in `lobby` and in `finished` is joinable, the Room list has `inGame`, and `roomsChanged` is asked when the Game starts and when it stops being `playing`. (c) One_More: Stay twice, Stay of the only remaining person, a Stayer and an undecided person who leaves, a repeated Stay, Stay in the wrong phase, leaving of a Stayer; the new `lobby` has no mode, no result and no Stayer, the drawings are deleted, `expiresAt` is the same, the next `game_start` chooses a mode again, and a second Game can be played to the end; the parser reads the new message and fields.
+
 ### Requirement 15: 方針と文書の更新
 
 **User Story:** As a team, I want the written rules to match the product, so that nobody is surprised by the text feature.
@@ -371,3 +385,40 @@
 5. THE team SHALL update `.kiro/steering/product.md` so that the rule "a judge can try the app with one device" says that the games are tried in two tabs. After playtest 1, the rule says that one device is enough for the AI comments only (there is no bot), and that the games need two tabs or two devices.
 6. THE team SHALL record the playtest 1 changes (the bot does not join, `find_the_one` is not started) in the requirements and the design of ai-host and in `.kiro/steering/product.md`, and SHALL NOT delete the bot code or the `find_the_one` code for it.
 7. THE team SHALL update the `picture_chain` description in `docs/judges.md` and the one-line rule of the `picture_chain` banner (`apps/web/src/labels.ts`) to chain v3.
+8. THE team SHALL describe the room flow of playtest 3 in `docs/judges.md` (the game moves on by itself after 45 seconds without a button, a game in progress cannot be joined and the Room list shows it, Stay and Leave after a game, the Room still ends about 3 hours after it was created).
+
+### Requirement 16: 放置したら自動で進める(プレイテスト 3)
+**User Story:** As a participant, I want the game to move on by itself when someone is away, so that nobody has to press Skip and wait.
+#### Acceptance Criteria
+1. WHILE the Game is `playing` and the participant is in the Turn_Order (not a Spectator), THE Web_App SHALL send `game_skip` by itself when its clock reaches `skipAvailableAt` of the Game_View (Skip_After after the step began), without any button. THE Web_App SHALL send in the step `reading` and in the step `naming` of `picture_chain` too, and in every other step of every mode: the step has no "current player" in the rule; every participant in the Turn_Order sends it.
+2. THE Web_App SHALL NOT send all the Auto_Skip messages at the same time: the participant at position i of the Turn_Order SHALL wait `i × AUTO_SKIP_STAGGER` after `skipAvailableAt` plus `AUTO_SKIP_MARGIN`. WHEN a `game_state` with a newer Version arrives, THE Web_App SHALL cancel the waiting Auto_Skip of the earlier step and set it again for the new step.
+3. THE Game_Service SHALL decide with its own clock and the `stepStartedAt` of the Game_State (requirement 3.5). WHEN a `game_skip` arrives that cannot end the step (earlier than Skip_After, a second `game_skip` for a step that has already ended, or any phase other than `playing`), THE Game_Service SHALL drop it without changing the Game and SHALL NOT send an error message (not even `wrong_phase`). The other errors of `game_skip` (`invalid_field` for a connection that is not a participant, `room_not_found`) SHALL stay as before. THE Web_App SHALL NOT show anything for a dropped `game_skip`.
+4. Two `game_skip` messages for the same step that arrive together SHALL end the step once: the second one SHALL be refused by the Version check or by the new `stepStartedAt`, and SHALL NOT end the next step.
+5. IF the Web_App sent an Auto_Skip and the Version of the Game_View has not changed after `AUTO_SKIP_RETRY` (the clock of the screen was early, or the message was lost), THEN THE Web_App SHALL send it again, at most `AUTO_SKIP_MAX_TRIES` times in all for one step. WHEN it has given up, THE Web_App SHALL show the Skip button, so that a participant can press it.
+6. WHEN the Lambda that handled a `drawing_submit` of `picture_chain` stopped by a timeout while the step is `reading`, THE Game SHALL still be advanced by the Auto_Skip after Skip_After (the step is read as "not read"), and a late AI_Reader answer SHALL be discarded (requirement 7.8).
+7. THE Auto_Skip SHALL NOT change what a human can do: a participant MAY still act in the step until the server ends it; THE Web_App SHALL NOT show the Skip button while an Auto_Skip is waiting or has been sent.
+
+### Requirement 17: ゲーム中は部屋に入れない(プレイテスト 3)
+**User Story:** As a participant, I want a game in progress not to be disturbed, so that nobody joins in the middle and sees a game they cannot play.
+#### Acceptance Criteria
+1. WHILE the Game of a Room is `playing`, THE Room_Service SHALL reject a `join` and a `join_by_code` of a connection that is not a participant of that Room with the error code `game_in_progress`, whether the Room was chosen by the 4-digit code or from the Room list. THE Room, its participants and its Game SHALL NOT change, and the other participants SHALL NOT get `participant_joined`.
+2. THE text of `game_in_progress` SHALL be the English sentence "A game is in progress. You can join when it ends." THE Web_App SHALL show it to the person who was refused, and that person SHALL stay where they were (the home screen or the Room list; not in a Room).
+3. THE check SHALL come before any other change of the connection: a connection that is in another Room SHALL NOT be taken out of it when the join is refused.
+4. A participant who is already in the Room SHALL NOT be refused. A `join` of the same connection to the Room it is already in (the re-join of the same participant) SHALL work as before: THE Room_Service SHALL not change the number of participants, and SHALL send `room_joined`, the drawings and the Game_View again. A person is "new" when the `connectionId` is not among the participants of the Room.
+5. A participant whose connection was closed has been taken out of the Room (the same as `leave`). THE system SHALL NOT keep that seat for that person: a new connection is a new person, and is refused while the Game is `playing` (the Participant_Identity of the earlier connection is not reused in this Game; requirement 3.7). Because a phone that turns its screen off may close the connection, THE text of `game_in_progress` SHALL tell that the person can join when the Game ends, and `docs/judges.md` SHALL say that a person whose connection closed during a Game cannot return to that Game and can join after it ends.
+6. WHILE the Game is `lobby` or `finished` (or the Room has no Game), THE Room_Service SHALL accept new participants as before. A person who joins a `finished` Room sees the result and MAY choose Stay or Leave (requirement 18).
+7. THE `room_list` SHALL tell, for each Room, whether the Game is `playing` (`inGame`), and THE Web_App SHALL show such a Room as "In game" in the list and SHALL NOT offer the join button for it. WHEN the Game of a Room starts, or stops being `playing`, THE Game_Service SHALL ask for a new Room list for the geohash of the Room (`roomsChanged`), as is done when the number of participants changes.
+8. IF a join and a `game_start` race and the person is in the Room when the Game starts, THEN requirement 2.6 applies (a Spectator).
+
+### Requirement 18: もう1回(Leave か Stay。プレイテスト 3)
+**User Story:** As a participant, I want to choose to play again in the same room, or to leave, when a game ends, so that the group can keep playing without making a new room.
+#### Acceptance Criteria
+1. WHEN the Game is `finished`, THE Web_App SHALL show, in the bottom screen, a "Stay" button and a "Leave" button, and SHALL keep the result of requirement 10.9 as it is (the summary at the top, the contents scrolling under it) in the upper screen. THE bottom screen SHALL keep the canvas under the buttons (requirement 10.1).
+2. WHEN a human participant sends `game_stay` while the Game is `finished`, THE Game_Service SHALL add that participant to the Stayers of the Game_State and SHALL send the Game_View, which carries the Stayers (`stay`) as Participant_Identity. WHEN the same participant sends it again, THE Game_Service SHALL change nothing and SHALL NOT send an error message. IF `game_stay` is sent while the Game is not `finished`, THEN THE Game_Service SHALL drop it as in requirement 16.3 (no error message). IF it is sent by a connection that is not a participant, THEN THE Game_Service SHALL reject it with `invalid_field`.
+3. THE Game SHALL return to `lobby` (One_More) at the moment the number of Stayers is at least Min_Humans (2), or the Room has Human_Participants and all of them are Stayers (so a person who is alone, or whose partners left, is not stuck). THE Game_Service SHALL NOT wait for the participants who have not chosen, and no timer is used: the participants who chose neither stay in the Room and are in the `lobby` with the Stayers (they can leave from the `lobby`).
+4. WHEN a participant who is in the Room leaves or disconnects while the Game is `finished`, THE Game_Service SHALL remove that participant from the Stayers and check the condition of 18.3 again with the participants who are left.
+5. WHEN the Game returns to `lobby`, THE Game_State SHALL be a new `lobby` (no Room_Mode, `involved` empty, no result, no Stayers; the Version goes on increasing), THE Room_Service SHALL delete the drawings of the Room (the result of the earlier Game is not kept), and THE Game_Service SHALL send the Game_View to every participant. THE Web_App SHALL clear its shared board when it sees the Game go from `finished` to `lobby`.
+6. THE Room SHALL keep `expiresAt` (about 3 hours after the Room was created); playing again SHALL NOT extend it. THE AI_Daily_Cap and the other AI counters SHALL NOT be reset.
+7. WHEN the Game is `lobby` again, THE next `game_start` SHALL choose the Room_Mode at random as in requirement 1.3 (for the participants at that moment, Mode_Min_Humans included), and the Turn_Order again at random. THE Participant_Identity of a participant who stays SHALL stay the same; the restriction of requirement 3.7 applies only while a Game is not `lobby`.
+8. WHEN a participant chooses Leave, THE Web_App SHALL send `leave` as before and SHALL return to the home screen. A Stayer who is alone in a `finished` Room (the others have not chosen) SHALL wait: THE Web_App SHALL show "Waiting for others" with the name tags of the Stayers, and the Room SHALL stay `finished` until one more participant chooses Stay (18.3), or the others leave (18.4).
+9. WHILE the Game is `lobby` after One_More, AI host comments on a human drawing as in requirement 11.1 of `lobby`, and the Room list shows the Room as not in a game (requirement 17.7).

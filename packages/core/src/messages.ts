@@ -56,7 +56,8 @@ export type ErrorCode =
   | 'comment_blocked'
   | 'wrong_phase'
   | 'invalid_word'
-  | 'not_enough_players';
+  | 'not_enough_players'
+  | 'game_in_progress';
 
 // ---- Client → Server ----
 export type Join = {
@@ -85,6 +86,8 @@ export type JoinByCode = {
 
 export type GameStart = { type: 'game_start'; roomId: string };
 export type GameSkip = { type: 'game_skip'; roomId: string };
+/** finished の結果の画面で、もう1回遊ぶ(Stay)と選ぶ。Leave は leave */
+export type GameStay = { type: 'game_stay'; roomId: string };
 export type CommentSubmit = { type: 'comment_submit'; roomId: string; text: string }; // text は整形前。1〜200 文字
 export type VoteSubmit = { type: 'vote_submit'; roomId: string; drawingId: string };
 export type ClientMessage =
@@ -95,6 +98,7 @@ export type ClientMessage =
   | JoinByCode
   | GameStart
   | GameSkip
+  | GameStay
   | CommentSubmit
   | VoteSubmit;
 
@@ -105,6 +109,7 @@ export type RoomSummary = {
   geohash: string;
   participantCount: number; // 0 以上の整数
   sameHash: boolean;
+  inGame: boolean; // Game が playing の間は真。新しい人は入れない(game_in_progress)
 };
 export type RoomList = { type: 'room_list'; rooms: RoomSummary[] }; // 最大 50 件
 export type AiComment = { type: 'ai_comment'; roomId: string; text: string };
@@ -182,6 +187,7 @@ export type GameView = {
   scores: { identity: ParticipantIdentity; points: number }[] | null;
   reveal: { word: string; winner: ParticipantIdentity | null } | null; // ラウンドの終わりだけ
   skipAvailableAt: number | null; // epoch ミリ秒。この時刻以降に game_skip が使える
+  stay: ParticipantIdentity[]; // finished で、もう1回遊ぶ(Stay)と選んだ人。ほかの場面は空
   result: GameResult | null; // finished のとき
 };
 export type GameState = { type: 'game_state'; roomId: string; view: GameView };

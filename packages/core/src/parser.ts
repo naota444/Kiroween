@@ -43,6 +43,7 @@ const ERROR_CODES: readonly ErrorCode[] = [
   'wrong_phase',
   'invalid_word',
   'not_enough_players',
+  'game_in_progress',
 ];
 
 const CLIENT_TYPES = [
@@ -53,6 +54,7 @@ const CLIENT_TYPES = [
   'join_by_code',
   'game_start',
   'game_skip',
+  'game_stay',
   'comment_submit',
   'vote_submit',
 ] as const;
@@ -209,6 +211,7 @@ function parseRoomList(o: Obj): ParseResult<ServerMessage> {
       'geohash',
       'participantCount',
       'sameHash',
+      'inGame',
     ]);
     if (m) return m;
     const roomId = checkString(item, 'roomId');
@@ -223,12 +226,14 @@ function parseRoomList(o: Obj): ParseResult<ServerMessage> {
     }
     if (typeof item.sameHash !== 'boolean')
       return fail('invalid_field', 'sameHash must be a boolean');
+    if (typeof item.inGame !== 'boolean') return fail('invalid_field', 'inGame must be a boolean');
     out.push({
       roomId: roomId.value,
       roomCode: item.roomCode,
       geohash: item.geohash,
       participantCount: count,
       sameHash: item.sameHash,
+      inGame: item.inGame,
     });
   }
   return { ok: true, value: { type: 'room_list', rooms: out } };
@@ -289,7 +294,10 @@ function parseJoinByCode(o: Obj): ParseResult<ClientMessage> {
   return { ok: true, value: { type: 'join_by_code', roomCode: o.roomCode } };
 }
 
-function parseRoomIdOnly(o: Obj, type: 'game_start' | 'game_skip'): ParseResult<ClientMessage> {
+function parseRoomIdOnly(
+  o: Obj,
+  type: 'game_start' | 'game_skip' | 'game_stay',
+): ParseResult<ClientMessage> {
   const missing = requireFields(o, ['roomId']);
   if (missing) return missing;
   const roomId = checkString(o, 'roomId');
@@ -734,6 +742,9 @@ function checkGameView(v: unknown): Check<GameView> {
     if (!at.ok) return at;
     skipAvailableAt = at.value;
   }
+  // stay は、古い形(ない)なら空として読む
+  const stay = checkList(v.stay ?? [], 'view.stay', identityItem);
+  if (!stay.ok) return stay;
   const result = checkGameResult(v.result);
   if (!result.ok) return result;
   return {
@@ -755,6 +766,7 @@ function checkGameView(v: unknown): Check<GameView> {
       scores,
       reveal,
       skipAvailableAt,
+      stay: stay.value,
       result: result.value,
     },
   };
@@ -857,6 +869,8 @@ export function parseClientMessage(raw: string): ParseResult<ClientMessage> {
         return parseRoomIdOnly(obj, 'game_start');
       case 'game_skip':
         return parseRoomIdOnly(obj, 'game_skip');
+      case 'game_stay':
+        return parseRoomIdOnly(obj, 'game_stay');
       case 'comment_submit':
         return parseCommentSubmit(obj);
       case 'vote_submit':

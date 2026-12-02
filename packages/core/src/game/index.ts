@@ -98,6 +98,38 @@ function start(
   };
 }
 
+/**
+ * finished の部屋が、lobby に戻る条件(判断 38)。stay は Stay した人の数、humans は、いま部屋にいる人の参加者の数。
+ * Stay が MIN_HUMANS 人そろったとき、または、1人以上が Stay して、いる人が全員 Stay のとき
+ */
+export function shouldReturnToLobby(stay: number, humans: number): boolean {
+  return stay >= MIN_HUMANS || (stay >= 1 && stay >= humans);
+}
+type Finished = Extract<GameData, { phase: 'finished' }>;
+/** 新しい lobby。モード、結果、Stay はない。version は増え続ける */
+function backToLobby(state: Finished): Reduced {
+  return {
+    ok: true,
+    effects: [],
+    state: { phase: 'lobby', version: state.version + 1, involved: [] },
+  };
+}
+/** 結果の画面の Stay。同じ人の2回目は、状態を変えない。条件がそろえば lobby へ */
+function finishedStay(state: Finished, by: PlayerKey, humans: number): Reduced {
+  const current = state.stay ?? [];
+  if (current.includes(by)) return { ok: true, effects: [], state };
+  const stay = [...current, by];
+  if (shouldReturnToLobby(stay.length, humans)) return backToLobby(state);
+  return { ok: true, effects: [], state: { ...state, version: state.version + 1, stay } };
+}
+/** 結果の画面で人が抜けた。Stay から外し、残りの人で条件を調べ直す */
+function finishedLeft(state: Finished, who: PlayerKey, humansLeft: number): Reduced {
+  const current = state.stay ?? [];
+  const stay = current.filter((key) => key !== who);
+  if (stay.length > 0 && shouldReturnToLobby(stay.length, humansLeft)) return backToLobby(state);
+  if (stay.length === current.length) return { ok: true, effects: [], state };
+  return { ok: true, effects: [], state: { ...state, version: state.version + 1, stay } };
+}
 /** 人が全員いなくなった。ゲームは勝者なしで終わる */
 function finishWithoutWinner(state: Extract<GameData, { phase: 'playing' }>): Reduced {
   const panels = 'panels' in state ? state.panels : null;
@@ -144,14 +176,15 @@ export function reduceGame(stored: GameData, event: GameEvent, ctx: GameContext)
   const state = migrateGame(stored);
   if (event.type === 'start') return start(state, event, ctx);
   if (state.phase === 'lobby') {
+    // lobby の stay は、結果の画面の操作が遅れて届いたもの。状態は変えない
     return event.type === 'left'
       ? { ok: true, effects: [], state }
       : { ok: false, error: 'wrong_phase' };
   }
   if (state.phase === 'finished') {
-    return event.type === 'left'
-      ? { ok: true, effects: [], state }
-      : { ok: false, error: 'wrong_phase' };
+    if (event.type === 'stay') return finishedStay(state, event.by, event.humans);
+    if (event.type === 'left') return finishedLeft(state, event.who, event.humansLeft);
+    return { ok: false, error: 'wrong_phase' };
   }
   switch (event.type) {
     case 'left':
@@ -192,6 +225,8 @@ export function reduceGame(stored: GameData, event: GameEvent, ctx: GameContext)
       return isPictureChain(state)
         ? pictureChainRead(state, event.turn, event.words, ctx)
         : { ok: false, error: 'wrong_phase' };
+    case 'stay':
+      return { ok: false, error: 'wrong_phase' };
     case 'comment':
       if (isWhatsThis(state)) return whatsThisComment(state, event.by, event.text, ctx);
       if (isPictureChain(state)) return pictureChainComment(state, event.by, event.text, ctx);

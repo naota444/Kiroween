@@ -158,6 +158,11 @@ export class MemoryRoomStore implements RoomStore {
     return Promise.resolve(entry ? entry.drawings.map(copyDrawing) : []);
   }
 
+  clearDrawings(roomId: string): Promise<void> {
+    const entry = this.byId.get(roomId);
+    if (entry) entry.drawings = [];
+    return Promise.resolve();
+  }
   deleteExpired(now: number): Promise<DeletedRoom[]> {
     const deleted: DeletedRoom[] = [];
     for (const [roomId, { room }] of [...this.byId]) {

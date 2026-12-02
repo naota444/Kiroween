@@ -52,6 +52,8 @@ export interface RoomStore {
   updateGame(roomId: string, expectedVersion: number, next: GameData): Promise<UpdateGameResult>;
   /** seq の昇順(古い順) */
   listDrawings(roomId: string): Promise<StoredDrawing[]>;
+  /** 部屋の絵をすべて消す(結果の画面から lobby に戻るとき)。部屋がなくても失敗しない。seq は増え続ける。ほかの部屋の絵は消さない */
+  clearDrawings(roomId: string): Promise<void>;
   /** now 以前に期限切れの部屋と、その絵・参加者を消す。消した部屋を返す。roomCode は再利用できる */
   deleteExpired(now: number): Promise<DeletedRoom[]>;
   /**

@@ -229,6 +229,83 @@ describe('createLocalServer: 人2人で遊ぶゲーム', () => {
     expect(a.ofType('comment_added')).toEqual([]);
     expect(a.ofType('error')).toEqual([]);
   });
+
+  it('部屋の流れ: 放置は自動スキップで進み(重複はエラーなし)、ゲーム中は入れず、Stay で lobby に戻って、もう1回遊べる', async () => {
+    const clock = createManualClock(Date.now());
+    server = await createLocalServer({
+      port: 0,
+      host: '127.0.0.1',
+      clock,
+      enabledModes: ['story'],
+    });
+    const first = await connect(server.port);
+    const a = collect(first);
+    first.send(JSON.stringify({ type: 'create_room', geohash: null }));
+    const created = await a.waitFor('room_created');
+    const second = await connect(server.port);
+    const b = collect(second);
+    second.send(JSON.stringify({ type: 'join_by_code', roomCode: created.roomCode }));
+    await b.waitFor('room_joined');
+    await a.waitFor('game_state', (m) => m.view.humans === 2);
+    first.send(JSON.stringify({ type: 'game_start', roomId: created.roomId }));
+    await a.waitFor('game_state', (m) => m.view.phase === 'playing');
+
+    // ゲーム中は、新しい人は入れない(部屋番号でも)。断られた人にだけ、理由が届く
+    const third = await connect(server.port);
+    const c = collect(third);
+    third.send(JSON.stringify({ type: 'join_by_code', roomCode: created.roomCode }));
+    const refused = await c.waitFor('error');
+    expect(refused.code).toBe('game_in_progress');
+    expect(refused.message).toBe('A game is in progress. You can join when it ends.');
+    expect(c.ofType('room_joined')).toEqual([]);
+
+    // 45 秒たつ前の game_skip は、何も返さない。たったあと、2人が同時に送っても、1コマだけ進む
+    const skipBoth = () => {
+      for (const socket of [first, second]) {
+        socket.send(JSON.stringify({ type: 'game_skip', roomId: created.roomId }));
+      }
+    };
+    skipBoth();
+    await sleep(150);
+    expect(a.ofType('game_state').at(-1)?.view).toMatchObject({ phase: 'playing', round: 1 });
+    clock.advance(45_000);
+    skipBoth();
+    await a.waitFor('game_state', (m) => m.view.round === 2);
+    await sleep(150);
+    expect(a.ofType('game_state').filter((m) => m.view.round === 2)).toHaveLength(1);
+    for (let round = 3; round <= 4; round += 1) {
+      clock.advance(45_000);
+      skipBoth();
+      await a.waitFor('game_state', (m) => m.view.round === round);
+    }
+    clock.advance(45_000);
+    skipBoth();
+    await a.waitFor('game_state', (m) => m.view.phase === 'finished');
+    await sleep(150);
+    expect(a.ofType('error')).toEqual([]);
+    expect(b.ofType('error')).toEqual([]);
+
+    // 結果の画面: 1人が Stay しても、まだ finished。もう1人が Stay すると、lobby に戻る
+    first.send(JSON.stringify({ type: 'game_stay', roomId: created.roomId }));
+    const waiting = await a.waitFor('game_state', (m) => m.view.stay.length === 1);
+    expect(waiting.view.phase).toBe('finished');
+    second.send(JSON.stringify({ type: 'game_stay', roomId: created.roomId }));
+    const lobby = await b.waitFor(
+      'game_state',
+      (m) => m.view.phase === 'lobby' && m.view.version > waiting.view.version,
+    );
+    expect(lobby.view).toMatchObject({ mode: null, stay: [], humans: 2 });
+
+    // lobby に戻ったので、新しい人も入れる。もう一度 Start して、遊べる
+    third.send(JSON.stringify({ type: 'join_by_code', roomCode: created.roomCode }));
+    await c.waitFor('room_joined');
+    first.send(JSON.stringify({ type: 'game_start', roomId: created.roomId }));
+    const again = await a.waitFor(
+      'game_state',
+      (m) => m.view.phase === 'playing' && m.view.version > lobby.view.version,
+    );
+    expect(again.view.order).toHaveLength(3);
+  });
 });
 describe('createLocalServer: 同点の AI 審査(Mock)', () => {
   it('2人が theme_contest を最後まで遊ぶと、互いに1票で同点になり、審査員(Mock)が勝者を1人選ぶ', async () => {

@@ -24,6 +24,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
 | 7    | プレイテスト 1 の変更: `find_the_one` を Start で選ばない、ボットを部屋に入れない、`whats_this` の答えの一覧 | 7        |
 | 8    | プレイテスト 2 の変更: 自分の絵への投票、モードごとの人数(`whats_this` は3人以上)、`story` のお題、投票の場面と結果の画面 | 8        |
 | 9    | しりとりの作り直し(チェーン v3): 絵だけを描く、AI が絵を英単語として読む、つながらない・同じ単語で終わる、終わったあとに Intent を送る | 9        |
+| 10   | プレイテスト 3 の変更: 45 秒で自動スキップ、ゲーム中は部屋に入れない、もう1回(Leave か Stay) | 10       |
 
 **公開(デプロイ)するのは、段階2が終わってからにする。** 段階1だけでは、目的が表示されるだけで、Start を押してもゲームが始まらないため。段階1を `main` に入れても、`cd.yml` が自動でデプロイする場合は、段階2を続けて入れる。
 
@@ -64,6 +65,9 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
 | ⑲   | 投票の場面にキャンバスがないこと、結果の画面で要約が中身より先にあること | 8.4 | 10.8、10.9、14.13 |
 | ⑳   | しりとり(チェーン v3)の規則と終わり方(Property 26)、Reading の整形(Property 27)、`AiWordReader`(Mock と Bedrock)、`GameService` の読み取り(Property 28) | 9.1〜9.4 | 7.1〜7.14、12.7、14.14 |
 | ㉑   | local-server と Lambda のテストが、乱数ではなく `enabledModes` でモードを固定すること | 9.5 | 14.15 |
+| ㉒   | 自動スキップ(重複と早い送信が静かに捨てられ、場面が1回だけ進む。`reading` のまま止まっても進む。画面の予約・取り消し・再送・あきらめ。Property 29) | 10.5、10.7 | 3.5、3.6、16 |
+| ㉓   | ゲーム中は新しい人が入れないこと、再参加、一覧の `inGame`(Property 30) | 10.1、10.4、10.5、10.7 | 2.6、17 |
+| ㉔   | Stay の条件、ロビーへの戻り、絵の削除、2回目のゲーム(Property 31) | 10.2、10.3、10.5、10.6、10.7 | 3.8、18 |
 
 必須のテスト以外は、任意(`*`)にする。任意にするのは、6.4(AI が `whats_this` で答える)だけである。
 
@@ -541,13 +545,62 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
   - [ ] 9.8 チェックポイント(段階9)
     - `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build` がルートで通ること。実際の画面と、実際の Bedrock での確認は、所有者が行う
 
+- [ ] 10. 【段階10】プレイテスト 3: 部屋の流れ(自動スキップ、ゲーム中は入れない、もう1回)
+  - 背景: みんなで遊んで、(1)放置すると、人が Skip を押すまで進まない、(2)ゲーム中に新しい人が入れてしまう、(3)1つの部屋で1回しか遊べない、の3つを直す。requirements と design は、先に直した(別のコミット。要件 16、17、18、2.2、2.6、2.7、3.5、3.6、3.8、13.13、14.16、15.8。判断 36〜39。Property 29〜31)
+  - [x] 10.1 契約: `game_stay`、`game_in_progress`、`RoomSummary.inGame`、`GameView.stay`
+    - 触るファイル: `packages/core/src/messages.ts`(`GameStay`、`ErrorCode`、`RoomSummary`、`GameView`)、`error-text.ts`、`message-specs.ts`、`parser.ts`(`game_stay`、`room_list` の `inGame`、`game_state` の `stay`。`stay` がなければ空)、core の README の表、`room-service.ts`(`buildRoomList` が `inGame` を入れる。`game_stay` は `games.handle` へ渡す)、`game-service.ts`(`dispatch` に、仮の `game_stay` の分岐。何もせず捨てる)、テスト
+    - `GameView.stay` は、`toGameView` が `finished` の状態から作る(状態の `stay` は 10.2 で足すので、この時点では常に空)
+    - テスト: Property 17(新しいメッセージの往復と拒否)、`MESSAGE_SPECS` と README の一致
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
+    - _Requirements: 13.13、17.7_
+  - [x] 10.2 規則: `finished` の Stay と、ロビーへの戻り
+    - 触るファイル: `packages/core/src/game/types.ts`(`finished` の `stay`、`GameEvent` の `stay`)、`index.ts`(`reduceGame` の `finished`: `stay`、`left`。`shouldReturnToLobby`)、`view.ts`(`stay` を出す)、テスト
+    - 判断 38 の条件。同じ人の2回目は状態が変わらない。`lobby` と `playing` の `stay` は `wrong_phase`。`left` は `stay` から外して再判定
+    - テスト: Property 31(純関数。出来事の列。1人だけ Stay して残りが全員抜ける)
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
+    - _Requirements: 18.2〜18.5、18.7、14.16_
+  - [x] 10.3 `RoomStore.clearDrawings`
+    - 触るファイル: `packages/core/src/room-store.ts`、`memory-room-store.ts`、`backend/lambdas/src/dynamodb-room-store.ts`(`deleteDrawingsOf` を使う)、契約テスト(メモリと DynamoDB の偽物)
+    - `RoomStore` に足すと `DynamoDbRoomStore` が typecheck で落ちるので、同じコミットで直す(`updateGame` と同じやり方)。部屋がなくても失敗しない。ほかの部屋の絵は消さない
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
+    - _Requirements: 18.5、13.13_
+  - [x] 10.4 `RoomService`: ゲーム中は入れない
+    - 触るファイル: `packages/core/src/room-service.ts`(`joinRoom`)、テスト
+    - 判断 37。確認は、再参加の経路のあと、別の部屋から外す処理より前。部屋番号と一覧の `roomId` の両方で `game_in_progress`
+    - テスト: Property 30(部屋番号、`roomId`、すでにいる接続、別の部屋にいる接続、`lobby`、`finished`、`game` なしの古い部屋、断られたときに部屋と送信が変わらないこと)
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
+    - _Requirements: 2.6、17.1〜17.6、17.8、14.16_
+  - [x] 10.5 `GameService`: Stay、静かな `wrong_phase`、絵の削除、一覧の更新
+    - 触るファイル: `packages/core/src/game-service.ts`(`game_stay` の `dispatch`、`handle` が `game_skip` と `game_stay` の `wrong_phase` を送らない、`publish` の `clearDrawings` と `roomsChanged`)、既存のテスト(`game_skip` の `wrong_phase` を確かめているもの)、新しいテスト
+    - 判断 36〜38。`publish` は、`previous` と `state` の `phase` を比べる
+    - テスト: Property 29(サーバー側: 早い送信、重複、同時の2通、`reading` のまま止まった状態、遅れて届いた読み)、Property 31(`game_stay` から `lobby`、絵の削除、期限が同じ、2回目のゲーム)、Property 30(`roomsChanged`)。AI 司会者のテスト(ゲーム中は呼ばない。ロビーに戻ったあとは呼ぶ)が変わらず通ること
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
+    - _Requirements: 3.5、3.6、16.3、16.4、16.6、17.7、18.2〜18.7、14.16_
+  - [x] 10.6 local-server と Lambda の統合テスト
+    - 触るファイル: `apps/local-server/src/server.game.test.ts`、`backend/lambdas/src/handler.test.ts`
+    - 2人で1つのゲームを最後まで遊び(モードは `enabledModes` で固定)、Stay の2人でロビーに戻り、もう一度 Start して遊ぶ。ゲーム中の参加は `game_in_progress`。一覧の `inGame`。`game_skip` が45秒前は何も返さず、45秒後に進むこと(手動の時計)
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
+    - _Requirements: 14.10、14.16_
+  - [x] 10.7 画面: 自動スキップ、参加の拒否と一覧の表示、結果の画面の Stay と Leave
+    - **画面の設計を先に出し、承認を得てから実装する**(`implementation-workflow.md`)
+    - 触るファイル(予定): `apps/web/src/game/auto-skip.ts`(新規。予約と再送)、`components/game-panel.tsx`(Skip ボタンは、あきらめたときだけ。`finished` の帯)、`room-screen.tsx`、`room-list` の部品、`state/app-state.ts`(`game_state` が `finished` から `lobby` に変わったときの手元の掃除、`game_in_progress` のエラー)、`labels.ts`、`styles/*.css`、テスト
+    - テスト: Property 29(偽の時計)、参加を断られた表示、一覧の "In game"、Stay と Leave、`Waiting for others`
+    - _Requirements: 10.1、10.9、16.1、16.2、16.5、16.7、17.2、17.7、18.1、18.5、18.8、14.16_
+  - [x] 10.8 文書: `docs/judges.md`
+    - 触るファイル: `docs/judges.md`(英語)
+    - 45 秒で自動で進むこと(ボタンなし)、ゲーム中は入れず一覧に "In game" と出ること、ゲームのあとの Stay と Leave、部屋は作ってから約3時間で消えること
+    - 完了の確認: `npm.cmd run lint`(Prettier)
+    - _Requirements: 15.8_
+  - [ ] 10.9 チェックポイント(段階10)
+    - ※ 結果: `npm.cmd run lint`、`typecheck`、`test`(1422 件が成功、51 件はスキップ)、`build` が通った。実際の画面での確認(2つのタブで、放置、ゲーム中の参加、Stay と Leave)と、実際の DynamoDB での契約テスト(opt-in)は、所有者が行う。まだ確認されていないので、10.9 は [x] にしない
+    - `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build` がルートで通ること。実際の画面での確認(2つのタブで、放置、ゲーム中の参加、Stay と Leave)は、所有者が行う
 ## Notes
 
 - 各タスクは、1つ終えるごとに、チェックが通ってコミットできる大きさにしてある。コミットの手順は `.kiro/steering/git.md` に従う(チェックが通ったら、先に `tasks.md` でそのタスクを完了にして、変更を指定したファイルだけ `git add` してコミット。1行目は英語で `Task <番号>: <要約>`)
 - 画面のタスクでは、設計書を先に出して承認をもらってから実装する(`implementation-workflow.md`)。サーバー側のタスクも、同じ
 - モードは `game`(`GameData`)の中に持つ。段階1で足した `Room.roomMode` と DynamoDB の `roomMode` 属性は、タスク 2.0 で廃止する(書かない。読んでも無視する)
 - タスク番号は、削除したタスク(段階3〜5のボットの部分。4.5、5.4)の分が空いている。番号は変えない
-- 範囲外: 部屋の目的の変更、ゲームのやり直し、複数ラウンド制、AI による判定、常駐のタイマー、「ん」で終わると負けなどの細かい規則、部屋の一覧へのモードの表示
+- 範囲外: 部屋の目的の変更、複数ラウンド制、AI による判定、常駐のタイマー、「ん」で終わると負けなどの細かい規則、部屋の一覧へのモードの表示
 
 ## Task Dependency Graph
 
@@ -586,7 +639,13 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     { "id": 29, "tasks": ["9.3", "9.4"] },
     { "id": 30, "tasks": ["9.5", "9.6"] },
     { "id": 31, "tasks": ["9.7"] },
-    { "id": 32, "tasks": ["9.8"] }
+    { "id": 32, "tasks": ["9.8"] },
+    { "id": 33, "tasks": ["10.1"] },
+    { "id": 34, "tasks": ["10.2", "10.3", "10.4"] },
+    { "id": 35, "tasks": ["10.5"] },
+    { "id": 36, "tasks": ["10.6", "10.7"] },
+    { "id": 37, "tasks": ["10.8"] },
+    { "id": 38, "tasks": ["10.9"] }
   ]
 }
 ```

@@ -269,12 +269,11 @@ describe('GameService: AI 審査員(同点)', () => {
     const last = service.handle(conn(2), vote(ids[0]!)); // 審査員の答えを待っている
     await vi.waitFor(() => expect(slow.calls).toHaveLength(1));
     expect(await gameOf(store)).toMatchObject({ phase: 'playing', step: 'judging' });
-    // 待ち時間の前の skip は wrong_phase
+    // 待ち時間の前の skip は、状態を変えず、エラーも返さない
     ports.clear();
     await service.handle(conn(1), { type: 'game_skip', roomId: ROOM_ID });
-    expect(ports.messagesTo('c1').some((m) => m.type === 'error' && m.code === 'wrong_phase')).toBe(
-      true,
-    );
+    expect(ports.messagesTo('c1').some((m) => m.type === 'error')).toBe(false);
+    expect(await gameOf(store)).toMatchObject({ phase: 'playing', step: 'judging' });
     clock.advance(SKIP_AFTER_MS);
     await service.handle(conn(1), { type: 'game_skip', roomId: ROOM_ID });
     const skipped = await gameOf(store);

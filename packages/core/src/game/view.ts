@@ -192,6 +192,7 @@ export function toGameView(stored: GameData, humans: number): GameView {
     scores: null,
     reveal: null,
     skipAvailableAt: null,
+    stay: [],
     result: null,
   };
   switch (state.phase) {
@@ -202,6 +203,7 @@ export function toGameView(stored: GameData, humans: number): GameView {
         ...empty,
         mode: state.mode,
         prompt: state.prompt ?? null,
+        stay: identities(state.stay ?? []),
         ...finishedView(state.result, state.mode),
         result: {
           ...state.result,

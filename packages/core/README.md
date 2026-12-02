@@ -20,6 +20,7 @@ The message types live in `src/messages.ts`. When you add or change a message ty
 | RoomJoined        | Server→Client | type, roomId, roomCode, mode, you, participants           |
 | GameStart         | Client→Server | type, roomId                                              |
 | GameSkip          | Client→Server | type, roomId                                              |
+| GameStay          | Client→Server | type, roomId                                              |
 | CommentSubmit     | Client→Server | type, roomId, text                                        |
 | VoteSubmit        | Client→Server | type, roomId, drawingId                                   |
 | GameState         | Server→Client | type, roomId, view                                        |

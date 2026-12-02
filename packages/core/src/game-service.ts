@@ -16,6 +16,7 @@ import type {
   CommentSubmit,
   ErrorCode,
   GameSkip,
+  GameStay,
   GameStart,
   ParticipantIdentity,
   ServerMessage,
@@ -26,7 +27,7 @@ import type { ServicePorts } from './room-service.js';
 import type { AiSlotLimits, RoomStore } from './room-store.js';
 import type { ConnectionState, DrawingImage, Room } from './room-types.js';
 
-export type GameClientMessage = GameStart | GameSkip | CommentSubmit | VoteSubmit;
+export type GameClientMessage = GameStart | GameSkip | GameStay | CommentSubmit | VoteSubmit;
 
 export type GameServiceOptions = {
   store: RoomStore;
@@ -109,7 +110,10 @@ export class GameService {
         return result.state;
       }
       const error = await this.dispatch(state, message);
-      if (error !== null) await this.sendError(state.connectionId, error);
+      // game_skip と game_stay の wrong_phase は、重複や早い送信で普通に起きる(画面が自動で送る)。静かに捨てる
+      const quiet =
+        error === 'wrong_phase' && (message.type === 'game_skip' || message.type === 'game_stay');
+      if (error !== null && !quiet) await this.sendError(state.connectionId, error);
     } catch {
       await this.sendError(state.connectionId, 'internal_error');
     }
@@ -196,6 +200,18 @@ export class GameService {
           const by = this.keyOf(room, state.connectionId);
           if (by === null) return 'invalid_field';
           return { type: 'vote', by, drawingId: message.drawingId };
+        });
+        if (!applied.ok) return applied.error;
+        if (applied.changed)
+          await this.publish(applied.room, applied.state, applied.effects, applied.previous);
+        return null;
+      }
+      case 'game_stay': {
+        if (state.roomId !== message.roomId) return 'invalid_field';
+        const applied = await this.apply(message.roomId, (room) => {
+          const by = this.keyOf(room, state.connectionId);
+          if (by === null) return 'invalid_field';
+          return { type: 'stay', by, humans: humansOf(room).length };
         });
         if (!applied.ok) return applied.error;
         if (applied.changed)
@@ -344,9 +360,36 @@ export class GameService {
         }
       }
     }
+    await this.afterPhaseChange(room, previous, state);
     await this.sendSecret(room, previous, state);
     await this.runJudge(room, previous, state);
     await this.runReader(room, previous, state, image);
+  }
+  /**
+   * 場面(phase)が変わったときの後始末。
+   * - playing になった、または playing でなくなった: 部屋の一覧の inGame が変わるので、一覧の更新を頼む
+   * - finished から lobby に戻った(Stay): 前のゲームの絵を消す。失敗しても、ゲームは進める
+   */
+  private async afterPhaseChange(
+    room: Room,
+    previous: GameData | null,
+    state: GameData,
+  ): Promise<void> {
+    if (previous === null) return;
+    if (previous.phase === 'finished' && state.phase === 'lobby') {
+      try {
+        await this.store.clearDrawings(room.roomId);
+      } catch {
+        // 絵が残っても、次のゲームの規則は絵の ID で見るので壊れない
+      }
+    }
+    if ((previous.phase === 'playing') !== (state.phase === 'playing') && room.geohash !== null) {
+      try {
+        await this.ports.roomsChanged(room.geohash);
+      } catch {
+        // 一覧の更新の失敗で、ゲームを止めない
+      }
+    }
   }
   /**
    * picture_chain が reading に入ったとき(更新の前は、同じ Turn の reading でない)、AI に絵を1回だけ読ませ、

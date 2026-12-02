@@ -655,6 +655,57 @@ describe('createWsHandler with the AI word reader (picture_chain)', () => {
     expect(t.fake.to('conn-bbbb').filter((m) => m.type === 'ai_comment')).toHaveLength(0);
   });
 });
+describe('createWsHandler: the room flow (auto skip, no joining during a game, Stay)', () => {
+  it('drops an early or repeated game_skip quietly, refuses a new person while playing, lists inGame, and goes back to the lobby after two Stays', async () => {
+    const t = setup({ enabledModes: ['story'] });
+    await t.connect('conn-aaaa');
+    await t.send('conn-aaaa', { type: 'create_room', geohash: BASE });
+    const roomId = t.connections.states.get('conn-aaaa')?.roomId ?? '';
+    const code = await roomCodeOf(t, 'conn-aaaa');
+    await t.connect('conn-bbbb');
+    await t.send('conn-bbbb', { type: 'join_by_code', roomCode: code });
+    await t.send('conn-aaaa', { type: 'game_start', roomId });
+    const game = async () => (await t.store.getRoomById(roomId))?.game;
+    expect(await game()).toMatchObject({ phase: 'playing' });
+
+    // a new person is refused (by code and from the list), and the list says the room is in a game
+    await t.connect('conn-cccc');
+    await t.send('conn-cccc', { type: 'join_by_code', roomCode: code });
+    await t.send('conn-cccc', { type: 'join', roomId, geohash: BASE, roomCode: null });
+    const refused = t.fake.to('conn-cccc').flatMap((m) => (m.type === 'error' ? [m.code] : []));
+    expect(refused).toEqual(['game_in_progress', 'game_in_progress']);
+    expect((await t.store.getRoomById(roomId))?.participants).toHaveLength(2);
+    await t.send('conn-cccc', { type: 'join', roomId: null, geohash: BASE, roomCode: null });
+    const list = t.fake.to('conn-cccc').find((m) => m.type === 'room_list');
+    expect(list?.type === 'room_list' && list.rooms.map((r) => r.inGame)).toEqual([true]);
+
+    // an early game_skip and a repeated one do nothing and say nothing
+    t.fake.sent.length = 0;
+    await t.send('conn-bbbb', { type: 'game_skip', roomId });
+    t.clock.advance(45_000);
+    await Promise.all([
+      t.send('conn-aaaa', { type: 'game_skip', roomId }),
+      t.send('conn-bbbb', { type: 'game_skip', roomId }),
+    ]);
+    expect(await game()).toMatchObject({ phase: 'playing', cursor: 1 });
+    expect(t.fake.sent.some((s) => s.message.type === 'error')).toBe(false);
+
+    // finish the story by skipping, then Stay twice
+    for (let i = 0; i < 3; i += 1) {
+      t.clock.advance(45_000);
+      await t.send('conn-aaaa', { type: 'game_skip', roomId });
+    }
+    expect(await game()).toMatchObject({ phase: 'finished' });
+    await t.send('conn-aaaa', { type: 'game_stay', roomId });
+    expect(await game()).toMatchObject({ phase: 'finished' });
+    await t.send('conn-bbbb', { type: 'game_stay', roomId });
+    expect(await game()).toMatchObject({ phase: 'lobby', involved: [] });
+
+    // back in the lobby the room is joinable again
+    await t.send('conn-cccc', { type: 'join_by_code', roomCode: code });
+    expect((await t.store.getRoomById(roomId))?.participants).toHaveLength(3);
+  });
+});
 describe('createPorts', () => {
   const list: RoomList = { type: 'room_list', rooms: [] };
 

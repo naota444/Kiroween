@@ -15,4 +15,5 @@ export const ERROR_TEXT: Record<ErrorCode, string> = {
   wrong_phase: 'That action is not available right now.',
   invalid_word: 'That word cannot be used.',
   not_enough_players: 'Need 2 or more players to start.',
+  game_in_progress: 'A game is in progress. You can join when it ends.',
 };

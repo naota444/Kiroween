@@ -124,6 +124,7 @@ export class RoomService {
           return await this.handleDrawingSubmit(state, message);
         case 'game_start':
         case 'game_skip':
+        case 'game_stay':
         case 'comment_submit':
         case 'vote_submit':
           // GameService がない構成では、ゲームの操作は受け付けない
@@ -167,6 +168,7 @@ export class RoomService {
           geohash: room.geohash,
           participantCount: room.participants.length,
           sameHash: distance === 0,
+          inGame: room.game !== null && room.game.phase === 'playing',
         },
         distance,
       });
@@ -320,6 +322,12 @@ export class RoomService {
       const next = { connectionId, geohash, roomId: room.roomId };
       await this.sendJoinConfirmation(room, existing.identity, connectionId);
       return { state: next };
+    }
+
+    // ゲーム中(playing)は、新しい人は入れない(プレイテスト 3)。新しい人とは、部屋に同じ接続がいない人。
+    // 別の部屋から外す前に断るので、断られた人は、今の部屋に残る
+    if (room.game !== null && room.game.phase === 'playing' && existing === undefined) {
+      return { state: await this.fail(state, 'game_in_progress') };
     }
 
     if (room.participants.length >= this.maxParticipants && !existing) {
