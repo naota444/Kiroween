@@ -21,13 +21,13 @@ describe('roleOf', () => {
     expect(roleOf(view, who(KEYS[3]))).toBe('spectator');
     expect(roleOf(view, null)).toBe('spectator');
   });
-  it('段階3〜5の場面: voting は voter、guessing と word は answerer、drawing は drawer', () => {
+  it('段階3〜5の場面: voting は voter、guessing と naming は answerer、drawing は drawer', () => {
     const base = storyView(3, 0);
     const me = who(KEYS[0]);
     const withStep = (step: typeof base.step) => ({ ...base, step, actors: [me] });
     expect(roleOf(withStep('voting'), me)).toBe('voter');
     expect(roleOf(withStep('guessing'), me)).toBe('answerer');
-    expect(roleOf(withStep('word'), me)).toBe('answerer');
+    expect(roleOf(withStep('naming'), me)).toBe('answerer');
     expect(roleOf(withStep('drawing'), me)).toBe('drawer');
     expect(roleOf(withStep('turn'), me)).toBe('drawer');
   });

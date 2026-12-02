@@ -24,7 +24,10 @@ describe('ModeBanner', () => {
     expect(html).toContain(icon);
     expect(html).toContain(`mode-banner--${mode}`);
     expect(html).toContain(name.replace("'", '&#x27;'));
-    expect(html).toContain(rule);
+    // HTML では、引用符が文字参照になる
+    expect(html).toContain(
+      rule.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll("'", '&#x27;'),
+    );
     expect(html).toContain('role="note"');
   });
 

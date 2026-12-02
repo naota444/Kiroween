@@ -529,7 +529,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - `ENABLED_MODES.indexOf(...)` と乱数をやめ、`enabledModes: [...]`(local-server は `LocalServerOptions.enabledModes`、Lambda は `HandlerDeps` にテスト用の `enabledModes` を足す)で固定する。`picture_chain` の統合テストは、Mock の読みの列で、チェーン v3 を最後まで遊ぶ
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
     - _Requirements: 14.14、14.15_
-  - [ ] 9.6 画面: しりとりの進行、`reading` の待ち、`naming`、結果
+  - [x] 9.6 画面: しりとりの進行、`reading` の待ち、`naming`、結果
     - **画面の設計を先に出し、承認を得てから実装する**(`implementation-workflow.md`)
     - 触るファイル(予定): `apps/web/src/components/game-panel.tsx`、`room-screen.tsx`、`chain-result.tsx`、`answer-bar.tsx`(Intent の入力)、`labels.ts`、`state/app-state.ts`、古い word の部分(`sentWord` など)の削除、テスト
     - _Requirements: 7.2、7.3、7.8、7.11、10.9_

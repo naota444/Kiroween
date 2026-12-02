@@ -28,7 +28,7 @@ export function roleOf(view: GameView | null, you: ParticipantIdentity | null): 
     case 'voting':
       return 'voter';
     case 'guessing':
-    case 'word':
+    case 'naming':
       return 'answerer';
     default:
       return 'drawer';

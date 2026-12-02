@@ -1,5 +1,5 @@
 import { identityFromKey, toGameView } from '@doodle-nearby/core';
-import type { GameData, GameView, ParticipantIdentity } from '@doodle-nearby/core';
+import type { ChainResult, GameData, GameView, ParticipantIdentity } from '@doodle-nearby/core';
 
 export const KEYS = ['red:cat', 'blue:dog', 'green:fox', 'yellow:owl'] as const;
 
@@ -147,15 +147,15 @@ export function finishedWhatsThisView(scores: number[]): GameView {
 }
 
 /**
- * picture_chain が playing。drawings は描かれた絵の drawingId、words は送られた言葉(GameView には出ない)。
- * step は word か draw。番の人は、order[cursor % n]
+ * picture_chain が playing。drawings は描かれた絵の drawingId、readings は AI の読み(GameView には出ない)。
+ * step は drawing、reading、naming。drawing と reading の番の人は order[cursor % n]、naming は Turn の絵を描いた人
  */
 export function chainView(
   n: number,
   cursor: number,
-  step: 'draw' | 'word',
+  step: 'drawing' | 'reading' | 'naming',
   drawings: (string | null)[],
-  words: string[] = [],
+  readings: string[] = [],
 ): GameView {
   const order = KEYS.slice(0, n) as unknown as string[];
   return toGameView(
@@ -168,30 +168,43 @@ export function chainView(
       mode: 'picture_chain',
       cursor,
       step,
+      limit: n * 2,
+      left: [],
       drawings,
-      words,
-    } as unknown as GameData, // 古い形(チェーン v3 より前)。toGameView が finished に読み替える。9.6 で作り直す
+      drawers: drawings.map((d, i) => (d === null ? null : (order[i % n] as string))),
+      candidates: drawings.map((_, i) =>
+        readings[i] === undefined ? null : [readings[i] as string],
+      ),
+      readings: drawings.map((_, i) => readings[i] ?? null),
+      linkedFrom: drawings.map(() => null),
+      intents: drawings.map(() => null),
+      end: step === 'naming' ? { reason: 'limit', turn: drawings.length - 1 } : null,
+    },
     n,
   );
 }
-/** picture_chain が finished。links は、隣どうしの言葉がつながったか(words.length - 1 個) */
-export function finishedChainView(
-  drawings: (string | null)[],
-  words: string[],
-  links: boolean[],
-): GameView {
+
+/** picture_chain が finished。結果(chain)をそのまま渡す */
+export function finishedChainView(chain: ChainResult): GameView {
   return toGameView(
     {
       phase: 'finished',
       mode: 'picture_chain',
       version: 9,
-      involved: [...KEYS].slice(0, drawings.length),
-      result: { winners: [], scores: null, tally: null, panels: drawings, words, links },
+      involved: [...KEYS].slice(0, Math.max(2, chain.turns.length)),
+      result: {
+        winners: [],
+        scores: null,
+        tally: null,
+        panels: chain.turns.map((t) => t.drawingId),
+        words: null,
+        links: null,
+        chain,
+      },
     },
-    drawings.length,
+    chain.turns.length,
   );
 }
-
 /** theme_contest が審査の場面(n 人。互いに票が割れて、人 0 と人 1 の絵が同点) */
 export function judgingView(n = 2, prompt = 'a cat'): GameView {
   const order = KEYS.slice(0, n) as unknown as string[];

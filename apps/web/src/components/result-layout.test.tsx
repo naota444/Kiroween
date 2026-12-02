@@ -71,17 +71,21 @@ describe('ResultLayout', () => {
     expectSummaryFirst(html, 'The Three Little Pigs', 'story-result__panels');
   });
 
-  it('picture_chain: Links: n / m が要約、絵と言葉の並びが中身', () => {
+  it('picture_chain: Turn の数と終わった理由が要約、Turn のカードの並びが中身', () => {
+    const base = { linkedFrom: null, candidates: ['cat'], linked: null };
     const html = renderToString(
       <ChainResult
-        panels={[
-          { drawingId: 'a', label: null, word: 'cat' },
-          { drawingId: 'b', label: null, word: 'tiger' },
-        ]}
+        chain={{
+          turns: [
+            { drawingId: 'a', drawer: KEYS[0], intent: 'a cat', reading: 'cat', ...base },
+            { drawingId: 'b', drawer: KEYS[1], intent: null, reading: 'tiger', ...base },
+          ],
+          end: { reason: 'limit', turn: 1 },
+          unread: 0,
+        }}
         images={{ a: 'AAAA', b: 'AAAA' }}
-        links={[true]}
       />,
     );
-    expectSummaryFirst(html, 'Links: 1 / 1', 'chain-result__list');
+    expectSummaryFirst(html, '2 turns', 'chain-result__list');
   });
 });

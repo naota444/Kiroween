@@ -93,39 +93,31 @@ export function RoomScreen({
   const clock = useNow(now, 500);
   // 自動で拡大する絵(閉じられる)
   // whats_this: 推測の場面の絵(ラウンドごとに1回)
-  // picture_chain: 前の Turn の絵。番の人だけが、Turn ごとに1回(word の場面と draw の場面で同じ絵)
-  const inChainTurn =
-    game !== null &&
-    game.mode === 'picture_chain' &&
-    game.phase === 'playing' &&
-    (role === 'answerer' || role === 'drawer');
+  // picture_chain: 描く人には、前の絵(前が飛ばされたなら、その前の絵)。Intent を送る人には、自分の絵。
+  // どちらも、本人にだけ、Turn ごとに1回
+  const chainPlaying = game !== null && game.mode === 'picture_chain' && game.phase === 'playing';
+  const chainKey =
+    chainPlaying && role === 'drawer'
+      ? `c${game.round}`
+      : chainPlaying && role === 'answerer'
+        ? `n${game.round}`
+        : null;
   const guessKey =
     role === 'answerer' && game !== null && game.mode === 'whats_this' && game.step === 'guessing'
       ? `w${game.round}`
-      : inChainTurn
-        ? `c${game.round}`
-        : null;
+      : chainKey;
   const guessDrawingId =
     game === null
       ? null
       : game.mode === 'picture_chain'
-        ? (game.panels[game.round - 2]?.drawingId ?? null)
+        ? role === 'answerer'
+          ? (game.panels[game.round - 1]?.drawingId ?? null)
+          : ([...game.panels.slice(0, game.round - 1)].reverse().find((p) => p.drawingId !== null)
+              ?.drawingId ?? null)
         : (game.panels[0]?.drawingId ?? null);
   useEffect(() => {
     if (guessKey !== null && guessDrawingId !== null) setEnlargedId(guessDrawingId);
   }, [guessKey, guessDrawingId]);
-  // picture_chain: 自分が送った言葉を手元に覚える(ほかの人には送られない)。
-  // 断られたら捨てる。次の Turn の word の場面、ゲームの終わりでも捨てる
-  const [sentWord, setSentWord] = useState<string | null>(null);
-  const chainPlaying = game !== null && game.mode === 'picture_chain' && game.phase === 'playing';
-  const chainStep = chainPlaying ? game.step : null;
-  const chainRound = chainPlaying ? game.round : null;
-  useEffect(() => {
-    if (answerError !== null) setSentWord(null);
-  }, [answerError]);
-  useEffect(() => {
-    if (!chainPlaying || chainStep === 'word') setSentWord(null);
-  }, [chainPlaying, chainStep, chainRound]);
   // story: 描く人には、前のコマの絵を自動で拡大する(閉じられる。コマごとに1回)。前が飛ばされたなら、その前の絵
   const storyPreviousId =
     role === 'drawer' && game !== null && game.mode === 'story' && game.phase === 'playing'
@@ -167,7 +159,10 @@ export function RoomScreen({
     game !== null &&
     game.phase === 'finished' &&
     (game.mode === 'theme_contest' || game.mode === 'find_the_one');
-  const showChain = game !== null && game.phase === 'finished' && game.mode === 'picture_chain';
+  const chainResult =
+    game !== null && game.phase === 'finished' && game.mode === 'picture_chain'
+      ? (game.result?.chain ?? null)
+      : null;
   const showScores = game !== null && game.phase === 'finished' && game.mode === 'whats_this';
   // 前のラウンドの答え(次のラウンドの描く場面の間、出しておく)
   const reveal = game !== null && game.phase === 'playing' ? game.reveal : null;
@@ -219,12 +214,10 @@ export function RoomScreen({
           <AiComment comment={comment} />
           {showStory ? (
             <StoryResult game={game} drawings={drawings} />
-          ) : showChain ? (
+          ) : chainResult !== null ? (
             <ChainResult
-              panels={game.panels}
+              chain={chainResult}
               images={Object.fromEntries(drawings.map((d) => [d.drawingId, d.imageData]))}
-              order={game.order}
-              links={game.result?.links ?? []}
             />
           ) : showScores ? (
             <ScoresResult
@@ -290,8 +283,6 @@ export function RoomScreen({
           secretWord={secretWord}
           {...(now === undefined ? {} : { now })}
           answerError={answerError}
-          sentWord={sentWord}
-          onWordSent={setSentWord}
         />
       </section>
     </div>
