@@ -469,7 +469,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - テスト: Property 5(自分の絵への票を数える)。2人がそれぞれ自分に入れると同点で `judging`、2人が同じ絵に入れるとその持ち主が勝つ
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
     - _Requirements: 5.4, 5.5, 14.13_
-  - [ ] 8.2 モードごとに必要な人数を持たせる(`whats_this` は3人以上)
+  - [x] 8.2 モードごとに必要な人数を持たせる(`whats_this` は3人以上)
     - 触るファイル: `packages/core/src/room-modes.ts`(`MODE_MIN_HUMANS`、`eligibleModes`)、`game/index.ts`(`start` で、人の数で選べるモードだけから選ぶ。残りがなければ `not_enough_players`)、テスト(`room-modes.test.ts`、`reduce.test.ts`、2人で `whats_this` を遊ぶ前提のテストは3人に直す)
     - `MIN_HUMANS` は 2 のまま。途中で2人になった `whats_this` は続ける(今の `whatsThisLeft` の動き。テストで固定する)
     - テスト: Property 25(2人では `whats_this` が選ばれず3つが等確率、3人以上では4つ、`MIN_HUMANS` は `MODE_MIN_HUMANS` の最小値、選べるモードがないと `not_enough_players`)。Property 20(3人の `whats_this` が最後まで進む、1人が抜けて2人で最後まで進む)

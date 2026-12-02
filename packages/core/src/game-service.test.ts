@@ -107,11 +107,11 @@ describe('GameService: game_start', () => {
     }
   });
 
-  it('モードの決定: 乱数を動かすと5つのモードが選ばれ、決めたあとは変わらない', async () => {
+  it('モードの決定: 乱数を動かすと5つのモードが選ばれ、決めたあとは変わらない(3人。whats_this は3人以上)', async () => {
     const seen: string[] = [];
     for (const [i, mode] of ROOM_MODES.entries()) {
       const { store, service } = await setup({
-        humans: 2,
+        humans: 3,
         random: () => (i + 0.5) / ROOM_MODES.length,
         enabledModes: ROOM_MODES,
       });

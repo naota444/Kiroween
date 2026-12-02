@@ -97,20 +97,41 @@ describe('reduceGame: start', () => {
 });
 
 describe('reduceGame: start でのモードの決定', () => {
-  const sweep = (steps = 500) => {
+  const sweep = (steps: number, humans?: number) => {
     const counts = new Map<string, number>();
     for (let k = 0; k < steps; k += 1) {
       const ctx = makeCtx({ random: randomStartingWith(k / steps), enabledModes: ALL_MODES });
-      const mode = decideStartMode(ctx);
-      counts.set(mode, (counts.get(mode) ?? 0) + 1);
+      const mode = decideStartMode(ctx, humans);
+      if (mode !== null) counts.set(mode, (counts.get(mode) ?? 0) + 1);
     }
     return counts;
   };
-
-  it('乱数を動かすと、5つが同じ数ずつ選ばれる', () => {
+  it('人数で絞らなければ、乱数を動かすと5つが同じ数ずつ選ばれる', () => {
     const counts = sweep(500);
     expect(counts.size).toBe(5);
     for (const mode of ROOM_MODES) expect(counts.get(mode)).toBe(100);
+  });
+  // Feature: room-modes, Property 25: モードは人の数で選べるものからだけ選ばれる(プレイテスト 2)
+  it('人が2人なら whats_this は選ばれず、残りが同じ数ずつ選ばれる。3人以上なら全部', () => {
+    const two = sweep(400, 2);
+    expect(two.has('whats_this')).toBe(false);
+    expect(two.size).toBe(4);
+    for (const count of two.values()) expect(count).toBe(100);
+    for (const humans of [3, 8]) {
+      const many = sweep(500, humans);
+      expect(many.size).toBe(5);
+      for (const count of many.values()) expect(count).toBe(100);
+    }
+  });
+
+  it('選べるモードがなければ、start は not_enough_players で、状態は変わらない', () => {
+    const ctx = makeCtx({ enabledModes: ['whats_this'] });
+    expect(reduceGame(LOBBY, { type: 'start', players: keys(2) }, ctx)).toEqual({
+      ok: false,
+      error: 'not_enough_players',
+    });
+    const ok = okState(reduceGame(LOBBY, { type: 'start', players: keys(3) }, ctx));
+    expect(ok.phase === 'playing' && ok.mode).toBe('whats_this');
   });
 
   it('決めたモードが playing の状態に入る(乱数で選ぶ)', () => {

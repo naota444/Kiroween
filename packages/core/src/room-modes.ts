@@ -14,8 +14,24 @@ export const COMMENT_INTERVAL_MS = 2_000;
 export const SKIP_AFTER_MS = 45_000;
 export const PANEL_LABELS = ['Beginning', 'Middle', 'Twist', 'Ending'] as const;
 
-/** Start に必要な人の参加者数。ボットは数えない。すべてのモードで同じ */
+/** Start に必要な人の参加者数。ボットは数えない。MODE_MIN_HUMANS の最小値と同じ */
 export const MIN_HUMANS = 2;
+/**
+ * モードごとに、Start で選べる人の参加者数の下限(プレイテスト 2)。
+ * whats_this は 3(2人では答える人が1人しかおらず、当てる競争にならないため)。ほかは 2。
+ * 下限は Start のときだけに使う(途中で人が減っても、ゲームは続ける)
+ */
+export const MODE_MIN_HUMANS: Readonly<Record<RoomMode, number>> = {
+  theme_contest: 2,
+  picture_chain: 2,
+  whats_this: 3,
+  story: 2,
+  find_the_one: 2,
+};
+/** enabled のうち、人が humans 人のときに Start で選べるモード(順番は enabled のまま) */
+export function eligibleModes(enabled: readonly RoomMode[], humans: number): RoomMode[] {
+  return enabled.filter((mode) => MODE_MIN_HUMANS[mode] <= humans);
+}
 
 /**
  * Start で選ぶモード。モードを必ず1つ以上入れる。

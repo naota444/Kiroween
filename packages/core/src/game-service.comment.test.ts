@@ -184,9 +184,9 @@ describe('GameService: whats_this の答え', () => {
     expect(refused).toHaveLength(1);
   });
 
-  it('全ラウンドが終わると finished になり、点数が結果に出る', async () => {
-    const env = await setup('whats_this', 2);
-    for (let round = 0; round < 2; round += 1) {
+  it('全ラウンドが終わると finished になり、点数が結果に出る(3人。whats_this は3人以上)', async () => {
+    const env = await setup('whats_this', 3);
+    for (let round = 0; round < 3; round += 1) {
       const drawer = await env.actor();
       await env.draw(drawer);
       const g = (await env.game()) as Extract<GameData, { phase: 'playing'; mode: 'whats_this' }>;
@@ -197,7 +197,12 @@ describe('GameService: whats_this の答え', () => {
     const final = await env.game();
     expect(final.phase).toBe('finished');
     expect(final.phase === 'finished' && final.result.scores).toBeTruthy();
-    expect(final.phase === 'finished' && final.result.winners).toHaveLength(2);
+    // 3ラウンドとも正解で、毎回、正解者と出題者が +1(合計 6 点)
+    const total =
+      final.phase === 'finished'
+        ? Object.values(final.result.scores ?? {}).reduce((a, b) => a + b, 0)
+        : 0;
+    expect(total).toBe(6);
   });
 });
 
@@ -235,7 +240,7 @@ describe('GameService: whats_this の答えの correct', () => {
     expect(added(env.ports.sent.map((s) => s.message))).toEqual([]);
   });
   it('スキップで終わったラウンドには、correct: true の答えがない。得点も動かない', async () => {
-    const env = await guessing(2);
+    const env = await guessing(3);
     const guesser = env.guessers[0]!;
     env.ports.clear();
     await env.say(guesser, 'zzzzz');
@@ -246,12 +251,12 @@ describe('GameService: whats_this の答えの correct', () => {
     expect(sent.every((m) => !m.correct)).toBe(true);
     const after = (await env.game()) as WhatsThis;
     expect(after.round).toBe(2);
-    expect(Object.values(after.scores)).toEqual([0, 0]);
+    expect(Object.values(after.scores)).toEqual([0, 0, 0]);
   });
   it('最後のラウンドの勝った答えも correct: true で届き、そのあと finished になる。得点は今までどおり', async () => {
-    const env = await setup('whats_this', 2);
+    const env = await setup('whats_this', 3);
     const wins: boolean[] = [];
-    for (let round = 0; round < 2; round += 1) {
+    for (let round = 0; round < 3; round += 1) {
       const drawer = await env.actor();
       await env.draw(drawer);
       const g = (await env.game()) as WhatsThis;
@@ -261,11 +266,13 @@ describe('GameService: whats_this の答えの correct', () => {
       await env.say(guesser, g.secretWord);
       wins.push(...added(env.ports.messagesTo(drawer.state.connectionId)).map((m) => m.correct));
     }
-    expect(wins).toEqual([true, true]);
+    expect(wins).toEqual([true, true, true]);
     const final = await env.game();
-    expect(final.phase === 'finished' && Object.values(final.result.scores ?? {}).sort()).toEqual([
-      2, 2,
-    ]);
+    const total =
+      final.phase === 'finished'
+        ? Object.values(final.result.scores ?? {}).reduce((a, b) => a + b, 0)
+        : 0;
+    expect(total).toBe(6);
   });
 });
 describe('GameService: Comment の制限(要件 8)', () => {

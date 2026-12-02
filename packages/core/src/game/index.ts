@@ -1,4 +1,10 @@
-import { MIN_HUMANS, SKIP_AFTER_MS, pickRoomMode, type RoomMode } from '../room-modes.js';
+import {
+  MIN_HUMANS,
+  SKIP_AFTER_MS,
+  eligibleModes,
+  pickRoomMode,
+  type RoomMode,
+} from '../room-modes.js';
 import {
   drawAndVoteDrawing,
   drawAndVoteJudgeFailed,
@@ -38,9 +44,13 @@ function shuffle<T>(items: readonly T[], random: () => number): T[] {
   return out;
 }
 
-/** Start で決まるモードを選ぶ。5つから(段階の途中は enabledModes から)等確率で1つ */
-export function decideStartMode(ctx: GameContext): RoomMode {
-  return pickRoomMode(ctx.random, ctx.enabledModes);
+/**
+ * Start で決まるモードを選ぶ。ctx.enabledModes のうち、人が humans 人で選べるもの(MODE_MIN_HUMANS)から
+ * 等確率で1つ。選べるモードがなければ null。humans を省略すると、人数で絞らない
+ */
+export function decideStartMode(ctx: GameContext, humans?: number): RoomMode | null {
+  const modes = humans === undefined ? ctx.enabledModes : eligibleModes(ctx.enabledModes, humans);
+  return modes.length === 0 ? null : pickRoomMode(ctx.random, modes);
 }
 /**
  * モードごとの最初の状態。5つのモードすべてが規則を持つ。ただし、
@@ -68,7 +78,9 @@ function start(
   if (state.phase !== 'lobby') return { ok: false, error: 'wrong_phase' };
   // players は人の参加者だけ(ボットを除く)。人が MIN_HUMANS 未満なら、始めない
   if (event.players.length < MIN_HUMANS) return { ok: false, error: 'not_enough_players' };
-  const mode = decideStartMode(ctx);
+  // 人の数で選べるモードだけから選ぶ(whats_this は3人以上。プレイテスト 2)
+  const mode = decideStartMode(ctx, event.players.length);
+  if (mode === null) return { ok: false, error: 'not_enough_players' };
   const order = shuffle(event.players, ctx.random);
   return {
     ok: true,
