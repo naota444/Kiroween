@@ -533,7 +533,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - **画面の設計を先に出し、承認を得てから実装する**(`implementation-workflow.md`)
     - 触るファイル(予定): `apps/web/src/components/game-panel.tsx`、`room-screen.tsx`、`chain-result.tsx`、`answer-bar.tsx`(Intent の入力)、`labels.ts`、`state/app-state.ts`、古い word の部分(`sentWord` など)の削除、テスト
     - _Requirements: 7.2、7.3、7.8、7.11、10.9_
-  - [ ] 9.7 文書: `docs/judges.md` と、バナーの1行ルール
+  - [x] 9.7 文書: `docs/judges.md` と、バナーの1行ルール
     - 触るファイル: `docs/judges.md`(英語)、`apps/web/src/labels.ts`(`modes.picture_chain.rule`。画面のタスクと同じコミットでもよい)
     - 新しい遊び方(絵だけを描く、AI が絵を単語として読む、つながらない・同じ単語で終わる、終わったあとに描いたつもりを送る)。結果の見方。AI が使えないときの扱い
     - 完了の確認: `npm.cmd run lint`(Prettier)
