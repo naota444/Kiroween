@@ -486,7 +486,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 触るファイル(予定): `apps/web/src/components/room-screen.tsx`(自分の絵にも投票ボタンを出す。投票の場面の配分。結果の画面の要約と中身)、`vote-result.tsx`、`scores-result.tsx`、`story-result.tsx`、`chain-result.tsx`、`styles/room.css`、`styles/game.css`、テスト
     - PC とスマホの縦画面で確認する(所有者)
     - _Requirements: 5.4, 10.8, 10.9, 14.13_
-  - [ ] 8.5 `docs/judges.md` を直す
+  - [x] 8.5 `docs/judges.md` を直す
     - 触るファイル: `docs/judges.md`(英語)
     - 自分の絵にも投票できること、`whats_this` は3人以上で遊ぶこと(2人では選ばれない)、`story` のお題の例、結果の画面で勝者が一番上に出ること
     - 完了の確認: `npm.cmd run lint`(Prettier)
