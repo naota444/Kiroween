@@ -492,6 +492,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd run lint`(Prettier)
     - _Requirements: 15.3_
   - [ ] 8.6 チェックポイント(段階8)
+    - ※ 結果: `npm.cmd run lint`、`typecheck`、`test`(1335 件が成功、49 件はスキップ)、`build` が通った。PC とスマホの縦画面での見た目の確認は、所有者が行う。まだ確認されていないので、8.6 は [x] にしない
     - `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build` がルートで通ること。PC とスマホの縦画面での確認は、所有者が行う
 
 ## Notes
