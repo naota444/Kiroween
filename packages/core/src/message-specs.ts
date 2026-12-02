@@ -145,7 +145,7 @@ const SPEC_BY_WIRE_TYPE = {
     typeName: 'CommentAdded',
     wireType: 'comment_added',
     direction: 'Server→Client',
-    fields: ['type', 'roomId', 'commentId', 'drawingId', 'sender', 'text'],
+    fields: ['type', 'roomId', 'commentId', 'drawingId', 'sender', 'text', 'correct'],
   },
 } satisfies Record<ClientMessage['type'] | ServerMessage['type'], MessageSpec>;
 

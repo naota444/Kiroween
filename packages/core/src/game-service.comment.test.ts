@@ -201,6 +201,73 @@ describe('GameService: whats_this の答え', () => {
   });
 });
 
+// Feature: room-modes, Property 23 (a): 答えの一覧のための comment_added.correct(プレイテスト 1)
+describe('GameService: whats_this の答えの correct', () => {
+  type WhatsThis = Extract<GameData, { phase: 'playing'; mode: 'whats_this' }>;
+  it('間違いは correct: false、勝った答えだけ correct: true で全員に届く。勝った答えは game_state の前', async () => {
+    const env = await guessing(3);
+    const g = (await env.game()) as WhatsThis;
+    const [a, b] = env.guessers as [Client, Client];
+    env.ports.clear();
+    await env.say(a, 'zzzzz');
+    await env.say(b, g.secretWord);
+    for (const c of env.clients) {
+      const inbox = env.ports.messagesTo(c.state.connectionId);
+      expect(added(inbox).map((m) => [m.text, m.correct])).toEqual([
+        ['zzzzz', false],
+        [g.secretWord, true],
+      ]);
+      // 勝った答えは、ラウンドが進んだ game_state より先に届く(画面が、前のラウンドの一覧に入れられるように)
+      const winIndex = inbox.findIndex((m) => m.type === 'comment_added' && m.correct);
+      const nextRound = inbox.findIndex((m) => m.type === 'game_state' && m.view.round === 2);
+      expect(winIndex).toBeGreaterThanOrEqual(0);
+      expect(winIndex).toBeLessThan(nextRound);
+    }
+  });
+  it('勝った答えのあとに届いた答えは wrong_phase で、comment_added は送られない', async () => {
+    const env = await guessing(3);
+    const g = (await env.game()) as WhatsThis;
+    const [a, b] = env.guessers as [Client, Client];
+    await env.say(a, g.secretWord);
+    env.ports.clear();
+    await env.say(b, g.secretWord);
+    expect(errors(env.ports.messagesTo(b.state.connectionId))).toEqual(['wrong_phase']);
+    expect(added(env.ports.sent.map((s) => s.message))).toEqual([]);
+  });
+  it('スキップで終わったラウンドには、correct: true の答えがない。得点も動かない', async () => {
+    const env = await guessing(2);
+    const guesser = env.guessers[0]!;
+    env.ports.clear();
+    await env.say(guesser, 'zzzzz');
+    env.clock.advance(45_000);
+    await env.service.handle(guesser.state, { type: 'game_skip', roomId: ROOM_ID });
+    const sent = added(env.ports.sent.map((s) => s.message));
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent.every((m) => !m.correct)).toBe(true);
+    const after = (await env.game()) as WhatsThis;
+    expect(after.round).toBe(2);
+    expect(Object.values(after.scores)).toEqual([0, 0]);
+  });
+  it('最後のラウンドの勝った答えも correct: true で届き、そのあと finished になる。得点は今までどおり', async () => {
+    const env = await setup('whats_this', 2);
+    const wins: boolean[] = [];
+    for (let round = 0; round < 2; round += 1) {
+      const drawer = await env.actor();
+      await env.draw(drawer);
+      const g = (await env.game()) as WhatsThis;
+      const guesser = env.clients.find((c) => c !== drawer)!;
+      env.clock.advance(COMMENT_INTERVAL_MS);
+      env.ports.clear();
+      await env.say(guesser, g.secretWord);
+      wins.push(...added(env.ports.messagesTo(drawer.state.connectionId)).map((m) => m.correct));
+    }
+    expect(wins).toEqual([true, true]);
+    const final = await env.game();
+    expect(final.phase === 'finished' && Object.values(final.result.scores ?? {}).sort()).toEqual([
+      2, 2,
+    ]);
+  });
+});
 describe('GameService: Comment の制限(要件 8)', () => {
   it('2秒より前は rate_limited で、記録は更新しない。2秒ちょうどなら受け付ける', async () => {
     const env = await guessing(3);

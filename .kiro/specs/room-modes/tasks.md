@@ -437,7 +437,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - **PR の説明に、ステアリングの変更を書く**
     - 完了の確認: `npm.cmd run lint`(Prettier)
     - _Requirements: 15.5, 15.6_
-  - [ ] 7.4 `comment_added.correct` を足す(契約。3人のレビュー対象)
+  - [x] 7.4 `comment_added.correct` を足す(契約。3人のレビュー対象)
     - 触るファイル: `packages/core/src/messages.ts`、`parser.ts`(`correct` がなければ `false`)、`message-specs.ts`、`packages/core/README.md` の表、`game-service.ts`(`comment` で、`applied.changed` を `correct` に使う。正解の `comment_added` は `game_state` の前に送る)、テスト
     - 得点、20 文字、2 秒、禁止語、秘密の扱いは変えない
     - テスト: パーサーの往復(`correct` あり、なし)。`GameService`: 間違いは `correct: false`、勝った答えだけ `correct: true`、正解のあとに届いた答えは `wrong_phase` で `comment_added` なし、スキップで終わったラウンドに `correct: true` はない(Property 23 の (a))。Property 12 のテストが通ること

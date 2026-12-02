@@ -183,6 +183,8 @@ export type CommentAdded = {
   drawingId: string;
   sender: ParticipantIdentity;
   text: string;
+  /** whats_this: そのラウンドで勝った答え(最初の正解)だけ真。古いサーバーのものは false として読む */
+  correct: boolean;
 };
 export type ServerMessage =
   | RoomList

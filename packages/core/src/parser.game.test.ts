@@ -33,6 +33,16 @@ const validServer: Record<string, unknown>[] = [
     drawingId: 'd1',
     sender,
     text: 'かわいい',
+    correct: false,
+  },
+  {
+    type: 'comment_added',
+    roomId: 'r1',
+    commentId: 'c2',
+    drawingId: 'd1',
+    sender,
+    text: 'cat',
+    correct: true,
   },
   { type: 'room_created', roomId: 'r1', roomCode: '0427', mode: 'whats_this' },
   { type: 'room_created', roomId: 'r1', roomCode: '0427', mode: null },
@@ -145,6 +155,24 @@ describe('ゲーム用メッセージ(例)', () => {
     expect(c).toEqual({ ok: true, value: { type: 'game_start', roomId: 'r1' } });
   });
 
+  it('comment_added の correct: ないものは false として読む(古いサーバー)。真偽値以外は invalid_field', () => {
+    const base = {
+      type: 'comment_added',
+      roomId: 'r1',
+      commentId: 'c1',
+      drawingId: 'd1',
+      sender: { color: 'red', icon: 'cat' },
+      text: 'cat',
+    };
+    expect(parseServerMessage(JSON.stringify(base))).toEqual({
+      ok: true,
+      value: { ...base, correct: false },
+    });
+    for (const correct of ['true', 1, null, {}]) {
+      const r = parseServerMessage(JSON.stringify({ ...base, correct }));
+      expect(r.ok === false && r.error.code).toBe('invalid_field');
+    }
+  });
   it('新しいエラーコードを error メッセージで受理する', () => {
     for (const code of [
       'rate_limited',
@@ -215,6 +243,7 @@ describe('Property 17: ゲーム用メッセージのラウンドトリップ', 
         drawingId: id,
         sender: identity,
         text: fc.string({ minLength: 1, maxLength: COMMENT_MAX_CHARS }),
+        correct: fc.boolean(),
       }),
     ],
   ];

@@ -405,6 +405,7 @@ describe('whats_this の答え', () => {
       drawingId: 'd1',
       sender: { color: 'blue', icon: 'dog' },
       text,
+      correct: false,
     }) as const;
   it('comment_added は、受け取った時刻と通し番号を付けて、順に積む。同じ commentId は無視する', () => {
     const s = apply(
