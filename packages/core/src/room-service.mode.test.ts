@@ -139,11 +139,10 @@ describe('RoomService: モードは Start で決まる(作成時には決まら�
       geohash: 'xn76cy',
       roomCode: null,
     });
-    expect(find(ports.messagesTo('c2'), 'room_joined')?.mode).toBe('story');
-    expect(find(ports.messagesTo('c2'), 'game_state')?.view).toMatchObject({
-      mode: 'story',
-      phase: 'playing',
-    });
+    // playing の部屋には、新しい人は入れない(プレイテスト 3)。room_joined も game_state も届かない
+    expect(find(ports.messagesTo('c2'), 'room_joined')).toBeUndefined();
+    expect(find(ports.messagesTo('c2'), 'game_state')).toBeUndefined();
+    expect(find(ports.messagesTo('c2'), 'error')?.code).toBe('game_in_progress');
 
     const finished: GameData = {
       phase: 'finished',
@@ -314,8 +313,9 @@ describe('RoomService: 人の数 humans(ボットは数えない)', () => {
       geohash: 'xn76cy',
       roomCode: null,
     });
+    // 入れないので、だれにも game_state は届かない(断られた人にはエラーだけ)
     expect(states(ports, 'c1')).toEqual([]);
-    expect(states(ports, 'c2')).toHaveLength(1);
+    expect(states(ports, 'c2')).toEqual([]);
   });
 });
 describe('RoomService: 古い部屋(game がない)', () => {

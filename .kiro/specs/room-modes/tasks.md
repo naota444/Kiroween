@@ -564,7 +564,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - `RoomStore` に足すと `DynamoDbRoomStore` が typecheck で落ちるので、同じコミットで直す(`updateGame` と同じやり方)。部屋がなくても失敗しない。ほかの部屋の絵は消さない
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
     - _Requirements: 18.5、13.13_
-  - [ ] 10.4 `RoomService`: ゲーム中は入れない
+  - [x] 10.4 `RoomService`: ゲーム中は入れない
     - 触るファイル: `packages/core/src/room-service.ts`(`joinRoom`)、テスト
     - 判断 37。確認は、再参加の経路のあと、別の部屋から外す処理より前。部屋番号と一覧の `roomId` の両方で `game_in_progress`
     - テスト: Property 30(部屋番号、`roomId`、すでにいる接続、別の部屋にいる接続、`lobby`、`finished`、`game` なしの古い部屋、断られたときに部屋と送信が変わらないこと)

@@ -190,18 +190,19 @@ describe('RoomService + GameService: 絵の門番(要件 3.2)', () => {
     expect((await env.store.listDrawings(roomId)).map((d) => d.drawingId)).toEqual([drawingId]);
   });
 
-  it('途中参加の人は Spectator: 入室時に game_state が届き、絵は wrong_phase', async () => {
+  it('playing の部屋には、新しい人は入れない: game_in_progress で、部屋は変わらない(プレイテスト 3)', async () => {
     const env = setup();
     const { roomId } = await startedRoom(env, 2);
     env.ports.clear();
     const c = await join(env, 3, roomId);
-    const types = env.ports.messagesTo('c3').map((m) => m.type);
-    expect(types.indexOf('room_joined')).toBeLessThan(types.indexOf('game_state'));
-    const view = env.ports.messagesTo('c3').find((m) => m.type === 'game_state');
-    expect(view?.type === 'game_state' && view.view).toMatchObject({ phase: 'playing' });
-    env.ports.clear();
-    await draw(env, c, roomId);
-    expect(errorsOf(env.ports.messagesTo('c3'))).toEqual(['wrong_phase']);
+    expect(c.roomId).toBeNull();
+    expect(errorsOf(env.ports.messagesTo('c3'))).toEqual(['game_in_progress']);
+    expect(env.ports.messagesTo('c3').map((m) => m.type)).toEqual(['error']);
+    expect(env.ports.messagesTo('c1')).toEqual([]);
+    expect((await env.store.getRoomById(roomId))?.participants.map((p) => p.connectionId)).toEqual([
+      'c1',
+      'c2',
+    ]);
   });
 
   it('古い部屋(game がない)の絵は、GameService があっても今までどおり', async () => {

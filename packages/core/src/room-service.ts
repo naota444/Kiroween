@@ -324,6 +324,12 @@ export class RoomService {
       return { state: next };
     }
 
+    // ゲーム中(playing)は、新しい人は入れない(プレイテスト 3)。新しい人とは、部屋に同じ接続がいない人。
+    // 別の部屋から外す前に断るので、断られた人は、今の部屋に残る
+    if (room.game !== null && room.game.phase === 'playing' && existing === undefined) {
+      return { state: await this.fail(state, 'game_in_progress') };
+    }
+
     if (room.participants.length >= this.maxParticipants && !existing) {
       return { state: await this.fail(state, 'room_full') };
     }
