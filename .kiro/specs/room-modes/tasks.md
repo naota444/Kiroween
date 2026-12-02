@@ -576,7 +576,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - テスト: Property 29(サーバー側: 早い送信、重複、同時の2通、`reading` のまま止まった状態、遅れて届いた読み)、Property 31(`game_stay` から `lobby`、絵の削除、期限が同じ、2回目のゲーム)、Property 30(`roomsChanged`)。AI 司会者のテスト(ゲーム中は呼ばない。ロビーに戻ったあとは呼ぶ)が変わらず通ること
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
     - _Requirements: 3.5、3.6、16.3、16.4、16.6、17.7、18.2〜18.7、14.16_
-  - [ ] 10.6 local-server と Lambda の統合テスト
+  - [x] 10.6 local-server と Lambda の統合テスト
     - 触るファイル: `apps/local-server/src/server.game.test.ts`、`backend/lambdas/src/handler.test.ts`
     - 2人で1つのゲームを最後まで遊び(モードは `enabledModes` で固定)、Stay の2人でロビーに戻り、もう一度 Start して遊ぶ。ゲーム中の参加は `game_in_progress`。一覧の `inGame`。`game_skip` が45秒前は何も返さず、45秒後に進むこと(手動の時計)
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
