@@ -136,7 +136,7 @@ stateDiagram-v2
 | 21 | 同点の AI 審査員 | 投票が終わって最多票が2人以上のとき、`finished` にせず、`step = 'judging'`(`playing` のまま)に進む。`GameService` が、`publish` のあとで、`judging` に入ったことを見て、`AiJudge` を1回だけ呼ぶ(入った書き込みに勝った1つの処理だけが見るので、1回になる)。渡すのは、お題と同点の絵(最大8枚)だけで、名前・票・票数は渡さない。選ばれたら `judged` の出来事で `finished`(勝者は1人、`result.judge = { winner, reason }`)。失敗・時間切れ(8秒)・unsafe・1日の上限・形が違う答え・絵が2枚未満のときは `judge_failed` で、今までどおり同点のまま `finished`(`judge = null`)。待ち時間(45秒)のあとの `game_skip` でも、同点で終われる。審査員の答えが `skip` のあとに届いたら、状態が `judging` でないので、規則が `wrong_phase` を返し、捨てられる。1日の上限は `claimAiSlot(roomId, now, { windowMs: 0, dailyCap })` で数える(`ai_comment` と同じカウンター。`windowMs: 0` なので部屋ごとの窓には引っかからない。ただし `lastAiCallAt` は更新されるので、審査の直後の 20 秒は、その部屋の AI 司会者が黙る。ストアの契約は変えない) | 人が2人だと、投票は必ず同点で、遊びとして成り立たない(所有者の試遊)。`AiJudge` は `AiHost` とは別のインターフェース(入力も出力も違う)にし、`AiHost` の「ゲーム中は呼ばない」門を壊さない。審査員は、絵を見て選ぶだけで、秘密のないモードにだけ使う。時計を使った自動の進行は作らず(要件 3.6)、人の `vote_submit` / `game_skip` / 退出の処理の中で呼ぶ |
 | 22  | `find_the_one` を Start で選ばない(プレイテスト 1) | `ENABLED_MODES` から `find_the_one` を外し、Start で選ぶのは `story`、`theme_contest`、`whats_this`、`picture_chain` の4つにする。`ROOM_MODES`、パーサーが読む値、`reduceGame` の規則、お題の一覧(`find_the_one` の条件)、画面のモード名は残す | 「お題で競う」とほぼ同じで、遊ぶ人に違いが分からなかった(みんなで遊んだ結果)。型と規則を消すと、すでに保存されたゲームの状態(`mode: 'find_the_one'`)をパーサーが `invalid_field` で捨ててしまい、古い部屋が壊れる。残せば、違いを出せたとき(例: 条件を隠して当てる)に、`ENABLED_MODES` へ1行足すだけで戻せる。規則は `theme_contest` と共有なので、残すコストは小さい |
 | 23  | ボットを部屋に入れない(プレイテスト 1) | `BotServiceOptions` に `botJoinsRooms`(既定は偽)を足す。偽のとき、`maintainBot` は人の参加で `ensureBot` を呼ばない。AI 司会者の呼び出し(`afterHumanDrawing` の `askAiHost`)は、ボットがいるかを見る前に行うので、ボットがいなくても今までどおり動く。local-server と Lambda は設定を渡さない(偽のまま)。ボットのコード(`BotService`、`bot-ports.ts`、`bot-drawing-picker.ts`)、手描きの絵(`@doodle-nearby/core/bot-drawings`)、テストの部品(`bot-test-support.ts`)は**消さない**。テストの部品は、ボットを使う既存のテストが動くよう、`botJoinsRooms: true` を既定で渡す | 消さない理由: ① 切り替えが1か所(`maintainBot` の条件)で済み、戻すのも1行 ② ボットの既存のテストと、チームが描いた手描きの絵を捨てずに済む ③ 人の数を数える `humansOf` と `isBotConnectionId` の分岐を、ボットを戻したときのために保つ。コスト: 使わないコードが残る。消すかどうかは、遊びの確認が進んでから別の変更で決める(今回の変更は、遊びの確認の結果を直すもので、削除は急がない)。`ensureBotsAtLeast` は、設定に関係なく動くが、どこからも呼ばない |
-| 24  | `whats_this` の答えの一覧(プレイテスト 1) | サーバーは答えを保存しない(要件 8.5 のまま)。画面(`apps/web`)が、受け取った `comment_added` を、ラウンド(`drawingId`)ごとに端末のメモリへ並べる。`comment_added` に `correct: boolean` を足し、そのラウンドで勝った答えだけを真にする。`GameService.comment` が、`apply` の結果の `changed`(状態が進んだ = 正解)を、そのまま `correct` に使う。一覧は上の画面に出し、次のラウンドの描く場面の間と、結果の画面にも、前のラウンドの一覧を残す | 答えを `Game_State` に持つ案は、間違いの答えのたびに CAS の書き込みと `game_state` の再送が増え(DynamoDB の費用と衝突が増える)、文字が3時間サーバーに残る。端末だけで持てば、書き込みは増えず、「保存しない」規則も守れる。弱点: 途中から入った人は、入る前の答えが見えない(許容。ラウンドは短い)。`correct` を足すのは、画面が `reveal.winner` から推測するより確実なため。得点の規則、20文字、2秒、禁止語、秘密の扱いは変えない(勝った答えは、ラウンドが終わる瞬間に届くので、秘密の言葉が先に漏れない) |
+| 24  | `whats_this` の答えの一覧(プレイテスト 1) | サーバーは答えを保存しない(要件 8.5 のまま)。画面(`apps/web`)が、受け取った `comment_added` を、ラウンド(`drawingId`)ごとに端末のメモリへ並べる。`comment_added` に `correct: boolean` を足し、そのラウンドで勝った答えだけを真にする。`GameService.comment` が、`apply` の結果の `changed`(状態が進んだ = 正解)を、そのまま `correct` に使う。一覧は上の画面に出し、次のラウンドの描く場面の間は、前のラウンドの一覧を残す。全ラウンドの一覧を残し(最大 `MAX_PARTICIPANTS` = 8 ラウンド)、結果の画面では、全ラウンドを `Round <n>` の見出し付きで、ラウンドの順に並べる(プレイテストで「結果を全部見られるように」という意見があったため) | 答えを `Game_State` に持つ案は、間違いの答えのたびに CAS の書き込みと `game_state` の再送が増え(DynamoDB の費用と衝突が増える)、文字が3時間サーバーに残る。端末だけで持てば、書き込みは増えず、「保存しない」規則も守れる。弱点: 途中から入った人は、入る前の答えが見えない(許容。ラウンドは短い)。`correct` を足すのは、画面が `reveal.winner` から推測するより確実なため。得点の規則、20文字、2秒、禁止語、秘密の扱いは変えない(勝った答えは、ラウンドが終わる瞬間に届くので、秘密の言葉が先に漏れない) |
 
 ### 調査で確認した事項(2026-11-28、現在の `main` のコード)
 
@@ -399,7 +399,7 @@ export function reduceGame(state: GameData, event: GameEvent, ctx: GameContext):
 
 - 正解の判定は、`normalizeAnswer` で整形した文字列の一致。`aliases` も同じ整形をして比べる
 
-- **答えの一覧(プレイテスト 1。判断 24)**: 規則(`reduceGame`)と状態は変えない。得点(正解者 +1、出題者 +1、ラウンドは人数分、合計点で勝者)、20 文字、2 秒、禁止語、秘密の扱いも、そのまま。足すのは、`comment_added` の `correct` と、画面の一覧だけ。画面は、ラウンドごと(`drawingId` ごと)に、受け取った順で `{ commentId, sender, text, correct }` を並べる。1ラウンドに 50 件、残すラウンドは直近の2つ(今のラウンドと前のラウンド)までで、古いものから捨てる。ラウンドが終わると、次のラウンドの描く場面の間は、前のラウンドの一覧を「答えが何で、誰が当てたか」といっしょに残し、最後のラウンドは、結果の画面(点数の上)に残す。勝った答えには ✓ と「Winner」を付ける。スキップや出題者の退出で終わったラウンドには、勝った答えがない
+- **答えの一覧(プレイテスト 1。判断 24)**: 規則(`reduceGame`)と状態は変えない。得点(正解者 +1、出題者 +1、ラウンドは人数分、合計点で勝者)、20 文字、2 秒、禁止語、秘密の扱いも、そのまま。足すのは、`comment_added` の `correct` と、画面の一覧だけ。画面は、ラウンドごと(`drawingId` ごと)に、受け取った順で `{ commentId, sender, text, correct }` を並べる。1ラウンドに 50 件、残すラウンドは全部(ラウンドは人数分なので、最大 `MAX_PARTICIPANTS` = 8)。各ラウンドには、受け取ったときの `game.round` をラウンドの番号として持つ(答えのなかったラウンドがあっても、番号がずれない)。ラウンドが終わると、次のラウンドの描く場面の間は、前のラウンドの一覧を「答えが何で、誰が当てたか」といっしょに残す。結果の画面(点数の上)には、全ラウンドの一覧を、`Round <n>` の見出し付きでラウンドの順に並べ、スクロールで全部見られるようにする。見出しには秘密の言葉を出さない(最後のラウンドの言葉は `finished` の `GameView` に入らず、画面が知らないため)。答えのなかったラウンドは並べない。勝った答えには ✓ と「Winner」を付ける。スキップや出題者の退出で終わったラウンドには、勝った答えがない
 #### 4.4 picture_chain
 
 Turn の数は `max(人数, 4)`(最大 8)。番の人は `order[cursor % 人数]`(2人なら A, B, A, B)。同じ人が、`word`(自分の言葉を送る)→ `draw`(その絵を描く)の順に行う。番の人は、前の Turn の絵だけを見る。前の言葉もヒントの文字も、誰にも見せない。
@@ -572,8 +572,8 @@ export const botConnectionId = (roomId: string, n = 1): string => ...;
 | `components/result-view.tsx`(新規)      | `story` は、コマを順番に並べて、段階の名前を付ける。`picture_chain` は、絵と言葉を順に並べ、間に ✓/✗ と「Links: n / m」を出す(勝者はいない)。投票のモードは、勝者の名札と票数。`whats_this` は、点数                    |
 | `components/shared-board.tsx`             | 絵をタップすると拡大する。ゲーム中は、今の絵を自動で拡大する                                                                                                               |
 | `components/answer-list.tsx`(新規。プレイテスト 1) | `whats_this` の答えの一覧。名札とテキストを、受け取った順に出す。勝った答えには ✓ と「Winner」を付けて目立たせる。長いときは、一覧の中でスクロールする。本文は、必ずテキストとして出す。props だけで動く |
-| `state/app-state.ts`(プレイテスト 1) | `room.answers`(ラウンドごとの一覧。1ラウンド 50 件、直近の2ラウンドまで)を足す。`comment_added` で、`drawingId` のラウンドに `{ commentId, sender, text, correct }` を足す(同じ `commentId` は無視)。部屋を出たときと、新しいゲームの開始で捨てる |
-| `components/room-screen.tsx`、`scores-result.tsx`(プレイテスト 1) | 上の画面の、正解の表示(`reveal` の帯)の下に、一覧を出す。推測の場面は今のラウンド、次のラウンドの描く場面と結果の画面は前のラウンド。流れるコメント(`CommentOverlay`)は、そのまま残す |
+| `state/app-state.ts`(プレイテスト 1) | `room.answers`(ラウンドごとの一覧。ラウンドの番号付き。1ラウンド 50 件、全ラウンド。最大 `MAX_PARTICIPANTS` = 8 ラウンド)を足す。`comment_added` で、`drawingId` のラウンドに `{ commentId, sender, text, correct }` を足す(同じ `commentId` は無視)。部屋を出たときと、新しいゲームの開始で捨てる |
+| `components/room-screen.tsx`、`scores-result.tsx`(プレイテスト 1) | 上の画面の、正解の表示(`reveal` の帯)の下に、一覧を出す。推測の場面は今のラウンド、次のラウンドの描く場面は前のラウンド、結果の画面は全ラウンド(`Round <n>` の見出し付き)。流れるコメント(`CommentOverlay`)は、そのまま残す |
 | `error-messages.ts`、`labels.ts`          | 新しいエラーコード4つの英語の文言。モード名、説明、ボタンの文言                                                                                                           |
 | `index.html`                              | `viewport` の `interactive-widget=resizes-content` を試す(実機で確かめる)                                                                                                 |
 | 既存のテスト                              | 「入力欄がない」ことの3つの確認を、「答えの場面以外にはない」に直す                                                                                                       |
@@ -617,7 +617,7 @@ export interface AiJudge {
 | `SKIP_AFTER_MS`         | 45,000        | 同上                                       |
 | `botJoinsRooms`         | 偽(既定)    | `BotServiceOptions`(プレイテスト 1)        |
 | `MAX_ANSWERS_PER_ROUND` | 50            | `apps/web/src/state/app-state.ts`          |
-| `MAX_ANSWER_ROUNDS`     | 2             | 同上(今のラウンドと前のラウンド)           |
+| `MAX_ANSWER_ROUNDS`     | 8             | 同上(`MAX_PARTICIPANTS` と同じ。全ラウンド) |
 
 ## Correctness Properties
 
@@ -751,7 +751,7 @@ export interface AiJudge {
 **Validates: 要件 5.10、5.11**
 ### Property 23: 答えの一覧
 
-*For any* `whats_this` の進行で、(a) `comment_added` の `correct` が真なのは、そのラウンドで勝った答えの1通だけで、そのラウンドの最後の `comment_added` である。ラウンドが `skip` や出題者の退出で終わったときは、`correct` が真の `comment_added` はない。(b) 画面のリデューサーに、`comment_added` を届いた順に渡すと、各ラウンド(`drawingId`)の一覧は、届いた順の `{ sender, text, correct }` になり、同じ `commentId` は1回だけ数える。(c) 新しいラウンドの一覧は空から始まり、前のラウンドの一覧は、次のラウンドの最初の答えが届くまで残る。(d) 得点、20 文字、2 秒、禁止語の規則は、答えの一覧がないときと同じ結果になる。(e) ラウンドが終わるまでに、出題者以外へ送られるメッセージ(`comment_added` を含む)には、秘密の言葉が含まれない(Property 12。勝った答えだけは、ラウンドが終わる瞬間に届く)。
+*For any* `whats_this` の進行で、(a) `comment_added` の `correct` が真なのは、そのラウンドで勝った答えの1通だけで、そのラウンドの最後の `comment_added` である。ラウンドが `skip` や出題者の退出で終わったときは、`correct` が真の `comment_added` はない。(b) 画面のリデューサーに、`comment_added` を届いた順に渡すと、各ラウンド(`drawingId`)の一覧は、届いた順の `{ sender, text, correct }` になり、同じ `commentId` は1回だけ数える。(c) 新しいラウンドの一覧は空から始まり、それまでのラウンドの一覧は、ゲームの間ずっと残る(最大 `MAX_PARTICIPANTS` ラウンド)。各ラウンドの番号は、そのラウンドの `game.round` と等しい。結果の画面には、答えのあった全ラウンドが、番号の順に並ぶ。(d) 得点、20 文字、2 秒、禁止語の規則は、答えの一覧がないときと同じ結果になる。(e) ラウンドが終わるまでに、出題者以外へ送られるメッセージ(`comment_added` を含む)には、秘密の言葉が含まれない(Property 12。勝った答えだけは、ラウンドが終わる瞬間に届く)。
 **Validates: 要件 6.10、6.11、6.12、6.13、8.5、9.8、13.11、14.12**
 
 ### Property 24: 既定ではボットは部屋に入らない

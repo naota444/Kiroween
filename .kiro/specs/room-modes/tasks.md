@@ -445,8 +445,8 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - _Requirements: 6.11, 6.13, 13.11, 14.12_
   - [ ] 7.5 画面: 答えの一覧と「4つのゲーム」
     - 触るファイル: `apps/web/src/state/app-state.ts`(`room.answers`)、`components/answer-list.tsx`(新規)、`components/room-screen.tsx`、`styles/game.css`、テスト
-    - 推測の場面は今のラウンドの一覧、次のラウンドの描く場面と結果の画面は前のラウンドの一覧。勝った答えに ✓ と「Winner」。本文はテキストとして出す。流れるコメントは残す
-    - テスト: リデューサー(届いた順、同じ `commentId` は1回、`correct` の印、1ラウンド 50 件、2ラウンドまで、退出で捨てる。Property 23 の (b)(c))。一覧の表示(名札とテキスト、勝った答えの印、HTML として解釈しない)。画面の場面ごとに、どの一覧が出るか
+    - 推測の場面は今のラウンドの一覧(拡大表示の中)、次のラウンドの描く場面は前のラウンドの一覧。結果の画面は、全ラウンドの一覧を `Round <n>` の見出し付きでラウンドの順に並べ、スクロールで全部見られるようにする。勝った答えに ✓ と「Winner」。本文はテキストとして出す。流れるコメントは残す
+    - テスト: リデューサー(届いた順、同じ `commentId` は1回、`correct` の印、1ラウンド 50 件、全ラウンド(最大 8)、ラウンドの番号、退出で捨てる。Property 23 の (b)(c))。一覧の表示(名札とテキスト、勝った答えの印、HTML として解釈しない)。画面の場面ごとに、どの一覧が出るか
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build`
     - _Requirements: 6.10, 6.11, 6.12, 9.8, 14.12_
   - [x] 7.6 `docs/judges.md` を直す
