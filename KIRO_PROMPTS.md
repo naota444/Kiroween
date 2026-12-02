@@ -1,5 +1,7 @@
 # Kiro で流すプロンプト集
 
+> **Note (December 2026):** this file is the planning prompt set we wrote before building (in Japanese). It is kept as a record of how we started with Kiro. The specs in `.kiro/specs/` changed a lot after play-testing, so they are the source of truth for what the app does; some ideas in the prompts below were never built. See [docs/how-we-used-kiro.md](docs/how-we-used-kiro.md).
+
 ## 使い方
 
 1. Kiro で `Kiroween` フォルダ(このリポジトリ)を開く(`.kiro/steering/` の4ファイルが自動で読み込まれる)
@@ -84,7 +86,7 @@ Spec を作ってください。名前は「ai-facilitator」。
 - 協力お題: お題が出たら、全員の絵を1枚のキャンバスに重ねて表示するモードにする
 - ボット参加者: 部屋の人数が1人のとき、30秒後にボットが2人入る。ボットは用意した絵(SVG を数枚)を時間差で送る
 - 部屋を出るときに交換カード(自分の最初の絵 + AI の一言 + 日付)を画像として保存できる
-- 画面上・コード上に任天堂の商標や名称を使わない
+- 画面上・コード上に他社の商標や名称を使わない(NG 語の一覧は `.kiro/steering/trademark-terms.md`)
 
 完了の条件: 1台だけで部屋を作り、ボットが入ってきて、AI(モック)のコメントとお題が出て、交換カードを保存できる。
 ```
@@ -159,7 +161,7 @@ packages/core のメッセージ型の定義ファイルが保存されたら、
 **3. 商標チェック**
 
 ```
-apps/web 以下のファイルや README.md、docs/ 以下が保存されたら、任天堂の製品名・ゲーム名・機能名(例: ピクトチャット、すれちがい通信、脳トレ、モンハン、DS、3DS)が画面上の文言や説明文に含まれていないか確認し、含まれていれば一般的な言葉への言い換えを提案してください。
+apps/web 以下のファイルや README.md、docs/ 以下が保存されたら、他社の製品名・ゲーム名・機能名(`.kiro/steering/trademark-terms.md` の NG 語の一覧にあるもの)が画面上の文言や説明文に含まれていないか確認し、含まれていれば一般的な言葉への言い換えを提案してください。
 ```
 
 **4. AI プロンプトの安全確認**

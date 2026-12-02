@@ -21,7 +21,7 @@ The URL is free to use and stays available through the judging period. It works 
 
 ## The AI comments
 
-On one device you can try the AI host. An AI model (Amazon Bedrock) looks at the drawings and writes a short comment in easy English for the room. To keep the cost fixed, the AI is asked at most about once every 20 seconds in a room, and at most 2,000 times per day for all rooms together, so some drawings get no comment. The latest comment appears on one line at the top of the upper screen, above the shared board, with a small "AI" mark. A newer comment replaces the old one, and the comment disappears when you leave the room.
+On one device you can try the AI host. An AI model (Amazon Bedrock) looks at the drawings and writes a short comment in easy English for the room. To keep the cost fixed, the AI is asked at most about once every 20 seconds in a room, and at most 2,000 times per day for all rooms together, so some drawings get no comment. The AI judge and the AI reader of "Picture chain" (see below) count toward the same daily limit of 2,000. The AI host waits at most 4 seconds for an answer, and the judge and the reader at most 8 seconds; nothing is retried. The latest comment appears on one line at the top of the upper screen, above the shared board, with a small "AI" mark. A newer comment replaces the old one, and the comment disappears when you leave the room.
 
 There is no bot participant: everyone in a room is a person. The mini-games need two or more people, so try them in two browser tabs or on two devices (see below).
 
@@ -67,6 +67,8 @@ The app has no text chat. Text is used in only two places: guesses in "What's th
 - Texts that contain words on a block list are not sent.
 - Texts are shown as plain text and are not logged by the server.
 - In "Picture chain", what you meant to draw is sent to no one while the game runs. Everyone sees it after the game ends, next to each drawing, together with the word the AI read and a ✓ or ✗ for whether the drawing fit the chain. The result also shows the other words the AI considered for a drawing, for example "AI saw: kitten (also: cat, kitty)", so you can see why a chain broke. If the AI could not read some drawings, the result says so.
+
+### When someone is slow
 
 If someone is slow, the game moves on by itself after 45 seconds: the screens of the players send the skip automatically, so nobody has to press a button. (A **Skip** button appears only if the automatic skip does not work after several tries.) If everyone leaves, the game ends.
 

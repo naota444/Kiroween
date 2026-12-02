@@ -933,7 +933,8 @@ export function normalizeCandidates(words: readonly string[]): string[] | null;
 **Validates: 要件 2.6、17.1〜17.8、14.16**
 ### Property 31: Stay の条件と、ロビーへの戻り
 *For any* `finished` の状態と、`stay`(`by`、`humans`)と `left`(`who`、`humansLeft`)の列で、`stay` の長さは、重複がなく、いま部屋にいる人だけで、`s >= 2` または(`s >= 1` かつ `s >= humans`)になった最初の出来事で、`lobby`(`involved: []`、モードなし、結果なし、`stay` なし)になり、それ以前の出来事では `finished` のまま(同じ人の2回目の `stay` は状態が変わらない)。`lobby` や `playing` の `stay` は状態を変えない。ロビーに戻ったあと、`version` は増え続け、部屋の絵は消え、`expiresAt` は変わらず、次の `game_start` は、人の数で選べるモード(Property 25)から選び直し、2回目のゲームも最後まで進む。1人だけ Stay して、ほかの全員が `left` したら、`lobby` に戻る。
-**Validates: 要件 3.8、18.1〜18.9、14.16**## Error Handling
+**Validates: 要件 3.8、18.1〜18.9、14.16**
+## Error Handling
 
 | 状況                                                                         | エラーコード       | 備考                                                             |
 | ---------------------------------------------------------------------------- | ------------------ | ---------------------------------------------------------------- |
