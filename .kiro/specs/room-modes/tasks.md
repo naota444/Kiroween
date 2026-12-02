@@ -506,7 +506,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - テスト: Property 26(候補の列から、つながり(どの組み合わせでもよい)、Reading と `linkedFrom`、終わり方、結果、読めなかった Turn の数)、Property 27(整形)、Property 9、Property 20(2人で最後まで)、古い部屋の読み替え(`playing` の `word` / `draw` は、その時点の絵で `finished`(`limit`)、`finished` の `words` / `links` は `chain` へ)。古い `word` の規則のテストは消す
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
     - _Requirements: 7.1〜7.12、7.14、12.7、13.12、14.14_
-  - [ ] 9.2 `AiWordReader`: インターフェースと `MockAiWordReader`
+  - [x] 9.2 `AiWordReader`: インターフェースと `MockAiWordReader`
     - 触るファイル: `packages/core/src/ai-word-reader.ts`(新規。`normalizeReading` はここに置いてもよい)、`index.ts`(export)、テスト
     - 判断 31、32、33。読み取りの結果は、単語の配列(多くて3つ。判断 31、32)。`MockAiWordReader` は、読みの列(候補の配列、1つの単語、または null)を呼ばれた順に返す(つながる、切れる、同じ、失敗を作れる)。引数なしは、しりとりでつながる固定の列
     - テスト: Mock が決まった順に返すこと、尽きたら最後の値、null は失敗
