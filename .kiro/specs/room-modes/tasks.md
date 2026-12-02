@@ -23,6 +23,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
 | 6    | 仕上げ: 文書、Spec の追記、実機の確認                                                            | 6        |
 | 7    | プレイテスト 1 の変更: `find_the_one` を Start で選ばない、ボットを部屋に入れない、`whats_this` の答えの一覧 | 7        |
 | 8    | プレイテスト 2 の変更: 自分の絵への投票、モードごとの人数(`whats_this` は3人以上)、`story` のお題、投票の場面と結果の画面 | 8        |
+| 9    | しりとりの作り直し(チェーン v3): 絵だけを描く、AI が絵を英単語として読む、つながらない・同じ単語で終わる、終わったあとに Intent を送る | 9        |
 
 **公開(デプロイ)するのは、段階2が終わってからにする。** 段階1だけでは、目的が表示されるだけで、Start を押してもゲームが始まらないため。段階1を `main` に入れても、`cd.yml` が自動でデプロイする場合は、段階2を続けて入れる。
 
@@ -61,6 +62,8 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
 | ⑰   | `whats_this` の答えの一覧: `comment_added.correct`、リデューサー、一覧の表示(Property 23)。秘密が漏れないこと(Property 12) | 7.4、7.5 | 6.10〜6.13、9.8、13.11、14.12 |
 | ⑱   | 自分の絵への投票(Property 5)、モードごとの人数(Property 25)、`whats_this` が途中で2人になっても続くこと(Property 20)、`story` のお題の一覧 | 8.1、8.2、8.3 | 1.3、4.8、5.4、5.5、6.1、6.14、14.10、14.13 |
 | ⑲   | 投票の場面にキャンバスがないこと、結果の画面で要約が中身より先にあること | 8.4 | 10.8、10.9、14.13 |
+| ⑳   | しりとり(チェーン v3)の規則と終わり方(Property 26)、Reading の整形(Property 27)、`AiWordReader`(Mock と Bedrock)、`GameService` の読み取り(Property 28) | 9.1〜9.4 | 7.1〜7.14、12.7、14.14 |
+| ㉑   | local-server と Lambda のテストが、乱数ではなく `enabledModes` でモードを固定すること | 9.5 | 14.15 |
 
 必須のテスト以外は、任意(`*`)にする。任意にするのは、6.4(AI が `whats_this` で答える)だけである。
 
@@ -418,7 +421,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - _Requirements: (範囲外)_
 
   - [ ] 6.5 最終チェックポイント
-    - `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build`、`npm.cmd run synth -w infra` がルートで通ること。`npm.cmd ci` が成功すること。すべての Property(1〜25)に、テストがあること。保留しているタスクがあれば報告する
+    - `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build`、`npm.cmd run synth -w infra` がルートで通ること。`npm.cmd ci` が成功すること。すべての Property(1〜28)に、テストがあること。保留しているタスクがあれば報告する
     - デプロイは、所有者に確認してから行う
 
 - [ ] 7. 【段階7】プレイテスト 1 の変更
@@ -495,6 +498,49 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - ※ 結果: `npm.cmd run lint`、`typecheck`、`test`(1335 件が成功、49 件はスキップ)、`build` が通った。PC とスマホの縦画面での見た目の確認は、所有者が行う。まだ確認されていないので、8.6 は [x] にしない
     - `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build` がルートで通ること。PC とスマホの縦画面での確認は、所有者が行う
 
+- [ ] 9. 【段階9】しりとりの作り直し(チェーン v3)
+  - 背景: 遊んでみて、言葉を先に宣言する形(word → draw)は面白くなかった。絵だけを描き、AI が絵を英単語として読み、つながらない絵か同じ単語の絵が出たら終わり、終わったあとに各自が「描いたつもり」を送る形に作り直す。requirements と design は、先に直した(別のコミット。要件 7(書き直し)、8.1、8.5、10.9、11.6、12.7、13.12、14.14、14.15、15.7。判断 30〜35。Property 9、20、26〜28)
+  - [ ] 9.1 規則: `game/picture-chain.ts` を作り直す
+    - 触るファイル: `packages/core/src/game/picture-chain.ts`、`picture-chain.test.ts`、`types.ts`(`picture_chain` の状態、`ChainEnd`、`ChainResult`、`GameEvent` の `read`)、`index.ts`(`read` の出来事を `reduceGame` に通す)、`view.ts`(`playing` の間は Reading と Intent を出さない。`reading`、`naming` の場面。`finished` の `result.chain`)、`text.ts`(`normalizeReading`)、`messages.ts`(`GameStep` に `reading`、`naming`)、`parser.ts`(新しい `step`、`result.chain`。古い `word` と `words` と `links` も読む)、`migrateChain`(古い部屋の読み替え。判断 35)、各テスト
+    - 遊び方は、判断 30。Turn の上限、つながりの判定(`hintChar` / `startsWithHint`)、`broken`、`repeat`、`limit`、`left`、`naming`(描いた人が Turn の順に Intent)、スキップと退出
+    - テスト: Property 26(Reading の列から、終わり方と結果)、Property 27(整形)、Property 9、Property 20(2人で最後まで)、古い部屋の読み替え(`playing` の `word` / `draw`、`finished` の `words` / `links`)。古い `word` の規則のテストは消す
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
+    - _Requirements: 7.1〜7.12、7.14、12.7、13.12、14.14_
+  - [ ] 9.2 `AiWordReader`: インターフェースと `MockAiWordReader`
+    - 触るファイル: `packages/core/src/ai-word-reader.ts`(新規。`normalizeReading` はここに置いてもよい)、`index.ts`(export)、テスト
+    - 判断 31、32、33。`MockAiWordReader` は、読みの列を呼ばれた順に返す(つながる、切れる、同じ、失敗を作れる)。引数なしは、しりとりでつながる固定の列
+    - テスト: Mock が決まった順に返すこと、尽きたら最後の値、null は失敗
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
+    - _Requirements: 7.13、14.14_
+  - [ ] 9.3 `GameService`: 読み取りと `naming`、配線
+    - 触るファイル: `packages/core/src/game-service.ts`(`runReader`。`comment` を `naming` の Intent に通す。`wrong_phase` の捨て方)、`bot-services.ts`(`aiWordReader` を渡す。既定は `MockAiWordReader`)、`apps/local-server/src/server.ts`(Mock)、テスト
+    - 1回の読み取りにつき `claimAiSlot(windowMs: 0)` を1回。再試行なし。`ai_comment` は送らない。読めない場合はすべて null。遅れた答えは捨てる
+    - テスト: Property 28(`playing` の間は Reading と Intent がどのメッセージにもない。AI の偽物が単語を返しても。`finished` で `result.chain` に入る)。上限、失敗、遅れ、1日の上限。AI 司会者の「ゲーム中は呼ばない」のテストが変わらず通ること
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
+    - _Requirements: 7.3、7.5、7.6、7.8、7.13、11.6、12.7、14.14_
+  - [ ] 9.4 `BedrockAiWordReader` と Lambda の配線
+    - 触るファイル: `backend/lambdas/src/ai/bedrock-ai-word-reader.ts`(新規)、`select-ai-word-reader.ts`(新規)、`backend/lambdas/src/index.ts`、`handler.ts`、テスト
+    - `BedrockAiJudge` と同じクライアント、モデル、8 秒、再試行なし。ログに画像と単語を出さない。CDK の変更は要らない(IAM と環境変数はそのまま)。実際の Bedrock の呼び出しは、所有者に確認してから(デプロイ後)
+    - テスト: 偽のクライアントで、要求(画像1枚)、JSON の答え、`unsafe`、8 秒の時間切れ、再試行なし、ログ
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
+    - _Requirements: 7.13、14.14_
+  - [ ] 9.5 local-server と Lambda のテストを、`enabledModes` でモードを固定する形に直す
+    - 触るファイル: `apps/local-server/src/server.game.test.ts`、`backend/lambdas/src/handler.test.ts`、ほか、乱数と `ENABLED_MODES` の順番でモードを選んでいるテスト
+    - `ENABLED_MODES.indexOf(...)` と乱数をやめ、`enabledModes: [...]`(local-server は `LocalServerOptions.enabledModes`、Lambda は `HandlerDeps` にテスト用の `enabledModes` を足す)で固定する。`picture_chain` の統合テストは、Mock の読みの列で、チェーン v3 を最後まで遊ぶ
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
+    - _Requirements: 14.14、14.15_
+  - [ ] 9.6 画面: しりとりの進行、`reading` の待ち、`naming`、結果
+    - **画面の設計を先に出し、承認を得てから実装する**(`implementation-workflow.md`)
+    - 触るファイル(予定): `apps/web/src/components/game-panel.tsx`、`room-screen.tsx`、`chain-result.tsx`、`answer-bar.tsx`(Intent の入力)、`labels.ts`、`state/app-state.ts`、古い word の部分(`sentWord` など)の削除、テスト
+    - _Requirements: 7.2、7.3、7.8、7.11、10.9_
+  - [ ] 9.7 文書: `docs/judges.md` と、バナーの1行ルール
+    - 触るファイル: `docs/judges.md`(英語)、`apps/web/src/labels.ts`(`modes.picture_chain.rule`。画面のタスクと同じコミットでもよい)
+    - 新しい遊び方(絵だけを描く、AI が絵を単語として読む、つながらない・同じ単語で終わる、終わったあとに描いたつもりを送る)。結果の見方。AI が使えないときの扱い
+    - 完了の確認: `npm.cmd run lint`(Prettier)
+    - _Requirements: 15.7_
+  - [ ] 9.8 チェックポイント(段階9)
+    - `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build` がルートで通ること。実際の画面と、実際の Bedrock での確認は、所有者が行う
+
 ## Notes
 
 - 各タスクは、1つ終えるごとに、チェックが通ってコミットできる大きさにしてある。コミットの手順は `.kiro/steering/git.md` に従う(チェックが通ったら、先に `tasks.md` でそのタスクを完了にして、変更を指定したファイルだけ `git add` してコミット。1行目は英語で `Task <番号>: <要約>`)
@@ -535,7 +581,12 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     { "id": 24, "tasks": ["7.7"] },
     { "id": 25, "tasks": ["8.1", "8.2", "8.3"] },
     { "id": 26, "tasks": ["8.4", "8.5"] },
-    { "id": 27, "tasks": ["8.6"] }
+    { "id": 27, "tasks": ["8.6"] },
+    { "id": 28, "tasks": ["9.1", "9.2"] },
+    { "id": 29, "tasks": ["9.3", "9.4"] },
+    { "id": 30, "tasks": ["9.5", "9.6"] },
+    { "id": 31, "tasks": ["9.7"] },
+    { "id": 32, "tasks": ["9.8"] }
   ]
 }
 ```
