@@ -1,29 +1,48 @@
 # How we used Kiro
 
-This page summarizes how Kiro shaped Doodle Nearby. The sources are in the public `.kiro` folder at the repository root.
+This page summarizes how Kiro shaped Doodle Nearby. The sources are in the public `.kiro` folder at the repository root. The numbers below were counted from the repository; they are listed in [Numbers](#numbers).
 
 ## Specs
 
 We built the app spec by spec. Each spec has `requirements.md`, `design.md` and `tasks.md` in `.kiro/specs/<name>/`. We read and approved each step before moving to the next.
 
-| Spec              | What it covers                                                                                                                   | Requirements | Correctness properties |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------ | ---------------------- |
-| `repo-and-ci`     | Monorepo, shared message types and parser, geohash, room ordering, `.gitignore` rules, GitHub OIDC stack, CI and CD, PR template | 8            | 7                      |
-| `local-prototype` | The web app (two screens, drawing pad, room list), the room logic in `packages/core`, and the local WebSocket server             | 14           | 28                     |
-| `aws-deploy`      | DynamoDB room store, Lambda handler, three CDK stacks, smoke test, deploy and judge documents                                    | 12           | 6                      |
-| `ai-host`         | The Bedrock AI host, the bot participant, daily and per-room limits for AI calls                                                 | 9            | 12                     |
-| `room-modes`      | Five mini-games, the lobby and Start flow, text limits, secret handling                                                          | 15           | 20                     |
+| Spec              | What it covers                                                                                                                   | Requirements | Design decisions      | Correctness properties | Numbered tasks |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------ | --------------------- | ---------------------- | -------------- |
+| `repo-and-ci`     | Monorepo, shared message types and parser, geohash, room ordering, `.gitignore` rules, GitHub OIDC stack, CI and CD, PR template | 8            | n/a                   | 7                      | 26             |
+| `local-prototype` | The web app (two screens, drawing pad, room list), the room logic in `packages/core`, and the local WebSocket server             | 14           | 7                     | 28                     | 58             |
+| `aws-deploy`      | DynamoDB room store, Lambda handler, three CDK stacks, smoke test, deploy and judge documents                                    | 12           | 11                    | 6                      | 28             |
+| `ai-host`         | The Bedrock AI host, the bot participant, daily and per-room limits for AI calls                                                 | 9            | 21                    | 12                     | 29             |
+| `room-modes`      | The mini-games, the lobby and Start flow, text limits, secret handling, the AI judge and reader, and the room flow               | 18           | 39 (numbered 1 to 39) | 31                     | 79             |
 
 How the specs were used:
 
 - **Requirements first.** Requirements are written as WHEN / THE system SHALL statements, each with a number. Design and tasks refer to those numbers.
-- **Design with correctness properties.** `design.md` lists properties (for example, round-trip of messages, TTL ranges, who receives a room list). Tasks turn them into property-based tests with `fast-check`.
+- **Design with correctness properties.** `design.md` lists properties (for example, round-trip of messages, TTL ranges, who receives a room list, "a secret reaches only the drawer"). Tasks turn them into property-based tests with `fast-check`.
+- **Design decisions with reasons.** `room-modes` keeps a numbered table of decisions, each with the alternatives we rejected and why.
 - **Tasks with a dependency graph.** `tasks.md` lists tasks with `_Requirements_` references and a wave graph for the order of work. Optional tasks are marked with `*`.
-- **Checkpoints.** Most specs end with a final checkpoint task. When a check cannot be done by code (for example, a test on real phones), the task records that and stays open until a person confirms it.
-- **Spec fixes in separate commits.** When a spec itself changed, the fix went into its own commit, apart from the code.
-- **Task execution history.** Each spec keeps `tasks.meta.json`, which records Kiro's task runs.
+- **One task, one commit.** Each task ends with its checks (lint, typecheck, test), is ticked in `tasks.md`, and is committed with the title `Task <number>: ...`.
+- **Spec fixes in separate commits.** When a spec itself changed, the fix went into its own commit (title starting with `Spec`), apart from the code.
+- **Task execution history.** Four of the specs keep `tasks.meta.json`, which records Kiro's task runs.
+- **Checkpoints that need a person stay open.** Most specs end with a checkpoint task. When a check cannot be done by code (a look on real phones, a call to the real Bedrock or DynamoDB, a deploy), Kiro runs the commands, writes the result in the task, and **does not close the checkpoint**. It stays open until a person has done the check on the public URL or in AWS. This rule is why some checkpoints in the specs are still unticked.
 
 The specs depend on each other. For example, `aws-deploy` reuses `RoomService` and the `RoomStore` interface from `local-prototype`, and `room-modes` changes the bot behavior defined in `ai-host`. Each spec lists these dependencies.
+
+## Play-testing and spec-first fixes
+
+After the first version worked, we played it with real people, in two tabs and on phones. Each round of feedback went the same way: we wrote down what we saw, **fixed the spec first** (requirements, then design, then tasks, each in its own commit), showed the design, and only then let Kiro build the tasks, one commit each. For changes to `apps/web`, Kiro first showed a screen design and waited for approval (`implementation-workflow.md`). Everything below is in `.kiro/specs/room-modes/`.
+
+| When (2026)                                          | What we saw                                                                                                                                                                      | What changed in the spec                                                                                                                                                                                                                                                                            | Where                                   |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| Dec 1                                                | Design review after the stage 1 build                                                                                                                                            | The mode is chosen at Start, games are played by humans only, the AI host is silent while a game runs (decisions 17 to 20)                                                                                                                                                                          | Stages 1 and 2                          |
+| Dec 2                                                | **AI judge.** With two people, a vote always ended 1 to 1                                                                                                                        | An AI judge settles a tie once, with a daily cap and a safe fallback to "the tie stands" (decision 21, properties 21 and 22, tasks 3.6 to 3.8)                                                                                                                                                      | PR #58                                  |
+| Dec 2                                                | **Play-test 1.** "Find the one" looked almost the same as "Theme contest"; a bot in the room made Start hard to understand; the answers of "What's this?" were lost              | "Find the one" is no longer started, bots do not join rooms, and the answers of every round stay in a list (decisions 22 to 24, properties 23 and 24, stage 7 with 7 tasks)                                                                                                                         | PR #62                                  |
+| Dec 2                                                | **Play-test 2.** With two people you could only vote for the other drawing; "What's this?" has only one guesser with two people; story prompts had no plot; results were cut off | Own vote allowed, a minimum number of people per game ("What's this?" needs three), folk-tale prompts, and a result screen with a fixed summary and a scrolling body (decisions 25 to 29, property 25, stage 8 with 6 tasks)                                                                        | PR #63                                  |
+| Dec 2                                                | **Picture chain v3.** Typing a word before drawing took the fun out of "Picture chain"                                                                                           | Rebuilt: draw only; an AI reads each drawing as a word; the chain ends on a break or a repeat; players tell what they meant to draw at the end. The AI gives up to three candidate words, because one reading ended chains unfairly (decisions 30 to 35, properties 26 to 28, stage 9 with 8 tasks) | PR #64                                  |
+| Dec 3                                                | **Play-test 3.** A stuck game waited until someone pressed Skip; new people could join a game in progress; a room could be played only once                                      | The screens skip by themselves after 45 seconds (the server still has no timer), nobody can join during a game, and Stay or Leave brings the room back to the lobby (decisions 36 to 39, properties 29 to 31, stage 10 with 9 tasks)                                                                | Branch `room-modes/playtest-3` (PR #65) |
+| Two details show why fixing the spec first mattered: |
+
+- **The AI reader runs inside the Lambda that receives the drawing.** The design had to show that the 8-second AI call and the other work fit in the 15-second Lambda limit (decision 33) before any code was written.
+- **The auto-skip needed no server timer.** Lambda cannot run a timer, so the design says that each player's screen sends `game_skip` when its own clock reaches the time given by the server, and that the server decides again with its own clock (decision 36). Duplicates and early messages are dropped without an error.
 
 ## Steering
 
@@ -34,7 +53,7 @@ Steering files in `.kiro/steering/` hold decisions that apply to every task.
 | `product.md`                 | What the product is, the design principles (draw instead of type, coarse location, rooms deleted after about 3 hours), contest requirements, and what is out of scope        |
 | `tech.md`                    | Stack and naming. The same room logic runs in the local server and in Lambda. Storage and AI are behind interfaces (memory or DynamoDB, mock or Bedrock). AWS resource names |
 | `structure.md`               | The npm workspaces layout and file naming                                                                                                                                    |
-| `git.md`                     | Commit and task rules: one commit per task, `tasks.md` updated in the same commit, no `git add .`, no push without an instruction                                            |
+| `git.md`                     | Commit and task rules: one commit per task, `tasks.md` updated in the same commit, no `git add .`, no push without an instruction, spec fixes in their own commit            |
 | `aws-starter-rules.md`       | Rules for the AWS project (one Region, supported services, spend limit, help level)                                                                                          |
 | `implementation-workflow.md` | For `apps/web`: show a design before coding, run tests, typecheck, ESLint and Prettier before a commit                                                                       |
 | `trademark-terms.md`         | A list of product names to keep out of screens and documents (used by a hook, included manually)                                                                             |
@@ -52,8 +71,22 @@ Hooks in `.kiro/hooks/` automate checks.
 
 All hooks report problems and leave fixing to a person.
 
-## Results
+## Where Claude Code helped
 
-- The repository has 225 commits on `main`, merged through 53 pull requests.
+The specs, steering files, hooks, application code and tests were all made in Kiro. We used Claude Code only around the edges:
+
+- reading Kiro's differences before we accepted them,
+- git operations and creating pull requests,
+- resolving merge conflicts,
+- drafting the requests we then gave to Kiro.
+
+## Numbers
+
+Counted from the repository on `main` after pull request #64, and from a full test run of the play-test 3 branch.
+
+- 5 specs, 7 steering files, 4 hooks.
+- 325 commits on `main`, merged through 64 pull requests (from November 12 to December 2, on 13 different days). Of the commits, 252 are not merge commits.
+- 43 commits on the branch history have a title starting with `Spec` (spec fixes made on their own), and 182 have a title starting with `Task <number>` (one per task).
+- 220 numbered tasks, 61 requirements and 84 correctness properties in the five specs.
 - CI runs lint, typecheck, tests and `cdk synth` on every pull request, and CD deploys the app to AWS after a merge to `main`.
-- The latest full test run at the time of writing: 851 tests passed and 49 were skipped.
+- The latest full test run: 1,422 tests passed and 51 were skipped, in 121 test files (1 more file is skipped; the skipped tests are the ones that need real AWS).
