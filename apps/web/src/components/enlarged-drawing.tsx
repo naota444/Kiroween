@@ -1,5 +1,5 @@
 import type { ParticipantIdentity } from '@doodle-nearby/core';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import '../styles/game.css';
 import { NameTag } from './name-tag.js';
 
@@ -24,6 +24,8 @@ type Props = {
   voted?: boolean;
   /** 絵の上に出す見出し(例: story の「Previous panel」)。なければ出さない */
   caption?: string | null;
+  /** 絵の下、ボタンの上に出すもの(例: whats_this の答えの一覧)。なければ出さない */
+  footer?: ReactNode;
 };
 
 /**
@@ -37,6 +39,7 @@ export function EnlargedDrawing({
   onVote,
   voted = false,
   caption = null,
+  footer = null,
 }: Props) {
   const [imgError, setImgError] = useState(false);
 
@@ -70,6 +73,7 @@ export function EnlargedDrawing({
           </span>
         )}
       </div>
+      {footer !== null && <div className="enlarged__footer">{footer}</div>}
       <div className="enlarged__actions">
         {onVote !== undefined && (
           <button

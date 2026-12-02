@@ -16,7 +16,7 @@ import {
 
 type Scheduled = { fn: () => void | Promise<void>; ms: number };
 
-function setup(seed = 1, aiHost = new FakeAiHost()) {
+function setup(seed = 1, aiHost = new FakeAiHost(), botJoinsRooms?: boolean) {
   const store = new MemoryRoomStore();
   const ports = createFakePorts();
   const clock = createManualClock(START);
@@ -34,6 +34,7 @@ function setup(seed = 1, aiHost = new FakeAiHost()) {
     scheduleDelay: (fn, ms) => {
       scheduled.push({ fn, ms });
     },
+    ...(botJoinsRooms === undefined ? {} : { botJoinsRooms }),
   });
   const runScheduled = async () => {
     while (scheduled.length > 0) await scheduled.shift()?.fn();
@@ -55,7 +56,7 @@ describe('createBotRoomServices', () => {
   });
 
   it('never sends participant_joined, drawing_added or ai_comment to the bot', async () => {
-    const s = setup();
+    const s = setup(1, new FakeAiHost(), true);
     let a: ConnectionState = { connectionId: 'a', geohash: null, roomId: null };
     a = await s.botService.handleMessageWithBot(a, { type: 'create_room', geohash: null });
     await s.botService.handleMessageWithBot(a, {
@@ -80,6 +81,55 @@ describe('createBotRoomServices', () => {
     expect(afterJoin).toBeGreaterThan(0);
     await s.botService.handleMessageWithBot(a, { type: 'leave', roomId: a.roomId ?? '' });
     expect(s.ports.changed.length).toBeGreaterThan(afterJoin);
+  });
+  // Feature: room-modes, Property 24: 既定ではボットは部屋に入らない(プレイテスト 1)
+  it('does not add a bot by default, and the AI host still comments without a bot', async () => {
+    const s = setup();
+    let a: ConnectionState = { connectionId: 'a', geohash: null, roomId: null };
+    a = await s.botService.handleMessageWithBot(a, { type: 'create_room', geohash: null });
+    const roomId = a.roomId ?? '';
+    const code = (await s.store.getRoomById(roomId))?.roomCode ?? '';
+    let b: ConnectionState = { connectionId: 'b', geohash: null, roomId: null };
+    b = await s.botService.handleMessageWithBot(b, { type: 'join_by_code', roomCode: code });
+    const room = await s.store.getRoomById(roomId);
+    expect(room?.participants.map((p) => p.connectionId).sort()).toEqual(['a', 'b']);
+    await s.botService.handleMessageWithBot(a, {
+      type: 'drawing_submit',
+      roomId,
+      imageData: makePngBase64(),
+      imageKey: null,
+    });
+    // ボットの絵は予約されない。AI 司会者のコメントは、今までどおり2人に届く
+    expect(s.scheduled).toEqual([]);
+    const comments = s.ports.sent.filter((x) => x.message.type === 'ai_comment');
+    expect(comments.map((x) => x.to).sort()).toEqual(['a', 'b']);
+    expect(s.ports.sent.filter((x) => isBotConnectionId(x.to))).toEqual([]);
+    // 全員が出ても、ボットは現れない
+    await s.botService.handleMessageWithBot(a, { type: 'leave', roomId });
+    await s.botService.handleMessageWithBot(b, { type: 'leave', roomId });
+    const after = await s.store.getRoomById(roomId);
+    expect((after?.participants ?? []).some((p) => isBotConnectionId(p.connectionId))).toBe(false);
+  });
+
+  it('keeps the 20-second window of the AI host without a bot', async () => {
+    const s = setup();
+    let a: ConnectionState = { connectionId: 'a', geohash: null, roomId: null };
+    a = await s.botService.handleMessageWithBot(a, { type: 'create_room', geohash: null });
+    const roomId = a.roomId ?? '';
+    const draw = () =>
+      s.botService.handleMessageWithBot(a, {
+        type: 'drawing_submit',
+        roomId,
+        imageData: makePngBase64(),
+        imageKey: null,
+      });
+    await draw();
+    s.clock.advance(5_000);
+    await draw();
+    expect(s.ports.sent.filter((x) => x.message.type === 'ai_comment')).toHaveLength(1);
+    s.clock.advance(20_000);
+    await draw();
+    expect(s.ports.sent.filter((x) => x.message.type === 'ai_comment')).toHaveLength(2);
   });
 });
 

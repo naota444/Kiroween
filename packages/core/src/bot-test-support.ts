@@ -140,6 +140,8 @@ export type HarnessOptions = {
   /** true なら、RoomService に GameService をつなぐ(ゲームの Start と進行が使える) */
   withGame?: boolean;
   enabledModes?: readonly RoomMode[];
+  /** 人の参加でボットを加えるか。既定は真(ボットを使う既存のテストのため。本番の既定は偽) */
+  botJoinsRooms?: boolean;
 };
 
 export function createBotHarness(options: HarnessOptions = {}): Harness {
@@ -187,6 +189,7 @@ export function createBotHarness(options: HarnessOptions = {}): Harness {
         }),
     ...(options.botDelayMs ? { botDelayMs: options.botDelayMs } : {}),
     log: (line) => logs.push(line),
+    botJoinsRooms: options.botJoinsRooms ?? true,
   });
   return {
     store,

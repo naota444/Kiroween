@@ -732,6 +732,11 @@ function parseCommentAdded(o: Obj): ParseResult<ServerMessage> {
   if (!sender.ok) return sender;
   const text = checkText(o, 'text', COMMENT_MAX_CHARS);
   if (!text.ok) return text;
+  // correct はあとから足した(プレイテスト 1)。ないものは false として読む。真偽値以外は不正
+  const correct = o['correct'];
+  if (correct !== undefined && typeof correct !== 'boolean') {
+    return fail('invalid_field', 'correct must be a boolean');
+  }
   return {
     ok: true,
     value: {
@@ -741,6 +746,7 @@ function parseCommentAdded(o: Obj): ParseResult<ServerMessage> {
       drawingId: drawingId.value,
       sender: sender.value,
       text: text.value,
+      correct: correct ?? false,
     },
   };
 }

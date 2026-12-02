@@ -4,6 +4,8 @@
 
 審査員が1人・1台だけでも、このアプリの核心体験(近くの人と絵だけで交流する)を試せるようにする(product.md の原則)。この Spec は2つを足す。
 
+> **プレイテスト 1 の変更(room-modes の要件 11、15.6)**: ボットは部屋に入らない。人が部屋を作る・入るときにボットを加えるかは、`BotService` の設定 `botJoinsRooms`(既定は偽)で決め、local-server と Lambda は偽のまま使う。AI 司会者のコメントは、ボットがいなくても、今までどおり出る(要件 3、4、8 は変えない)。ボットのコード、Prepared_Drawings、テストの部品は残す。この Spec のボットの要件(要件 1、2、Judge_Solo_Mode)は、設定を真にしたときの動きとして残す。1台の審査員は、AI のコメントだけを試せる。
+
 1. **ボット参加者**: 人が部屋に参加したとき、またはすでに参加している人が絵を送ったときに、ボットが自動で部屋に加わり、しばらくしてから絵を返す。ボットは人の操作をきっかけに動くだけで、タイマーでは動かない(Lambda には常駐するタイマーがないため)。ボットの絵は、チームが手描きして用意した PNG ファイルの中から、人の絵に近いものを選ぶ。
 2. **AI 司会者**: 絵が部屋に送られたときに、Amazon Bedrock(`amazon.nova-lite-v1:0`、オンデマンド、ap-southeast-2)が絵を読み取り、短い英語のコメントを返す。呼び出しは、部屋ごとに最短20秒に1回、かつシステム全体で1日(UTC)あたり上限回数(既定 2,000 回)までに絞る。不適切な絵には反応せず、穏やかに話題を変える。
 
@@ -41,7 +43,7 @@
 - **Ai_Slot**: 部屋ごとの Ai_Call_Window と、システム全体の Ai_Daily_Cap を**1つの原子的な操作**(`claimAiSlot`)で同時に確保することを表す、`RoomStore` の操作。確保できた呼び出し元だけが `Ai_Host` を呼んでよい
 - **Model_Id**: Bedrock で呼ぶモデルの識別子。既定は `amazon.nova-lite-v1:0`。環境変数 `AI_MODEL_ID` で上書きできる
 - **Unsafe_Drawing**: `Ai_Host` が、暴力的・性的・差別的な内容、または個人を識別できる情報を含むと判定した絵
-- **Judge_Solo_Mode**: 審査員が1台の端末だけで体験できる状態。部屋に自分1人で入っても、Bot_Participant が加わり、絵を送るとコメントと返し絵が来る
+- **Judge_Solo_Mode**: 審査員が1台の端末だけで体験できる状態。部屋に自分1人で入っても、Bot_Participant が加わり、絵を送るとコメントと返し絵が来る(プレイテスト 1 で既定では使わない。`botJoinsRooms` が真のときだけ)
 - **Room_Service**: local-prototype で定義済みの部屋ロジック(変更しない)
 - **Room_Store**: local-prototype で定義済みの保存先 interface。この Spec は `Ai_Slot` の操作を1つ追加する
 
@@ -55,7 +57,7 @@
 
 #### Acceptance Criteria
 
-1. WHEN a human participant becomes the first human participant of a Room that contains no Bot_Participant, THE Bot_Service SHALL add exactly one Bot_Participant to that Room within 3 seconds of the join completing.
+1. WHERE the Bot_Service setting `botJoinsRooms` is true, WHEN a human participant becomes the first human participant of a Room that contains no Bot_Participant, THE Bot_Service SHALL add exactly one Bot_Participant to that Room within 3 seconds of the join completing. WHERE `botJoinsRooms` is false (the default, and the setting of the local server and the Lambda handler after playtest 1), THE Bot_Service SHALL NOT add a Bot_Participant; THE Ai_Host SHALL still comment as in requirements 3, 4 and 8 (room-modes requirement 11.1).
 2. THE Bot_Service SHALL assign the Bot_Participant a Participant_Identity using the same selection rule as a human participant (`pickIdentity`), so that the Bot_Participant's color and icon differ from every other participant in the Room.
 3. THE Bot_Service SHALL count the Bot_Participant toward the Room's participant limit (`MAX_PARTICIPANTS`), so that a Room with a Bot_Participant and `MAX_PARTICIPANTS - 1` human participants is full.
 4. IF a Room already contains `MAX_PARTICIPANTS` human participants when the first human joins, THEN THE Bot_Service SHALL NOT add a Bot_Participant to that Room.

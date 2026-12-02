@@ -26,10 +26,34 @@ describe('MIN_HUMANS', () => {
   });
 });
 
-describe('ENABLED_MODES(段階5)', () => {
-  it('ROOM_MODES と同じ5つ(足し忘れの検出)', () => {
-    expect([...ENABLED_MODES].sort()).toEqual([...ROOM_MODES].sort());
-    expect(ENABLED_MODES).toHaveLength(5);
+describe('ENABLED_MODES(プレイテスト 1)', () => {
+  it('ROOM_MODES から find_the_one を除いた4つ(足し忘れの検出)', () => {
+    const expected = ROOM_MODES.filter((mode) => mode !== 'find_the_one');
+    expect([...ENABLED_MODES].sort()).toEqual([...expected].sort());
+    expect(ENABLED_MODES).toHaveLength(4);
+  });
+  it('find_the_one は型の一覧に残る(古い部屋の状態を読むため)', () => {
+    expect(ROOM_MODES).toContain('find_the_one');
+    expect(ENABLED_MODES).not.toContain('find_the_one');
+  });
+  it('既定の ENABLED_MODES では、4つが同じ数ずつ選ばれ、find_the_one は選ばれない', () => {
+    const steps = 1000;
+    const counts = new Map<RoomMode, number>();
+    for (let k = 0; k < steps; k++) {
+      const mode = pickRoomMode(() => k / steps);
+      counts.set(mode, (counts.get(mode) ?? 0) + 1);
+    }
+    expect(counts.has('find_the_one')).toBe(false);
+    expect(counts.size).toBe(4);
+    for (const mode of ENABLED_MODES) expect(counts.get(mode)).toBe(steps / 4);
+  });
+  it('どんな乱数でも、既定では find_the_one にならない(fast-check)', () => {
+    fc.assert(
+      fc.property(fc.double({ min: 0, max: 1, noNaN: true }), (r) => {
+        expect(pickRoomMode(() => r)).not.toBe('find_the_one');
+      }),
+      { numRuns: 200 },
+    );
   });
 });
 describe('pickRoomMode (Property 1)', () => {

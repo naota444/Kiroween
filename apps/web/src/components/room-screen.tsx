@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { roleOf } from '../game/role.js';
 import { useNow } from '../game/use-now.js';
 import { LABELS } from '../labels.js';
-import type { AppAction, BoardDrawing } from '../state/app-state.js';
+import type { AnswerRound, AppAction, BoardDrawing } from '../state/app-state.js';
+import { AnswerList, AnswerRounds, answersToShow } from './answer-list.js';
 import { AiComment } from './ai-comment.js';
 import { ChainResult } from './chain-result.js';
 import { CommentOverlay, type FlowingComment } from './comment-overlay.js';
@@ -34,6 +35,8 @@ type Props = {
   secret?: { round: number; word: string } | null;
   /** 答えの送信で返ったエラーの文言 */
   answerError?: string | null;
+  /** whats_this の答えの一覧(ラウンドごと)。省略すると、なし */
+  answers?: readonly AnswerRound[];
   /** テスト用: 現在時刻を固定する */
   now?: number;
 };
@@ -85,6 +88,7 @@ export function RoomScreen({
   comments = [],
   secret = null,
   answerError = null,
+  answers = [],
   now,
 }: Props) {
   const [enlargedId, setEnlargedId] = useState<string | null>(null);
@@ -166,6 +170,15 @@ export function RoomScreen({
   const showScores = game !== null && game.phase === 'finished' && game.mode === 'whats_this';
   // 前のラウンドの答え(次のラウンドの描く場面の間、出しておく)
   const reveal = game !== null && game.phase === 'playing' ? game.reveal : null;
+  // whats_this の答えの一覧。推測の場面は今のラウンド、描く場面は前のラウンド(結果の画面は全ラウンド)
+  const answerEntries = answersToShow(game, answers);
+  const roundDrawingId =
+    game !== null && game.mode === 'whats_this' && game.phase === 'playing'
+      ? (game.panels[0]?.drawingId ?? null)
+      : null;
+  // 出題の絵を拡大している間は、一覧を拡大表示の中(絵の下)に出す。それ以外は、上の画面の帯の下
+  const answersInEnlarged =
+    answerEntries !== null && enlarged !== undefined && enlarged.drawingId === roundDrawingId;
   return (
     <div className="room-screen">
       {/* 上画面: ヘッダーと共有ボード */}
@@ -196,6 +209,11 @@ export function RoomScreen({
             )}
           </p>
         ) : null}
+        {answerEntries !== null && !answersInEnlarged ? (
+          <div className="room-screen__answers">
+            <AnswerList entries={answerEntries} />
+          </div>
+        ) : null}
         <div className="room-screen__board">
           <AiComment comment={comment} />
           {showStory ? (
@@ -208,7 +226,10 @@ export function RoomScreen({
               links={game.result?.links ?? []}
             />
           ) : showScores ? (
-            <ScoresResult scores={game.scores} winners={winnersOf(game)} reveal={null} />
+            <div className="room-screen__result-scroll">
+              <AnswerRounds rounds={answers} />
+              <ScoresResult scores={game.scores} winners={winnersOf(game)} reveal={null} />
+            </div>
           ) : showVotes ? (
             <VoteResult
               prompt={null}
@@ -235,6 +256,7 @@ export function RoomScreen({
                 : null
             }
             onClose={() => setEnlargedId(null)}
+            footer={answersInEnlarged ? <AnswerList entries={answerEntries} /> : null}
             {...(canVote || voted
               ? {
                   voted,

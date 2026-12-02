@@ -18,13 +18,13 @@ export const PANEL_LABELS = ['Beginning', 'Middle', 'Twist', 'Ending'] as const;
 export const MIN_HUMANS = 2;
 
 /**
- * 規則が実装済みのモード。段階の途中だけ使う(規則のないモードを Start で選ばないため)。
- * 段階5のあとは ROOM_MODES と同じになる。モードを必ず1つ以上入れる
+ * Start で選ぶモード。モードを必ず1つ以上入れる。
+ * プレイテスト 1 で find_the_one を外した(theme_contest との違いが分からなかったため)。
+ * find_the_one は ROOM_MODES、パーサー、規則に残す(保存済みの古い部屋の状態を読めるように)
  */
 export const ENABLED_MODES: readonly RoomMode[] = [
   'story',
   'theme_contest',
-  'find_the_one',
   'whats_this',
   'picture_chain',
 ];

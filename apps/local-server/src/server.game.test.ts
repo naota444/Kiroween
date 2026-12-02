@@ -63,9 +63,10 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe('createLocalServer: 人2人で遊ぶゲーム', () => {
   it('1人(ボットがいる)では始まらず、2人で story を最後まで遊べる。ゲーム中、ボットと AI は静か', async () => {
-    // 乱数 0: ボットの返信の待ちは最小の 1 秒
+    // 乱数 0: ボットの返信の待ちは最小の 1 秒。ボットがいる部屋でも、ゲームは人だけで遊ぶことを確かめる
+    // (プレイテスト 1 のあと、既定ではボットは入らない。ここでは設定でボットを入れる)
     vi.spyOn(Math, 'random').mockReturnValue(0);
-    server = await createLocalServer({ port: 0, host: '127.0.0.1' });
+    server = await createLocalServer({ port: 0, host: '127.0.0.1', botJoinsRooms: true });
     const first = await connect(server.port);
     const a = collect(first);
     first.send(JSON.stringify({ type: 'create_room', geohash: null }));

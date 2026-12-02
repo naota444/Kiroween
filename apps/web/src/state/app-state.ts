@@ -1,10 +1,11 @@
-import type {
-  ErrorCode,
-  GameView,
-  ParticipantIdentity,
-  RoomMode,
-  RoomSummary,
-  ServerMessage,
+import {
+  MAX_PARTICIPANTS,
+  type ErrorCode,
+  type GameView,
+  type ParticipantIdentity,
+  type RoomMode,
+  type RoomSummary,
+  type ServerMessage,
 } from '@doodle-nearby/core';
 import type { FlowingComment } from '../components/comment-overlay.js';
 import { ERROR_MESSAGES } from '../error-messages.js';
@@ -36,7 +37,41 @@ export type RoomView = {
   commentSeq: number; // 次のコメントの通し番号(レーンの決定に使う)
   secret: { round: number; word: string } | null; // 出題者だけが受け取る秘密の言葉
   answerError: string | null; // 答えの送信で返ったエラーの文言(次の game_state で消える)
+  answers: AnswerRound[]; // whats_this の答えの一覧(ラウンドごと。届いた順。端末のメモリだけに持つ)
 };
+
+/** whats_this の答え1件(comment_added から作る)。correct は、そのラウンドで勝った答えだけ真 */
+export type AnswerEntry = {
+  commentId: string;
+  sender: ParticipantIdentity;
+  text: string;
+  correct: boolean;
+};
+/** 1ラウンドの答えの一覧。drawingId はそのラウンドの出題の絵、round は受け取ったときの game.round */
+export type AnswerRound = { drawingId: string; round: number; entries: AnswerEntry[] };
+/** 1ラウンドに残す答えの最大数 */
+export const MAX_ANSWERS_PER_ROUND = 50;
+/** 残すラウンドの最大数。ラウンドは人数分なので、定員と同じ数で全ラウンドが残る */
+export const MAX_ANSWER_ROUNDS = MAX_PARTICIPANTS;
+
+/** 答えを、drawingId のラウンドに足す(同じ commentId は無視。上限を超えた分は古いものから捨てる) */
+export function addAnswer(
+  rounds: readonly AnswerRound[],
+  drawingId: string,
+  round: number,
+  entry: AnswerEntry,
+): AnswerRound[] {
+  if (rounds.some((r) => r.entries.some((e) => e.commentId === entry.commentId))) {
+    return [...rounds];
+  }
+  const index = rounds.findIndex((r) => r.drawingId === drawingId);
+  if (index < 0) {
+    return [...rounds, { drawingId, round, entries: [entry] }].slice(-MAX_ANSWER_ROUNDS);
+  }
+  return rounds.map((r, i) =>
+    i === index ? { ...r, entries: [...r.entries, entry].slice(-MAX_ANSWERS_PER_ROUND) } : r,
+  );
+}
 
 /** 保持するコメントの最大数(画面に出るのは、そのうち流れている最大6件) */
 export const MAX_KEPT_COMMENTS = 20;
@@ -234,6 +269,7 @@ function handleServerMessage(
           commentSeq: 0,
           secret: null,
           answerError: null,
+          answers: [],
         },
       };
 
@@ -256,6 +292,7 @@ function handleServerMessage(
             commentSeq: 0,
             secret: null,
             answerError: null,
+            answers: [],
           },
         };
       }
@@ -346,6 +383,18 @@ function handleServerMessage(
     case 'comment_added': {
       if (state.room === null || state.room.roomId !== message.roomId) return state;
       if (state.room.comments.some((c) => c.commentId === message.commentId)) return state;
+      // 一覧のラウンドの番号は、受け取ったときの game.round(勝った答えは、次のラウンドの game_state より先に届く)
+      const game = state.room.game;
+      const round =
+        game !== null && game.mode === 'whats_this' && game.phase === 'playing'
+          ? game.round
+          : state.room.answers.length + 1;
+      const answers = addAnswer(state.room.answers, message.drawingId, round, {
+        commentId: message.commentId,
+        sender: message.sender,
+        text: message.text,
+        correct: message.correct,
+      });
       const next: FlowingComment = {
         commentId: message.commentId,
         sender: message.sender,
@@ -359,6 +408,7 @@ function handleServerMessage(
           ...state.room,
           comments: [...state.room.comments, next].slice(-MAX_KEPT_COMMENTS),
           commentSeq: state.room.commentSeq + 1,
+          answers,
         },
       };
     }

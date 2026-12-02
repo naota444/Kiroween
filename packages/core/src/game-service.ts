@@ -239,7 +239,10 @@ export class GameService {
     if (!applied.ok) return fail(applied.error);
     const prev = applied.previous;
     if (prev.phase === 'playing' && prev.mode === 'whats_this') {
-      await this.deliverComment(applied.room, by, prev.roundDrawingId, commentId, text);
+      // 状態が進んだ(changed)のは、この答えが正解で、ラウンドに勝ったときだけ(間違いは状態を変えない)。
+      // 勝った答えは、ラウンドが終わる瞬間に届くので、秘密の言葉が先に漏れることはない
+      const correct = applied.changed;
+      await this.deliverComment(applied.room, by, prev.roundDrawingId, commentId, text, correct);
     }
     if (applied.changed) {
       await this.publish(applied.room, applied.state, applied.effects, applied.previous);
@@ -247,13 +250,14 @@ export class GameService {
     return { error: null, state: { ...state, lastCommentAt: now } };
   }
 
-  /** whats_this の答えを、人の全員へ送る(送信者にも)。保存しない */
+  /** whats_this の答えを、人の全員へ送る(送信者にも)。保存しない。correct はラウンドに勝った答えだけ真 */
   private async deliverComment(
     room: Room,
     by: PlayerKey,
     drawingId: string | null,
     commentId: string,
     text: string,
+    correct: boolean,
   ): Promise<void> {
     const sender = identityFromKey(by);
     if (sender === null || drawingId === null) return;
@@ -265,6 +269,7 @@ export class GameService {
         drawingId,
         sender,
         text,
+        correct,
       });
     }
   }
