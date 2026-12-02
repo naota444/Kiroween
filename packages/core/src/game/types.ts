@@ -107,6 +107,8 @@ export type GameData =
       result: GameResult;
       /** story だけが入れる。結果の見出し(GameView.prompt)に使う */
       prompt?: string;
+      /** もう1回遊ぶ(Stay)と選んだ人。省略は空。条件がそろうと lobby に戻る(判断 38) */
+      stay?: PlayerKey[];
     } & Common)
   | ({ phase: 'playing'; stepStartedAt: number; order: PlayerKey[] } & Common & ModeState);
 
@@ -121,7 +123,8 @@ export type GameEvent =
   | { type: 'read'; turn: number; words: string[] | null } // picture_chain: AI の読み(整形前の単語。null は読めなかった)
   | { type: 'judged'; drawingId: string; reason: string } // AI 審査員の答え(同点の絵の drawingId)
   | { type: 'judge_failed' } // AI 審査員が使えなかった
-  | { type: 'left'; who: PlayerKey; humansLeft: number };
+  | { type: 'left'; who: PlayerKey; humansLeft: number }
+  | { type: 'stay'; by: PlayerKey; humans: number }; // finished の Stay。humans は、いま部屋にいる人の参加者の数
 
 export type GameContext = {
   now: number;

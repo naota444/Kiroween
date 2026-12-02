@@ -553,7 +553,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - テスト: Property 17(新しいメッセージの往復と拒否)、`MESSAGE_SPECS` と README の一致
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
     - _Requirements: 13.13、17.7_
-  - [ ] 10.2 規則: `finished` の Stay と、ロビーへの戻り
+  - [x] 10.2 規則: `finished` の Stay と、ロビーへの戻り
     - 触るファイル: `packages/core/src/game/types.ts`(`finished` の `stay`、`GameEvent` の `stay`)、`index.ts`(`reduceGame` の `finished`: `stay`、`left`。`shouldReturnToLobby`)、`view.ts`(`stay` を出す)、テスト
     - 判断 38 の条件。同じ人の2回目は状態が変わらない。`lobby` と `playing` の `stay` は `wrong_phase`。`left` は `stay` から外して再判定
     - テスト: Property 31(純関数。出来事の列。1人だけ Stay して残りが全員抜ける)
