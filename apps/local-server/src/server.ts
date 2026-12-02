@@ -12,6 +12,7 @@ import {
   parseClientMessage,
   selectListSubscribers,
   systemClock,
+  type AiWordReader,
   type Clock,
   type ConnectionState,
   type ErrorCode,
@@ -40,6 +41,8 @@ export type LocalServerOptions = {
   heartbeatIntervalMs?: number;
   /** Start で選ぶモード(テスト用)。既定は ENABLED_MODES */
   enabledModes?: readonly RoomMode[];
+  /** picture_chain の絵を読む AI(テスト用)。既定は MockAiWordReader(固定の単語の列) */
+  aiWordReader?: AiWordReader;
   /** 人の参加でボットを加えるか(テスト用)。既定は偽(プレイテスト 1: ボットは部屋に入らない) */
   botJoinsRooms?: boolean;
 };
@@ -90,7 +93,7 @@ export async function createLocalServer(options: LocalServerOptions): Promise<Lo
     aiHost: new MockAiHost(),
     // 同点の審査も固定のモック(ローカルで Bedrock を呼ばない)
     aiJudge: new MockAiJudge(),
-    aiWordReader: new MockAiWordReader(),
+    aiWordReader: options.aiWordReader ?? new MockAiWordReader(),
     preparedDrawings: BOT_DRAWINGS,
     ...(options.enabledModes === undefined ? {} : { enabledModes: options.enabledModes }),
     ...(options.botJoinsRooms === undefined ? {} : { botJoinsRooms: options.botJoinsRooms }),

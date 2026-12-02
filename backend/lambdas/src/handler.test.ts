@@ -1,7 +1,6 @@
 // ハンドラー(handler.ts)と ports.ts のテスト。
 // 保存先はメモリ、送信口は記録するだけの偽物。RoomService は本物を使う。
 import {
-  ENABLED_MODES,
   MAX_MESSAGE_BYTES,
   MemoryRoomStore,
   createManualClock,
@@ -14,6 +13,8 @@ import {
   type AiHostResult,
   type AiJudge,
   type AiJudgeInput,
+  type AiWordReader,
+  type RoomMode,
   type AiSlotLimits,
   type BotDrawingAsset,
   type ConnectionState,
@@ -123,6 +124,10 @@ function setup(
     /** 描いて投票の同点を決める AI 審査員(省略すると MockAiJudge) */
     aiJudge?: AiJudge;
     random?: () => number;
+    /** picture_chain の絵を読む AI(省略すると MockAiWordReader) */
+    aiWordReader?: AiWordReader;
+    /** Start で選ぶモードを固定する(乱数や ENABLED_MODES の順番に頼らない) */
+    enabledModes?: readonly RoomMode[];
     /** ボットの返信の待ちを、本物の時間で待つ(待つことの確認用)。既定は待たない */
     realSleepMs?: number;
     /** 人の参加でボットを加える(ボットの動きの確認用)。既定は偽(本番と同じ) */
@@ -148,6 +153,8 @@ function setup(
     aiHost,
     ...(options.aiJudge ? { aiJudge: options.aiJudge } : {}),
     ...(options.random ? { random: options.random } : {}),
+    ...(options.aiWordReader ? { aiWordReader: options.aiWordReader } : {}),
+    ...(options.enabledModes ? { enabledModes: options.enabledModes } : {}),
     preparedDrawings: BOT_ASSETS,
     ...(options.aiLimits ? { aiLimits: options.aiLimits } : {}),
     ...(options.botJoinsRooms !== undefined ? { botJoinsRooms: options.botJoinsRooms } : {}),
@@ -172,7 +179,7 @@ function setup(
   const connect = (id: string) => handler(ev('$connect', id));
   const send = (id: string, body: unknown, extra: Partial<WsEvent> = {}) =>
     handler(ev('$default', id, body, extra));
-  return { store, connections, fake, handler, logs, ev, connect, send, aiHost, sleeps };
+  return { store, connections, fake, handler, logs, ev, connect, send, aiHost, sleeps, clock };
 }
 
 async function roomCodeOf(t: ReturnType<typeof setup>, id: string): Promise<string> {
@@ -496,9 +503,8 @@ describe('createWsHandler with the bot', () => {
     expect(botAttempts(t)).toEqual([]);
   });
   it('game: one person cannot start; with two people a game starts and the AI host and the bot stay quiet while playing', async () => {
-    // 乱数を固定して、最初に絵を描くモード(ENABLED_MODES の先頭の story)を選ぶ。
-    // 固定しないと picture_chain(最初は言葉の場面)が選ばれたときに、絵が断られて落ちる
-    const t = setup({ botJoinsRooms: true, random: () => 0 });
+    // モードを story に固定する(最初から絵を描く)
+    const t = setup({ botJoinsRooms: true, enabledModes: ['story'] });
     const { roomId, code } = await createRoomFor(t, 'conn-aaaa');
     const errorCodes = (id: string) =>
       t.fake.to(id).flatMap((m) => (m.type === 'error' ? [m.code] : []));
@@ -549,9 +555,7 @@ describe('createWsHandler with the AI judge', () => {
         return { ok: true, winnerId: input.images[0]!.id, reason: 'Nice colors!' };
       },
     };
-    // theme_contest が選ばれるように乱数を固定する
-    const index = ENABLED_MODES.indexOf('theme_contest');
-    const t = setup({ aiJudge, random: () => (index + 0.5) / ENABLED_MODES.length });
+    const t = setup({ aiJudge, enabledModes: ['theme_contest'] });
     const { roomId, code } = await createRoomFor(t, 'conn-aaaa');
     await t.connect('conn-bbbb');
     await t.send('conn-bbbb', { type: 'join_by_code', roomCode: code });
@@ -583,6 +587,71 @@ describe('createWsHandler with the AI judge', () => {
       .to('conn-bbbb')
       .flatMap((m) => (m.type === 'game_state' ? [`${m.view.phase}:${m.view.step}`] : []));
     expect(states.slice(-2)).toEqual(['playing:judging', 'finished:null']);
+    expect(t.fake.to('conn-bbbb').filter((m) => m.type === 'ai_comment')).toHaveLength(0);
+  });
+});
+describe('createWsHandler with the AI word reader (picture_chain)', () => {
+  it('reads each drawing inside drawing_submit, hides the readings while playing, and ends on a broken link', async () => {
+    const reads: string[] = [];
+    const answers = [['apple'], ['dog']]; // apple の e から、dog はつながらない
+    const aiWordReader: AiWordReader = {
+      async read(input) {
+        reads.push(input.imageData);
+        return { ok: true, words: answers[reads.length - 1] ?? ['dog'] };
+      },
+    };
+    const t = setup({ aiWordReader, enabledModes: ['picture_chain'] });
+    await t.connect('conn-aaaa');
+    await t.send('conn-aaaa', { type: 'create_room', geohash: null });
+    const roomId = t.connections.states.get('conn-aaaa')?.roomId ?? '';
+    await t.connect('conn-bbbb');
+    await t.send('conn-bbbb', {
+      type: 'join_by_code',
+      roomCode: await roomCodeOf(t, 'conn-aaaa'),
+    });
+    await t.send('conn-aaaa', { type: 'game_start', roomId });
+    const game = async () => (await t.store.getRoomById(roomId))?.game;
+    const actorId = async (): Promise<string> => {
+      const g = await game();
+      const room = await t.store.getRoomById(roomId);
+      if (g?.phase !== 'playing' || g.mode !== 'picture_chain') throw new Error('not chain');
+      const key =
+        (g.step === 'naming' ? g.drawers[g.cursor] : g.order[g.cursor % g.order.length]) ?? '';
+      return room?.participants.find((p) => `${p.identity.color}:${p.identity.icon}` === key)
+        ?.connectionId as string;
+    };
+    for (let i = 0; i < 2; i += 1) {
+      await t.send(await actorId(), {
+        type: 'drawing_submit',
+        roomId,
+        imageData: PNG,
+        imageKey: null,
+      });
+    }
+    expect(reads).toEqual([PNG, PNG]);
+    const naming = await game();
+    expect(naming).toMatchObject({ step: 'naming', end: { reason: 'broken', turn: 1 } });
+    // playing の間は、読みがどのメッセージにもない
+    expect(JSON.stringify([...t.fake.to('conn-aaaa'), ...t.fake.to('conn-bbbb')])).not.toContain(
+      '"apple"',
+    );
+    for (const intent of ['an apple', 'a dog']) {
+      t.clock.advance(2_100);
+      await t.send(await actorId(), { type: 'comment_submit', roomId, text: intent });
+    }
+    const done = await game();
+    expect(done).toMatchObject({
+      phase: 'finished',
+      result: {
+        chain: {
+          end: { reason: 'broken', turn: 1 },
+          turns: [
+            { reading: 'apple', intent: 'an apple' },
+            { reading: 'dog', intent: 'a dog', linked: false },
+          ],
+        },
+      },
+    });
     expect(t.fake.to('conn-bbbb').filter((m) => m.type === 'ai_comment')).toHaveLength(0);
   });
 });

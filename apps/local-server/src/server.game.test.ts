@@ -1,4 +1,4 @@
-import { ENABLED_MODES, createManualClock, type ServerMessage } from '@doodle-nearby/core';
+import { MockAiWordReader, createManualClock, type ServerMessage } from '@doodle-nearby/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { createLocalServer, type LocalServer } from './server.js';
@@ -66,7 +66,12 @@ describe('createLocalServer: 人2人で遊ぶゲーム', () => {
     // 乱数 0: ボットの返信の待ちは最小の 1 秒。ボットがいる部屋でも、ゲームは人だけで遊ぶことを確かめる
     // (プレイテスト 1 のあと、既定ではボットは入らない。ここでは設定でボットを入れる)
     vi.spyOn(Math, 'random').mockReturnValue(0);
-    server = await createLocalServer({ port: 0, host: '127.0.0.1', botJoinsRooms: true });
+    server = await createLocalServer({
+      port: 0,
+      host: '127.0.0.1',
+      botJoinsRooms: true,
+      enabledModes: ['story'],
+    });
     const first = await connect(server.port);
     const a = collect(first);
     first.send(JSON.stringify({ type: 'create_room', geohash: null }));
@@ -146,15 +151,18 @@ describe('createLocalServer: 人2人で遊ぶゲーム', () => {
     const comment = await a.waitFor('ai_comment');
     expect(comment.text.length).toBeGreaterThan(0);
   });
-  it('2人が picture_chain を最後まで遊べる。ゲーム中は言葉がどの接続にも届かず、最後に words と links が届く', async () => {
-    // 乱数 0 で、順番の並べ替えと、ボットの待ちを決める。モードは enabledModes で picture_chain に固定する
+  it('2人が picture_chain(チェーン v3)を最後まで遊べる。ゲーム中は AI の読みも Intent もどの接続にも届かず、最後に result.chain が届く', async () => {
+    // 乱数 0 で、順番の並べ替えとボットの待ちを決める。モードは enabledModes で picture_chain に固定する
     vi.spyOn(Math, 'random').mockReturnValue(0);
     const clock = createManualClock(Date.now());
+    // つながる読みの列(つながり5つ)。ほかのメッセージに出ない綴りにして、漏れを探せるようにする
+    const readings = ['zzapple', 'ezzgle', 'ezzmu', 'uzzmbrella', 'azzt', 'tzzent'];
     server = await createLocalServer({
       port: 0,
       host: '127.0.0.1',
       clock,
       enabledModes: ['picture_chain'],
+      aiWordReader: new MockAiWordReader(readings),
     });
     const first = await connect(server.port);
     const a = collect(first);
@@ -169,28 +177,22 @@ describe('createLocalServer: 人2人で遊ぶゲーム', () => {
     first.send(JSON.stringify({ type: 'game_start', roomId: created.roomId }));
     const playing = await a.waitFor('game_state', (m) => m.view.phase === 'playing');
     await b.waitFor('game_state', (m) => m.view.phase === 'playing');
-    expect(playing.view).toMatchObject({ mode: 'picture_chain', step: 'word', rounds: 4 });
+    expect(playing.view).toMatchObject({ mode: 'picture_chain', step: 'drawing', rounds: 6 });
     expect(playing.view.order).toHaveLength(2);
     const players = [
       { socket: first, you: joinedA.you },
       { socket: second, you: joinedB.you },
     ];
-    // つながる言葉の列(つながり3つ)。ほかのメッセージに出ない綴りにして、漏れを探せるようにする
-    const words = ['zzcat', 'tzzr', 'rzzt', 'tzzend'];
+    const moverAt = (i: number) =>
+      players.find((p) => sameIdentity(p.you, playing.view.order[i % 2] as Identity));
+    const intents = ['i0', 'i1', 'i2', 'i3', 'i4', 'i5'];
     const leaked = (): boolean => {
       const all = JSON.stringify([...a.messages, ...b.messages]);
-      return words.some((w) => all.includes(w));
+      return [...readings, ...intents].some((w) => all.includes(`"${w}"`));
     };
-    for (const [i, word] of words.entries()) {
-      const mover = players.find((p) => sameIdentity(p.you, playing.view.order[i % 2] as Identity));
-      clock.advance(2_100); // 同じ接続の連投制限(2 秒)をこえる
-      mover?.socket.send(
-        JSON.stringify({ type: 'comment_submit', roomId: created.roomId, text: word }),
-      );
-      await a.waitFor('game_state', (m) => m.view.round === i + 1 && m.view.step === 'drawing');
-      await b.waitFor('game_state', (m) => m.view.round === i + 1 && m.view.step === 'drawing');
-      if (i === words.length - 1) expect(leaked()).toBe(false); // 4つ送ったあと、まだ playing
-      mover?.socket.send(
+    // 絵だけを描く。AI の読みが終わるまで、次の人は待つ
+    for (let i = 0; i < readings.length; i += 1) {
+      moverAt(i)?.socket.send(
         JSON.stringify({
           type: 'drawing_submit',
           roomId: created.roomId,
@@ -199,30 +201,43 @@ describe('createLocalServer: 人2人で遊ぶゲーム', () => {
         }),
       );
       await a.waitFor('drawing_added', (m) => m.seq === i + 1);
-      if (i < words.length - 1) {
-        await a.waitFor('game_state', (m) => m.view.round === i + 2 && m.view.step === 'word');
+      const next = i < readings.length - 1 ? 'drawing' : 'naming';
+      await a.waitFor('game_state', (m) => m.view.step === next && m.view.panels.length === i + 1);
+      expect(leaked()).toBe(false);
+    }
+    // 描いた人が、Turn の順に Intent を送る
+    for (const [i, intent] of intents.entries()) {
+      clock.advance(2_100); // 同じ接続の連投制限(2 秒)をこえる
+      moverAt(i)?.socket.send(
+        JSON.stringify({ type: 'comment_submit', roomId: created.roomId, text: intent }),
+      );
+      if (i < intents.length - 1) {
+        await a.waitFor('game_state', (m) => m.view.step === 'naming' && m.view.round === i + 2);
         expect(leaked()).toBe(false);
       }
     }
     for (const c of [a, b]) {
       const finished = await c.waitFor('game_state', (m) => m.view.phase === 'finished');
       expect(finished.view.mode).toBe('picture_chain');
-      expect(finished.view.result?.words).toEqual(words);
-      expect(finished.view.result?.links).toEqual([true, true, true]);
-      expect(finished.view.panels.map((p) => p.word)).toEqual(words);
+      const chain = finished.view.result?.chain;
+      expect(chain?.end).toEqual({ reason: 'limit', turn: 5 });
+      expect(chain?.unread).toBe(0);
+      expect(chain?.turns.map((t) => t.reading)).toEqual(readings);
+      expect(chain?.turns.map((t) => t.intent)).toEqual(intents);
+      expect(chain?.turns.map((t) => t.linked)).toEqual([null, true, true, true, true, true]);
     }
     expect(a.ofType('comment_added')).toEqual([]);
     expect(a.ofType('error')).toEqual([]);
   });
 });
-
 describe('createLocalServer: 同点の AI 審査(Mock)', () => {
   it('2人が theme_contest を最後まで遊ぶと、互いに1票で同点になり、審査員(Mock)が勝者を1人選ぶ', async () => {
-    // theme_contest が選ばれるように、乱数を固定する(モードの一覧の、その番号の真ん中)
-    const index = ENABLED_MODES.indexOf('theme_contest');
-    expect(index).toBeGreaterThanOrEqual(0);
-    vi.spyOn(Math, 'random').mockReturnValue((index + 0.5) / ENABLED_MODES.length);
-    server = await createLocalServer({ port: 0, host: '127.0.0.1' });
+    // モードは enabledModes で theme_contest に固定する
+    server = await createLocalServer({
+      port: 0,
+      host: '127.0.0.1',
+      enabledModes: ['theme_contest'],
+    });
     const first = await connect(server.port);
     const a = collect(first);
     first.send(JSON.stringify({ type: 'create_room', geohash: null }));

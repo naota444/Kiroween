@@ -524,7 +524,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - テスト: 偽のクライアントで、要求(画像1枚)、JSON の答え(`{"words": [...]}`、3つまで)、`unsafe`、8 秒の時間切れ、再試行なし、ログ
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
     - _Requirements: 7.13、14.14_
-  - [ ] 9.5 local-server と Lambda のテストを、`enabledModes` でモードを固定する形に直す
+  - [x] 9.5 local-server と Lambda のテストを、`enabledModes` でモードを固定する形に直す
     - 触るファイル: `apps/local-server/src/server.game.test.ts`、`backend/lambdas/src/handler.test.ts`、ほか、乱数と `ENABLED_MODES` の順番でモードを選んでいるテスト
     - `ENABLED_MODES.indexOf(...)` と乱数をやめ、`enabledModes: [...]`(local-server は `LocalServerOptions.enabledModes`、Lambda は `HandlerDeps` にテスト用の `enabledModes` を足す)で固定する。`picture_chain` の統合テストは、Mock の読みの列で、チェーン v3 を最後まで遊ぶ
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`

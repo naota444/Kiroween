@@ -17,6 +17,7 @@ import {
   type ConnectionState,
   type ErrorCode,
   type OrderRoomSummaries,
+  type RoomMode,
   type RoomService,
   type RoomStore,
 } from '@doodle-nearby/core';
@@ -46,6 +47,8 @@ export type HandlerDeps = {
   aiJudge?: AiJudge;
   /** picture_chain の絵を英単語として読む AI(AI_MODE が bedrock のときだけ Bedrock)。省略すると MockAiWordReader */
   aiWordReader?: AiWordReader;
+  /** Start で選ぶモード(テスト用)。省略すると core の ENABLED_MODES */
+  enabledModes?: readonly RoomMode[];
   /** ボットが返す事前の絵(@doodle-nearby/core/bot-drawings の BOT_DRAWINGS) */
   preparedDrawings: readonly BotDrawingAsset[];
   /** AI を呼ぶ間隔と 1 日の上限。省略すると core の既定(20 秒、2,000 回) */
@@ -89,6 +92,7 @@ export function createWsHandler(
     aiHost,
     aiJudge,
     aiWordReader,
+    enabledModes,
     preparedDrawings,
     aiLimits,
     sleep,
@@ -129,6 +133,7 @@ export function createWsHandler(
       aiHost,
       ...(aiJudge !== undefined ? { aiJudge } : {}),
       ...(aiWordReader !== undefined ? { aiWordReader } : {}),
+      ...(enabledModes !== undefined ? { enabledModes } : {}),
       preparedDrawings,
       ...(aiLimits !== undefined ? { aiLimits } : {}),
       scheduleDelay: inline.scheduleDelay,
