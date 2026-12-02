@@ -1,191 +1,153 @@
-# Doodle Nearby(仮称)
+# Doodle Nearby
 
-> A web app where nearby strangers break the ice by drawing, not typing.
-> An AI facilitator reads the doodles and starts the conversation.
-> Built with Kiro for **Kiroween 2026** (category: Resurrection).
->
-> _This README is the team's working guide (in Japanese). It will be rewritten in English before submission._
+> Break the ice with strangers nearby by drawing, not typing. Four short drawing games, and an AI that reads the doodles.
 
----
+Built with [Kiro](https://kiro.dev/) for **Kiroween 2026** (category: Resurrection).
 
-## 1. 何を作るか
+## What it is
 
-近くにいる初対面の人同士が、**文字を使わず手描きの絵だけ**で交流できるスマホ向け Web アプリです。
+Doodle Nearby is a phone-friendly web app for people who are in the same place and have never met: a study group, a hackathon, a coworking space. There is no account, no text chat, no sound and no camera. People meet in small rooms and talk with hand-drawn pictures.
 
-1. アプリを開くと、位置情報(粗くてよい)から**近くの部屋**が一覧に出る
-2. 部屋に入り、**下の画面**に指で絵を描いて送ると、**上の画面**(共有ボード)に出る
-3. **AI 司会者**が絵を読み取り、「2人とも猫を描いていますね!」と共通点を見つけたり、協力お題を出したりする
-4. 部屋を出るときに「交換カード」を受け取れる
+The idea is a revival of an old one: the hand-drawn chat of handheld game consoles, where people near each other could draw to each other without a common language. Doodle Nearby brings it to the browser.
 
-詳しい方針は [`.kiro/steering/product.md`](.kiro/steering/product.md) にあります。
+- The screen has two parts, like a folding console. The **upper screen** shows what everyone drew. The **lower screen** is your drawing pad.
+- Nearby rooms are found from a coarse location (about 1 km). If you do not share your location, you can use a 4-digit room code.
+- Someone presses **Start** and the app picks one of four games at random.
+- An AI host writes a short, friendly comment about the drawings. Two other AI roles help inside the games (see [AI](#ai)).
 
----
+## Try it
 
-## 2. 締め切りと大事な規約
+Public URL (free to use): **https://d329xriydisdnk.cloudfront.net**
 
-| 項目                    | 内容                                                                                                      |
-| ----------------------- | --------------------------------------------------------------------------------------------------------- |
-| **提出締め切り**        | **2026-12-04 14:00 PT(日本時間 12/5 朝7時)**。チームの目標は **12/3 提出**                                |
-| **Kiro クレジット申請** | **12/1 12:00 PT まで**(4,000クレジット)。3人とも早めに Devpost のページから申請する                       |
-| リポジトリ              | 公開 GitHub。ルートに `/.kiro` を置く(**`.gitignore` に入れない**)。ライセンスファイルが必要              |
-| 動画                    | 3分未満、YouTube で公開。他社の商標や著作権のある音楽は使わない                                           |
-| 言語                    | 説明文・動画・テスト手順は**英語**(または英訳付き)                                                        |
-| テスト用 URL            | 審査員が無料で試せる URL を **2027-01-29 まで**動かし続ける                                               |
-| 新規性                  | 2026-10-30 以降に始めた作品だけが対象。過去のコードは流用しない                                           |
-| 商標                    | 作品・画面・説明文に**任天堂の名称を使わない**(ピクトチャット、すれちがい通信、脳トレ、モンハン、DS など) |
+- **With one device:** create a room, draw something and press **Send**. The AI host writes a comment about your drawing. A game needs two or more people, so **Start** cannot be pressed with one person.
+- **With the games:** open the URL in **two browser tabs** (or on two devices), create a room in one and join it with its 4-digit code in the other. Use **three** tabs or devices to also get "What's this?".
+- Use a phone upright, or a PC browser (the app appears as a portrait-shaped screen in the middle of the window).
 
-> 規約の正本は [Devpost の Rules](https://kiroween.devpost.com/rules) です。迷ったらここを確認してください。
+The step-by-step guide for judges is in [`docs/judges.md`](docs/judges.md).
 
----
+## The four games
 
-## 3. 3人の分担
+When someone presses **Start**, one of these is chosen at random (for the people in the room at that moment).
 
-役割は「層」で分けます。Kiro の Spec が人ごとに分かれるので、作業がぶつかりにくくなります。
+| Game              | How it is played                                                                                                                                                                                                                                                                                                                                                                                            |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Theme contest** | Everyone draws the same theme, then everyone votes for the best drawing (your own included). If the vote ties, an AI judge picks one of the tied drawings.                                                                                                                                                                                                                                                  |
+| **What's this?**  | Needs 3 or more people. One player secretly gets a word and draws it. The others type guesses (up to 20 characters) that float across the picture and stay in a list. The first correct guess wins the round; the guesser and the drawer each get a point.                                                                                                                                                  |
+| **Story**         | One well-known folk tale or fairy tale (for example "The Three Little Pigs") is shown. Players draw one panel each, in turn, labeled Beginning, Middle, Twist and Ending.                                                                                                                                                                                                                                   |
+| **Picture chain** | You only draw. After each drawing an AI reads it as an English word. The next player must draw something whose word starts with the last letter of the word before. The chain ends when a drawing does not fit, repeats an earlier word, or the turn limit is reached. Afterwards each player tells what they meant to draw, and the result shows the drawings, what the AI saw, and where the chain broke. |
 
-| 担当                | 担当者   | 主な Spec                          | 範囲                                                                                              |
-| ------------------- | -------- | ---------------------------------- | ------------------------------------------------------------------------------------------------- |
-| **A: 画面と見た目** | (未定)   | Spec 1(画面側)、Spec 4             | 上下2画面の UI、描画キャンバス、部屋一覧、デザイン、ハロウィン夜モード、動画編集                  |
-| **B: 通信と AWS**   | naota444 | Spec 0、Spec 1(サーバー側)、Spec 3 | リポジトリの土台、CI/CD、WebSocket、DynamoDB、AWS CDK、費用の管理。**AWS プロジェクトのオーナー** |
-| **C: AI と体験**    | (未定)   | Spec 2                             | AI 司会者(Bedrock)、ボット参加者、交換カード、英語の README・ブログ                               |
+Games work with two players, except "What's this?" (three or more).
 
-### 共通の約束
+## AI
 
-- **WebSocket のメッセージ型(`packages/core`)が3人の約束ごと**です。変えるときは pull request で3人全員が確認します
-- `.kiro/steering/` の変更も3人全員で確認します(Kiro の動き方が全員分変わるため)
-- **1つの Spec は1人が担当**します。同じ Spec を2人で同時に動かさないでください
-- 困ったら早めにチャットで共有します。1人で半日以上詰まったら必ず相談
+All AI calls use Amazon Bedrock (model `amazon.nova-lite-v1:0`) and are behind interfaces, so a fixed mock runs locally and in tests. There are three roles:
 
----
+| Role          | When it runs                                                          | What it does                                                       |
+| ------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| **AI host**   | When someone draws in the lobby or after a game (never during a game) | Writes one short comment in easy English                           |
+| **AI judge**  | When a vote in "Theme contest" ties                                   | Picks one of the tied drawings and gives a one-line reason         |
+| **AI reader** | After each drawing in "Picture chain"                                 | Reads the drawing as up to three English words, to check the chain |
 
-## 4. 日程
+Limits that keep the cost fixed:
 
-| 期間      | やること                                                         | 主な担当                 |
-| --------- | ---------------------------------------------------------------- | ------------------------ |
-| 11/19〜20 | Spec 0(土台・メッセージ型・CI)。全員 Kiro を入れてクレジット申請 | B(全員で型を確認)        |
-| 11/21〜25 | Spec 1・2 をローカルで並行して作る → スマホ2台で通しの確認       | A・B・C                  |
-| 11/26〜29 | Spec 3(AWS へのデプロイ)、AI を Bedrock に切り替え               | B・C                     |
-| 11/30 頃  | 勉強会などで実際に使って撮影し、数字を記録                       | 全員                     |
-| 12/1〜3   | Spec 4(仕上げ)、英語の README、動画、**12/3 に提出**             | A・C(B は本番環境の確認) |
+- The AI host is called at most once every **20 seconds** per room.
+- All three roles share one daily limit of **2,000 calls** (all rooms together, per UTC day).
+- A call that takes too long is dropped: **4 seconds** for the host, **8 seconds** for the judge and the reader. Nothing is retried.
+- If the AI fails or the limit is reached, the game goes on without it: no comment, a tie stands, or the drawing counts as fitting the chain.
+- Each AI call gets only the drawing (and, for the judge, the theme). Names, votes and earlier words are never sent.
 
-> AWS のアップグレードは問い合わせ中です。**11/26 頃までに解決しない場合**は、A か C の AWS 環境を使うことを考えます(CDK で作るので、別の環境にもそのまま作れます)。
+## Room flow
 
----
+- **Start:** one of the four games is chosen at random. Two or more people are needed.
+- **Nobody has to press Skip:** if a step takes more than 45 seconds, the players' screens send the skip by themselves, and the game moves on. A Skip button shows up only if that does not work.
+- **No joining during a game:** while a game is being played, a new person cannot join, by code or from the room list (the list marks the room "In game"). A person whose connection drops during a game cannot return to that game, and can join again when it ends.
+- **After a game:** the result screen shows **Stay** and **Leave**. When two people choose Stay (or everyone left in the room did), the room goes back to the lobby and the next Start picks a game again. Playing again does not extend the room's life.
 
-## 5. Kiro の始め方(初めての人向け)
+## Privacy
 
-### 5-1. 準備
+- No account, no login, no text chat (text is used only for guesses in "What's this?" and for "what I meant to draw" in "Picture chain": 20 characters at most, checked against a block list, shown as plain text and not logged).
+- Only a coarse area (about 1 km) is sent to the server. Your exact position never leaves your device.
+- Rooms and drawings are deleted automatically about **3 hours** after the room is created.
+- No sound and no camera.
 
-1. [Kiro](https://kiro.dev/) をインストールしてサインインする
-2. Devpost の Kiroween ページから **Kiro クレジットを申請**する(12/1 まで)
-3. このリポジトリを clone する
-   ```
-   gh repo clone naota444/Kiroween
-   ```
-4. Kiro で `Kiroween` フォルダを開く
+## Architecture
 
-### 5-2. Kiro の3つの機能(この作品で使うもの)
+```mermaid
+flowchart LR
+  Browser["Browser (phone / PC)"] -->|"HTTPS"| CF["CloudFront"]
+  Browser -->|"WSS /ws"| CF
+  CF -->|"static files"| S3["S3 (private)"]
+  CF -->|"/ws"| APIGW["API Gateway WebSocket API"]
+  APIGW --> Lambda["Lambda handler"]
+  Lambda --> DDB[("DynamoDB (TTL)")]
+  Lambda -->|"Converse API"| Bedrock["Amazon Bedrock"]
+  Lambda -->|"post to connection"| APIGW
+  subgraph Shared["packages/core (one code base)"]
+    Rules["Room and game rules"]
+    Types["Message types and parser"]
+  end
+  Local["apps/local-server (ws)"] --> Shared
+  Lambda --> Shared
+```
 
-| 機能         | 何をするか                                                                              | このリポジトリでの場所             |
-| ------------ | --------------------------------------------------------------------------------------- | ---------------------------------- |
-| **Steering** | Kiro が毎回読む「プロジェクトのルール」。作品の目的・技術方針・フォルダ構成を書いてある | `.kiro/steering/`                  |
-| **Spec**     | 大きな機能を「要件 → 設計 → タスク」の順に Kiro と一緒に作る                            | `.kiro/specs/<名前>/`(Kiro が作る) |
-| **Hooks**    | 「ファイルを保存したらテストを実行」などの自動処理                                      | `.kiro/hooks/`(Kiro が作る)        |
+The room logic, the game rules and the WebSocket message types live in **`packages/core`**. The local development server and the Lambda handler are thin layers that both call the same code, so the app behaves the same on a laptop and on AWS. Storage (memory or DynamoDB) and AI (mock or Bedrock) are behind interfaces. The game rules are pure functions of the game state; the server writes each change with a version check, so two players acting at the same moment cannot both win.
 
-審査では「Kiro をどう使ったか」も見られるので、**Spec と Hooks はできるだけ Kiro の機能で作り、`.kiro/` に残してください**。
+## Run locally
 
-### 5-3. Spec の進め方
+Requires Node.js 22 or newer.
 
-1. Kiro のチャットで **Spec** を選ぶ
-2. [`KIRO_PROMPTS.md`](KIRO_PROMPTS.md) から自分の担当の Spec のプロンプトを貼る
-3. Kiro が `requirements.md`(要件)を作る → 読んで、違うところはチャットで直してもらう → OK を出す
-4. `design.md`(設計)も同じように確認する
-5. `tasks.md`(タスク一覧)ができたら、上から順に1つずつ実行する
-6. タスクが1〜2個終わるごとに動作確認し、commit する
+```bash
+npm ci
+npm run build          # type-checks and builds every workspace
+```
 
-> **コツ**: Kiro が作った要件や設計は必ず読みましょう。ここで直すほうが、コードを直すよりずっと楽です。
+In two terminals:
 
-### 5-4. 自分の担当のプロンプト
+```bash
+# 1. the local WebSocket server (port 8787, or set LOCAL_SERVER_PORT)
+npm run start -w apps/local-server
 
-| 担当 | 流すもの(`KIRO_PROMPTS.md` 内)                                            |
-| ---- | ------------------------------------------------------------------------- |
-| A    | Spec 1 のうち画面側(apps/web)、Spec 4                                     |
-| B    | Spec 0、Spec 1 のうちサーバー側(packages/core、apps/local-server)、Spec 3 |
-| C    | Spec 2、Hooks 4つ                                                         |
+# 2. the web app (https://localhost:5173 with a self-signed certificate)
+npm run dev -w apps/web
+```
 
-> Spec 1 は A と B で分けて作ります。B が Spec 1 の requirements と design を作って3人で確認し、`tasks.md` を「画面」と「サーバー」に分けて担当します。
+Open the web app in two browser tabs to try the games. The local server uses the in-memory store and the fixed mock AI, so it needs no AWS account.
 
----
+Checks:
 
-## 6. GitHub での進め方
+```bash
+npm run lint
+npm run typecheck
+npm test
+```
 
-### ブランチと pull request
+## Deploy
 
-1. `main` から作業用のブランチを作る(名前は `担当/内容`)
-   ```
-   git switch main
-   git pull
-   git switch -c a/canvas
-   ```
-2. 作業して commit する
-3. push して pull request を作る
-   ```
-   git push -u origin a/canvas
-   gh pr create
-   ```
-4. **CI が緑になり、1人がレビューで OK** したら main にマージする(Squash merge)
+The app is deployed with AWS CDK to one AWS Region: a private S3 bucket and CloudFront for the web app, an API Gateway WebSocket API with one Lambda function, and one DynamoDB table with TTL. GitHub Actions deploys after a merge to `main`, using GitHub OIDC (no access keys are stored). Setup, the smoke test, the AI switches and removal are in [`docs/deploy.md`](docs/deploy.md).
 
-### ルール
-
-- `main` には直接 push しない(ブランチ保護を設定します)
-- pull request の説明には「どの Spec のどのタスクか」と「どう確認したか」を書く
-- `.kiro/` フォルダは**消さない・無視しない**(提出に必要です)
-- 秘密情報(AWS のキーなど)は絶対に commit しない
-
-### CI/CD(Spec 0 で作ります)
-
-| タイミング                | 動くもの                                             |
-| ------------------------- | ---------------------------------------------------- |
-| pull request を出したとき | lint、型チェック、テスト、`cdk synth`                |
-| main にマージしたとき     | AWS へ自動デプロイ(AWS の準備ができてから有効にする) |
-
-AWS への認証は GitHub OIDC を使い、アクセスキーは GitHub に保存しません。本番環境は1つだけにして、個人の確認はローカルで行います。
-
----
-
-## 7. ローカルでの動かし方
-
-> Spec 0・1 が終わったら、ここに手順を書きます。
-
----
-
-## 8. フォルダ構成
+## Repository layout
 
 ```
-Kiroween/
-├─ .kiro/
-│  ├─ steering/      # Kiro が毎回読むルール(product / tech / structure / aws-starter-rules)
-│  ├─ specs/         # Spec(Kiro が作る)
-│  └─ hooks/         # Hooks(Kiro が作る)
+.
+├─ .kiro/              # Kiro steering, hooks and specs (requirements, design, tasks)
 ├─ apps/
-│  ├─ web/           # 画面(Vite + React)
-│  └─ local-server/  # ローカル用 WebSocket サーバー
-├─ packages/core/    # 共通のメッセージ型・部屋のロジック・AI とボット
-├─ backend/lambdas/  # AWS Lambda
-├─ infra/            # AWS CDK
-├─ docs/             # デモ台本・デプロイ手順
-└─ KIRO_PROMPTS.md   # Kiro に貼るプロンプト集
+│  ├─ web/             # Vite + React web app (two screens, drawing pad, room list)
+│  └─ local-server/    # Local WebSocket server (calls packages/core)
+├─ packages/core/      # Message types, parser, room and game logic, AI interfaces
+├─ backend/lambdas/    # AWS Lambda handler, DynamoDB store, Bedrock clients
+├─ infra/              # AWS CDK stacks
+├─ tests/              # Repository checks and the smoke test
+└─ docs/               # Guide for judges, deploy guide, how we used Kiro
 ```
 
----
+## Built with Kiro
 
-## 9. 提出前チェックリスト
+The whole app was built spec first with Kiro: five specs (requirements, design with correctness properties, and tasks), steering files that every task reads, and hooks that check each save. After each round of play-testing, we fixed the spec first and then the code. See [`docs/how-we-used-kiro.md`](docs/how-we-used-kiro.md).
 
-- [ ] リポジトリを **public** にした
-- [ ] ルートに `/.kiro` がある(`.gitignore` に入っていない)
-- [ ] LICENSE があり、GitHub の About 欄にライセンスが表示されている
-- [ ] README を英語にした(機能、Kiro の使い方、起動方法)
-- [ ] 審査員が無料で試せる URL があり、1台でもデモモードで全機能を見られる
-- [ ] 動画は3分未満、YouTube で公開、英語字幕あり、他社の商標・音楽なし
-- [ ] 画面・説明文・動画に任天堂の名称がない
-- [ ] Kiro の使い方(Spec / Steering / Hooks)を説明文に書いた
-- [ ] AWS の費用上限と、1/29 まで動かし続ける準備ができている
+## What's next
+
+Ideas that are not built yet: an exchange card to take home when you leave a room, a cooperative drawing prompt for the whole room, and a Halloween-night mode.
+
+## License
+
+[MIT](LICENSE)
