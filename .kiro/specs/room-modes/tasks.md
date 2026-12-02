@@ -475,7 +475,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - テスト: Property 25(2人では `whats_this` が選ばれず3つが等確率、3人以上では4つ、`MIN_HUMANS` は `MODE_MIN_HUMANS` の最小値、選べるモードがないと `not_enough_players`)。Property 20(3人の `whats_this` が最後まで進む、1人が抜けて2人で最後まで進む)
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
     - _Requirements: 1.3, 6.1, 6.14, 14.10, 14.13_
-  - [ ] 8.3 `story` のお題を昔話・童話にする
+  - [x] 8.3 `story` のお題を昔話・童話にする
     - 触るファイル: `packages/core/src/game/content.ts`(`STORY_PROMPTS`)、`content.test.ts`、お題の文字列を固定で比べているテスト
     - 判断 27 の基準で 20 個。英語。著作権の切れた話だけで、特定の会社の映画や作品の名前・キャラクターは使わない
     - テスト: 20 個前後で重複がない、どれも空でなく短い(既存のテスト)

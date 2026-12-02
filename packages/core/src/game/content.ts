@@ -62,28 +62,33 @@ export const CONDITION_PROMPTS: readonly string[] = [
   'something you can hold with one hand',
 ];
 
-/** story のお題(物語の出だし。英語の短い文。子ども向けで、誰でも描ける内容)。Start のときに1つ選ぶ */
+/**
+ * story のお題(プレイテスト 2)。誰でも筋を知っていて、4コマ(Beginning、Middle、Twist、Ending)で描ける
+ * 昔話・寓話・童話の題名。Start のときに1つ選ぶ。
+ * 入れてよいのは、著作権の切れた昔話・寓話・童話(イソップ、グリム、アンデルセン、日本の昔話など)だけ。
+ * 特定の会社の映画や作品の名前、キャラクターは使わない。題名が特定の会社の映画として強く知られている話も入れない
+ */
 export const STORY_PROMPTS: readonly string[] = [
-  'A cat goes on an adventure',
-  'A robot learns to cook',
-  'A rainy day at school',
-  'A dog finds a treasure map',
-  'A little boat sails across the sea',
-  'A rabbit visits the moon',
-  'A snowman comes to life',
-  'A day at the zoo',
-  'A bird builds a new nest',
-  'A birthday party for a penguin',
-  'A dragon who is afraid of fire',
-  'A trip on a big train',
-  'A garden full of surprises',
-  'A fish who wants to fly',
-  'A picnic in the mountains',
-  'A friendly ghost moves in next door',
-  'A space trip to find a new friend',
-  'A bear wakes up early from winter sleep',
-  'A magic umbrella takes us away',
-  'The best summer day ever',
+  'The Three Little Pigs',
+  'The Tortoise and the Hare',
+  'Little Red Riding Hood',
+  'Goldilocks and the Three Bears',
+  'Jack and the Beanstalk',
+  'The Ugly Duckling',
+  'The Gingerbread Man',
+  'Hansel and Gretel',
+  'The Boy Who Cried Wolf',
+  'The Ant and the Grasshopper',
+  'The Town Mouse and the Country Mouse',
+  'The Lion and the Mouse',
+  'The Fox and the Grapes',
+  'The Three Billy Goats Gruff',
+  'The Little Red Hen',
+  'The Elves and the Shoemaker',
+  "The Emperor's New Clothes",
+  'The Golden Goose',
+  'Momotaro, the Peach Boy',
+  'Urashima Taro and the Turtle',
 ];
 /** モードごとのお題の一覧。投票で競う2つのモードと、story が持つ */
 export function promptsFor(mode: RoomMode): readonly string[] {
