@@ -16,6 +16,7 @@ import type {
   CommentSubmit,
   ErrorCode,
   GameSkip,
+  GameStay,
   GameStart,
   ParticipantIdentity,
   ServerMessage,
@@ -26,7 +27,7 @@ import type { ServicePorts } from './room-service.js';
 import type { AiSlotLimits, RoomStore } from './room-store.js';
 import type { ConnectionState, DrawingImage, Room } from './room-types.js';
 
-export type GameClientMessage = GameStart | GameSkip | CommentSubmit | VoteSubmit;
+export type GameClientMessage = GameStart | GameSkip | GameStay | CommentSubmit | VoteSubmit;
 
 export type GameServiceOptions = {
   store: RoomStore;
@@ -202,6 +203,9 @@ export class GameService {
           await this.publish(applied.room, applied.state, applied.effects, applied.previous);
         return null;
       }
+      case 'game_stay':
+        // 結果の画面の Stay は、10.5 で作る。それまでは何もせず捨てる(エラーも返さない)
+        return null;
       case 'comment_submit':
         return 'wrong_phase';
     }

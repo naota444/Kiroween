@@ -18,4 +18,5 @@ export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   wrong_phase: 'That is not available right now.',
   invalid_word: 'That word does not fit. Try another one.',
   not_enough_players: 'Need 2 or more players. Open this room in another tab or device.',
+  game_in_progress: 'A game is in progress. Try again later.',
 };

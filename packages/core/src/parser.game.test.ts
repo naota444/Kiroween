@@ -19,6 +19,7 @@ const lobbyView = (version = 0): GameView =>
 const validClient: Record<string, unknown>[] = [
   { type: 'game_start', roomId: 'r1' },
   { type: 'game_skip', roomId: 'r1' },
+  { type: 'game_stay', roomId: 'r1' },
   { type: 'comment_submit', roomId: 'r1', text: 'ねこ' },
   { type: 'vote_submit', roomId: 'r1', drawingId: 'd1' },
 ];
@@ -180,6 +181,7 @@ describe('ゲーム用メッセージ(例)', () => {
       'wrong_phase',
       'invalid_word',
       'not_enough_players',
+      'game_in_progress',
     ]) {
       const r = parseServerMessage(JSON.stringify({ type: 'error', code, message: 'x' }));
       expect(r.ok, code).toBe(true);
@@ -198,6 +200,7 @@ describe('Property 17: ゲーム用メッセージのラウンドトリップ', 
   const clientCases: [string, fc.Arbitrary<ClientMessage>][] = [
     ['game_start', fc.record({ type: fc.constant('game_start' as const), roomId: id })],
     ['game_skip', fc.record({ type: fc.constant('game_skip' as const), roomId: id })],
+    ['game_stay', fc.record({ type: fc.constant('game_stay' as const), roomId: id })],
     [
       'comment_submit',
       fc.record({
@@ -328,5 +331,45 @@ describe('審査員(judging と result.judge)のメッセージ', () => {
       const result = send({ ...base, result: { ...base.result, judge: bad } });
       expect(result.ok === false && result.error.code).toBe('invalid_field');
     }
+  });
+});
+
+describe('部屋の流れ(プレイテスト 3)のメッセージ', () => {
+  const stayer = { color: 'blue', icon: 'dog' } as const;
+  it('game_stay は roomId だけ。ないと missing_field、空は invalid_field', () => {
+    const missing = parseClientMessage(JSON.stringify({ type: 'game_stay' }));
+    expect(missing.ok === false && missing.error.code).toBe('missing_field');
+    const bad = parseClientMessage(JSON.stringify({ type: 'game_stay', roomId: 1 }));
+    expect(bad.ok === false && bad.error.code).toBe('invalid_field');
+  });
+  it('game_state の stay を往復できる。欠けていれば空として読む。形が違えば invalid_field', () => {
+    const view: GameView = { ...lobbyView(3), stay: [stayer] };
+    const msg: ServerMessage = { type: 'game_state', roomId: 'r1', view };
+    expect(parseServerMessage(JSON.stringify(msg))).toEqual({ ok: true, value: msg });
+    const { stay: _stay, ...old } = view;
+    void _stay;
+    const read = parseServerMessage(JSON.stringify({ ...msg, view: old }));
+    expect(read.ok && read.value.type === 'game_state' && read.value.view.stay).toEqual([]);
+    const bad = parseServerMessage(JSON.stringify({ ...msg, view: { ...view, stay: [1] } }));
+    expect(bad.ok === false && bad.error.code).toBe('invalid_field');
+  });
+  it('room_list の inGame を往復できる。ない、または真偽値でなければ invalid', () => {
+    const room = { roomId: 'r1', roomCode: '1234', geohash: 'xn76ur', participantCount: 2 };
+    const ok: ServerMessage = {
+      type: 'room_list',
+      rooms: [
+        { ...room, sameHash: true, inGame: true },
+        { ...room, roomId: 'r2', sameHash: false, inGame: false },
+      ],
+    };
+    expect(parseServerMessage(JSON.stringify(ok))).toEqual({ ok: true, value: ok });
+    const noField = parseServerMessage(
+      JSON.stringify({ type: 'room_list', rooms: [{ ...room, sameHash: true }] }),
+    );
+    expect(noField.ok).toBe(false);
+    const notBool = parseServerMessage(
+      JSON.stringify({ type: 'room_list', rooms: [{ ...room, sameHash: true, inGame: 'yes' }] }),
+    );
+    expect(notBool.ok === false && notBool.error.code).toBe('invalid_field');
   });
 });

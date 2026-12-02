@@ -8,6 +8,7 @@ const room = (roomId: string, sameHash: boolean): RoomSummary => ({
   geohash: 'xn774c',
   participantCount: 1,
   sameHash,
+  inGame: false,
 });
 
 describe('orderRoomSummaries', () => {

@@ -192,6 +192,7 @@ export function toGameView(stored: GameData, humans: number): GameView {
     scores: null,
     reveal: null,
     skipAvailableAt: null,
+    stay: [],
     result: null,
   };
   switch (state.phase) {

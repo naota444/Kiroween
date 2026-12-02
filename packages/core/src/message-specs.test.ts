@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MESSAGE_SPECS } from './message-specs.js';
 
 describe('MESSAGE_SPECS', () => {
-  it('lists all 23 message types', () => {
+  it('lists all 24 message types', () => {
     expect(MESSAGE_SPECS.map((s) => s.typeName).sort()).toEqual(
       [
         'AiCard',
@@ -17,6 +17,7 @@ describe('MESSAGE_SPECS', () => {
         'GameSecret',
         'GameSkip',
         'GameStart',
+        'GameStay',
         'GameState',
         'Join',
         'JoinByCode',

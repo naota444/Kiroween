@@ -124,6 +124,7 @@ export class RoomService {
           return await this.handleDrawingSubmit(state, message);
         case 'game_start':
         case 'game_skip':
+        case 'game_stay':
         case 'comment_submit':
         case 'vote_submit':
           // GameService がない構成では、ゲームの操作は受け付けない
@@ -167,6 +168,7 @@ export class RoomService {
           geohash: room.geohash,
           participantCount: room.participants.length,
           sameHash: distance === 0,
+          inGame: room.game !== null && room.game.phase === 'playing',
         },
         distance,
       });

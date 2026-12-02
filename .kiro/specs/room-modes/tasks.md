@@ -547,7 +547,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
 
 - [ ] 10. 【段階10】プレイテスト 3: 部屋の流れ(自動スキップ、ゲーム中は入れない、もう1回)
   - 背景: みんなで遊んで、(1)放置すると、人が Skip を押すまで進まない、(2)ゲーム中に新しい人が入れてしまう、(3)1つの部屋で1回しか遊べない、の3つを直す。requirements と design は、先に直した(別のコミット。要件 16、17、18、2.2、2.6、2.7、3.5、3.6、3.8、13.13、14.16、15.8。判断 36〜39。Property 29〜31)
-  - [ ] 10.1 契約: `game_stay`、`game_in_progress`、`RoomSummary.inGame`、`GameView.stay`
+  - [x] 10.1 契約: `game_stay`、`game_in_progress`、`RoomSummary.inGame`、`GameView.stay`
     - 触るファイル: `packages/core/src/messages.ts`(`GameStay`、`ErrorCode`、`RoomSummary`、`GameView`)、`error-text.ts`、`message-specs.ts`、`parser.ts`(`game_stay`、`room_list` の `inGame`、`game_state` の `stay`。`stay` がなければ空)、core の README の表、`room-service.ts`(`buildRoomList` が `inGame` を入れる。`game_stay` は `games.handle` へ渡す)、`game-service.ts`(`dispatch` に、仮の `game_stay` の分岐。何もせず捨てる)、テスト
     - `GameView.stay` は、`toGameView` が `finished` の状態から作る(状態の `stay` は 10.2 で足すので、この時点では常に空)
     - テスト: Property 17(新しいメッセージの往復と拒否)、`MESSAGE_SPECS` と README の一致

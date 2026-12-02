@@ -51,6 +51,12 @@ const SPEC_BY_WIRE_TYPE = {
     direction: 'Client→Server',
     fields: ['type', 'roomId'],
   },
+  game_stay: {
+    typeName: 'GameStay',
+    wireType: 'game_stay',
+    direction: 'Client→Server',
+    fields: ['type', 'roomId'],
+  },
   comment_submit: {
     typeName: 'CommentSubmit',
     wireType: 'comment_submit',
