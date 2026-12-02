@@ -33,8 +33,6 @@ An AI model (Amazon Bedrock) also looks at the drawings and writes a short comme
 
 ## Mini-games
 
-_Draft. The games are still being built, so this section may change._
-
 Each room can play one short game. Someone in the room presses **Start**, and the app picks one of five games at random. Before that, the upper screen says the game is chosen when someone presses Start. After it, the upper screen shows the game's name and a one-line rule. A room plays one game only.
 
 ### How to try the games
@@ -45,15 +43,17 @@ Each room can play one short game. Someone in the room presses **Start**, and th
 
 ### The five games
 
-| Game          | How it is played                                                                                                                                                                |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Theme contest | Everyone draws the same theme (for example, "a cat"). Then everyone votes for the best drawing of another player. Most votes win.                                               |
-| Picture chain | Players take turns. Each player types a short word for the previous picture, then draws a picture of a word that starts with its last letter.                                   |
-| What's this?  | One player secretly gets a word and draws it. The others type guesses, and the guesses float across the picture. The first correct guess scores. The drawer changes each round. |
-| Story         | Each player draws one panel, in turn. The panels are labeled Beginning, Development, Twist and Ending, and together they make one story.                                        |
-| Find the one  | Everyone draws something that fits the same condition (for example, "something round"). Then everyone votes. Most votes win.                                                    |
+| Game          | How it is played                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Theme contest | Everyone draws the same theme (for example, "a cat"). Then everyone votes for the best drawing of another player. Most votes win.                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Picture chain | Players take turns, and each turn has two steps. First you type a word of your own, then you draw that word. The next player sees only the previous drawing, never the word. There are as many turns as the larger of 4 and the number of players, so two players play 4 turns (A, B, A, B). The app does not check or show how the words connect while the game runs. After the last turn, all the words are shown, and each pair of neighboring words is marked ✓ or ✗ (does the next word start with the last letter of the one before?), with a summary such as "Links: 2 / 3". |
+| What's this?  | One player secretly gets a word and draws it. The others type guesses, and the guesses float across the picture. The first correct guess scores. The drawer changes each round.                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Story         | When the game starts, one story prompt (for example, "A cat goes on an adventure") is chosen and shown to everyone. Each player draws one panel, in turn. There are as many panels as the larger of 4 and the number of players, so with fewer than 4 players the turns repeat (two players draw A, B, A, B). The panels are labeled Beginning, Middle, Twist and Ending, and together they make one story.                                                                                                                                                                         |
+| Find the one  | Everyone draws something that fits the same condition (for example, "something round"). Then everyone votes. Most votes win.                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 With two players, every game can be played to the end. In the voting games, each player can vote only for the other, so a tie of one vote each is normal.
+
+**Ties.** If the most votes are tied, an AI judge (Amazon Bedrock) looks at the tied drawings only, picks one winner and shows a one-line reason in English. The judge is given only the theme and the tied drawings (up to 8), never names or votes. If the judge cannot be used (it fails, takes too long, or the daily limit for AI calls is reached), the tie stands and everyone who tied wins. The judge is separate from the AI host: while a game is running, the AI host still writes no comments, and the judge sends no AI comment.
 
 ### Where text is used
 
@@ -63,6 +63,7 @@ The app has no text chat. Text is used in only two places: guesses in "What's th
 - You can send one text every **2 seconds**.
 - Texts that contain words on a block list are not sent.
 - Texts are shown as plain text and are not logged by the server.
+- In "Picture chain", a word is sent to no one while the game runs. It appears only on your own screen, and everyone sees all the words after the game ends.
 
 If someone is slow, any player can press **Skip** after 45 seconds so the game keeps moving. If everyone leaves, the game ends.
 
