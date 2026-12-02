@@ -501,19 +501,19 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
 - [ ] 9. 【段階9】しりとりの作り直し(チェーン v3)
   - 背景: 遊んでみて、言葉を先に宣言する形(word → draw)は面白くなかった。絵だけを描き、AI が絵を英単語として読み、つながらない絵か同じ単語の絵が出たら終わり、終わったあとに各自が「描いたつもり」を送る形に作り直す。requirements と design は、先に直した(別のコミット。要件 7(書き直し)、8.1、8.5、10.9、11.6、12.7、13.12、14.14、14.15、15.7。判断 30〜35。Property 9、20、26〜28)
   - [ ] 9.1 規則: `game/picture-chain.ts` を作り直す
-    - 触るファイル: `packages/core/src/game/picture-chain.ts`、`picture-chain.test.ts`、`types.ts`(`picture_chain` の状態、`ChainEnd`、`ChainResult`、`GameEvent` の `read`)、`index.ts`(`read` の出来事を `reduceGame` に通す)、`view.ts`(`playing` の間は Reading と Intent を出さない。`reading`、`naming` の場面。`finished` の `result.chain`)、`text.ts`(`normalizeReading`)、`messages.ts`(`GameStep` に `reading`、`naming`)、`parser.ts`(新しい `step`、`result.chain`。古い `word` と `words` と `links` も読む)、`migrateChain`(古い部屋の読み替え。判断 35)、各テスト
+    - 触るファイル: `packages/core/src/game/picture-chain.ts`、`picture-chain.test.ts`、`types.ts`(`picture_chain` の状態、`ChainEnd`、`ChainResult`、`GameEvent` の `read`)、`index.ts`(`read` の出来事を `reduceGame` に通す)、`view.ts`(`playing` の間は Reading と Intent を出さない。`reading`、`naming` の場面。`finished` の `result.chain`)、`text.ts` または `ai-word-reader.ts`(`normalizeReading`、`normalizeCandidates`)、`messages.ts`(`GameStep` に `reading`、`naming`)、`parser.ts`(新しい `step`、`result.chain`。古い `word` と `words` と `links` も読む)、`migrateChain`(古い部屋の読み替え: `playing` は、その時点の絵で `finished`(`limit`)にする。続ける仕組みは作らない。判断 35)、各テスト
     - 遊び方は、判断 30。Turn の上限、つながりの判定(`hintChar` / `startsWithHint`)、`broken`、`repeat`、`limit`、`left`、`naming`(描いた人が Turn の順に Intent)、スキップと退出
-    - テスト: Property 26(Reading の列から、終わり方と結果)、Property 27(整形)、Property 9、Property 20(2人で最後まで)、古い部屋の読み替え(`playing` の `word` / `draw`、`finished` の `words` / `links`)。古い `word` の規則のテストは消す
+    - テスト: Property 26(候補の列から、つながり(どの組み合わせでもよい)、Reading と `linkedFrom`、終わり方、結果、読めなかった Turn の数)、Property 27(整形)、Property 9、Property 20(2人で最後まで)、古い部屋の読み替え(`playing` の `word` / `draw` は、その時点の絵で `finished`(`limit`)、`finished` の `words` / `links` は `chain` へ)。古い `word` の規則のテストは消す
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
     - _Requirements: 7.1〜7.12、7.14、12.7、13.12、14.14_
   - [ ] 9.2 `AiWordReader`: インターフェースと `MockAiWordReader`
     - 触るファイル: `packages/core/src/ai-word-reader.ts`(新規。`normalizeReading` はここに置いてもよい)、`index.ts`(export)、テスト
-    - 判断 31、32、33。`MockAiWordReader` は、読みの列を呼ばれた順に返す(つながる、切れる、同じ、失敗を作れる)。引数なしは、しりとりでつながる固定の列
+    - 判断 31、32、33。読み取りの結果は、単語の配列(多くて3つ。判断 31、32)。`MockAiWordReader` は、読みの列(候補の配列、1つの単語、または null)を呼ばれた順に返す(つながる、切れる、同じ、失敗を作れる)。引数なしは、しりとりでつながる固定の列
     - テスト: Mock が決まった順に返すこと、尽きたら最後の値、null は失敗
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
     - _Requirements: 7.13、14.14_
   - [ ] 9.3 `GameService`: 読み取りと `naming`、配線
-    - 触るファイル: `packages/core/src/game-service.ts`(`runReader`。`comment` を `naming` の Intent に通す。`wrong_phase` の捨て方)、`bot-services.ts`(`aiWordReader` を渡す。既定は `MockAiWordReader`)、`apps/local-server/src/server.ts`(Mock)、テスト
+    - 触るファイル: `packages/core/src/game-service.ts`(`runReader`。`GateResult.publish` が受理した絵を受け取る形に直す(`room-service.ts` も)。`comment` を `naming` の Intent に通す。`wrong_phase` の捨て方)、`bot-services.ts`(`aiWordReader` を渡す。既定は `MockAiWordReader`)、`apps/local-server/src/server.ts`(Mock)、テスト
     - 1回の読み取りにつき `claimAiSlot(windowMs: 0)` を1回。再試行なし。`ai_comment` は送らない。読めない場合はすべて null。遅れた答えは捨てる
     - テスト: Property 28(`playing` の間は Reading と Intent がどのメッセージにもない。AI の偽物が単語を返しても。`finished` で `result.chain` に入る)。上限、失敗、遅れ、1日の上限。AI 司会者の「ゲーム中は呼ばない」のテストが変わらず通ること
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
@@ -521,7 +521,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
   - [ ] 9.4 `BedrockAiWordReader` と Lambda の配線
     - 触るファイル: `backend/lambdas/src/ai/bedrock-ai-word-reader.ts`(新規)、`select-ai-word-reader.ts`(新規)、`backend/lambdas/src/index.ts`、`handler.ts`、テスト
     - `BedrockAiJudge` と同じクライアント、モデル、8 秒、再試行なし。ログに画像と単語を出さない。CDK の変更は要らない(IAM と環境変数はそのまま)。実際の Bedrock の呼び出しは、所有者に確認してから(デプロイ後)
-    - テスト: 偽のクライアントで、要求(画像1枚)、JSON の答え、`unsafe`、8 秒の時間切れ、再試行なし、ログ
+    - テスト: 偽のクライアントで、要求(画像1枚)、JSON の答え(`{"words": [...]}`、3つまで)、`unsafe`、8 秒の時間切れ、再試行なし、ログ
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
     - _Requirements: 7.13、14.14_
   - [ ] 9.5 local-server と Lambda のテストを、`enabledModes` でモードを固定する形に直す
