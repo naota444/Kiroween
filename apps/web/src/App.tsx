@@ -112,6 +112,7 @@ export function App() {
         comments={state.room.comments}
         secret={state.room.secret}
         answerError={state.room.answerError}
+        answers={state.room.answers}
         sendStatus={state.send.status}
         onAction={handleAction}
         onSendMessage={sendMessage}

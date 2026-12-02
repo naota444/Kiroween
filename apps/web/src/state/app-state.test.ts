@@ -1,7 +1,7 @@
 import { toGameView } from '@doodle-nearby/core';
 import type { GameView, ServerMessage } from '@doodle-nearby/core';
 import type { AppAction, AppState } from './app-state.js';
-import { INITIAL_STATE, reducer } from './app-state.js';
+import { INITIAL_STATE, MAX_ANSWERS_PER_ROUND, MAX_ANSWER_ROUNDS, reducer } from './app-state.js';
 import { describe, expect, it } from 'vitest';
 
 function apply(actions: AppAction[], start = INITIAL_STATE): AppState {
@@ -111,6 +111,7 @@ describe('drawing_added', () => {
       commentSeq: 0,
       secret: null,
       answerError: null,
+      answers: [],
     },
   };
 
@@ -471,5 +472,132 @@ describe('whats_this の答え', () => {
       failed,
     );
     expect(cleared.room?.answerError).toBeNull();
+  });
+});
+
+// Feature: room-modes, Property 23 (b)(c): whats_this の答えの一覧(プレイテスト 1)
+describe('whats_this の答えの一覧', () => {
+  const order = ['red:cat', 'blue:dog'];
+  const view = (round: number, step: 'drawing' | 'guessing', version: number): GameView =>
+    toGameView(
+      {
+        phase: 'playing',
+        version,
+        involved: order,
+        stepStartedAt: 0,
+        order,
+        mode: 'whats_this',
+        round,
+        step,
+        secretWord: 'cat',
+        aliases: [],
+        roundDrawingId: step === 'guessing' ? `d${round}` : null,
+        scores: { 'red:cat': 0, 'blue:dog': 0 },
+        reveal: null,
+      },
+      2,
+    );
+  const joined: AppAction = {
+    type: 'server_message',
+    message: {
+      type: 'room_joined',
+      roomId: 'r1',
+      roomCode: '1234',
+      mode: null,
+      you: { color: 'red', icon: 'cat' },
+      participants: [{ color: 'red', icon: 'cat' }],
+    },
+  };
+  const state = (v: GameView): AppAction => ({
+    type: 'server_message',
+    message: { type: 'game_state', roomId: 'r1', view: v },
+  });
+  const answer = (id: string, drawingId: string, text: string, correct = false): AppAction => ({
+    type: 'server_message',
+    message: {
+      type: 'comment_added',
+      roomId: 'r1',
+      commentId: id,
+      drawingId,
+      sender: { color: 'blue', icon: 'dog' },
+      text,
+      correct,
+    },
+    receivedAt: 1,
+  });
+  it('ラウンドごとに、届いた順で、correct とラウンドの番号を付けて残す。同じ commentId は1回', () => {
+    const s = apply([
+      joined,
+      state(view(1, 'guessing', 1)),
+      answer('a', 'd1', 'dog'),
+      answer('a', 'd1', 'dog'),
+      answer('b', 'd1', 'cat', true), // 勝った答えは、次のラウンドの game_state より先に届く
+      state(view(2, 'drawing', 2)),
+      state(view(2, 'guessing', 3)),
+      answer('c', 'd2', 'sun'),
+    ]);
+    expect(s.room?.answers).toEqual([
+      {
+        drawingId: 'd1',
+        round: 1,
+        entries: [
+          { commentId: 'a', sender: { color: 'blue', icon: 'dog' }, text: 'dog', correct: false },
+          { commentId: 'b', sender: { color: 'blue', icon: 'dog' }, text: 'cat', correct: true },
+        ],
+      },
+      {
+        drawingId: 'd2',
+        round: 2,
+        entries: [
+          { commentId: 'c', sender: { color: 'blue', icon: 'dog' }, text: 'sun', correct: false },
+        ],
+      },
+    ]);
+  });
+  it('答えのないラウンドがあっても、番号は game.round のまま', () => {
+    const s = apply([
+      joined,
+      state(view(1, 'guessing', 1)),
+      state(view(2, 'guessing', 2)),
+      answer('a', 'd2', 'dog'),
+    ]);
+    expect(s.room?.answers.map((r) => r.round)).toEqual([2]);
+  });
+  it(`全ラウンドを残す(最大 ${MAX_ANSWER_ROUNDS})。1ラウンドは最大 ${MAX_ANSWERS_PER_ROUND} 件で、古いものから捨てる`, () => {
+    expect(MAX_ANSWER_ROUNDS).toBe(8);
+    const rounds: AppAction[] = [];
+    for (let r = 1; r <= MAX_ANSWER_ROUNDS + 1; r += 1) {
+      rounds.push(state(view(r, 'guessing', r)), answer(`r${r}`, `d${r}`, 'x'));
+    }
+    const s = apply([joined, ...rounds]);
+    expect(s.room?.answers).toHaveLength(MAX_ANSWER_ROUNDS);
+    expect(s.room?.answers[0]?.round).toBe(2);
+    const many = apply([
+      joined,
+      state(view(1, 'guessing', 1)),
+      ...Array.from({ length: MAX_ANSWERS_PER_ROUND + 5 }, (_, i) => answer(`m${i}`, 'd1', 'x')),
+    ]);
+    expect(many.room?.answers[0]?.entries).toHaveLength(MAX_ANSWERS_PER_ROUND);
+    expect(many.room?.answers[0]?.entries[0]?.commentId).toBe('m5');
+  });
+  it('別の部屋の答えは無視する。部屋を出たら捨てる', () => {
+    const other = apply([
+      joined,
+      {
+        type: 'server_message',
+        message: {
+          type: 'comment_added',
+          roomId: 'other',
+          commentId: 'a',
+          drawingId: 'd1',
+          sender: { color: 'blue', icon: 'dog' },
+          text: 'x',
+          correct: false,
+        },
+      },
+    ]);
+    expect(other.room?.answers).toEqual([]);
+    const left = apply([joined, answer('a', 'd1', 'x'), { type: 'left_room' }, joined]);
+    expect(left.room?.answers).toEqual([]);
   });
 });
