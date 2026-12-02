@@ -170,7 +170,7 @@ export function chainView(
       step,
       drawings,
       words,
-    },
+    } as unknown as GameData, // 古い形(チェーン v3 より前)。toGameView が finished に読み替える。9.6 で作り直す
     n,
   );
 }

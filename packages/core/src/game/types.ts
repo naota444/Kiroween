@@ -55,20 +55,46 @@ export type ModeState =
       reveal: { word: string; winner: PlayerKey | null } | null;
     }
   | {
-      mode: 'picture_chain';
-      cursor: number; // 何番目の Turn か(0 から)。番の人は order[cursor % order.length]
-      step: 'word' | 'draw'; // 同じ人が word → draw の順に行う
-      drawings: (string | null)[]; // 描いた Turn の絵。飛ばした Turn は null
-      words: (string | null)[]; // 送った言葉(playing の間は誰にも送らない)。飛ばした Turn は '-'
+      mode: 'picture_chain'; // チェーン v3(判断 30)
+      cursor: number; // 何番目の Turn か(0 から)。drawing / reading は今の Turn、naming は今 Intent を求める Turn。番の人は order[cursor % order.length]
+      step: 'drawing' | 'reading' | 'naming'; // drawing: 番の人が絵を描く / reading: AI が読んでいる / naming: 描いた人が Intent を送る
+      limit: number; // Turn の上限(start のときの人数から決めて、固定する)
+      left: PlayerKey[]; // 抜けた人(その人の Turn と Intent は飛ばす)
+      drawings: (string | null)[]; // Turn ごとの絵の drawingId。飛ばした Turn は null
+      drawers: (PlayerKey | null)[]; // Turn ごとの、絵を描いた人。飛ばした Turn は null
+      candidates: (string[] | null)[]; // Turn ごとの AI の候補(整形済み。多くて3つ)。読めなかった・飛ばした Turn は null。playing の間は誰にも送らない
+      readings: (string | null)[]; // Turn ごとの Reading(つながった組み合わせの今の側の単語)。なければ null。playing の間は誰にも送らない
+      linkedFrom: (string | null)[]; // Turn ごとの、つながった組み合わせの前の側の単語。つながりを使わなかった Turn は null
+      intents: (string | null)[]; // Turn ごとの Intent(描いたつもり)。まだ・飛ばしたものは null。playing の間は誰にも送らない
+      end: ChainEnd | null; // 描く部分が終わった理由。drawing と reading の間は null
     };
+/** picture_chain の描く部分が終わった理由と、その Turn(0 から)。left は、人が2人未満になったとき */
+export type ChainEnd = { reason: 'broken' | 'repeat' | 'limit' | 'left'; turn: number };
+/** チェーン v3 の結果(finished のときだけ公開する)。画面で計算しない */
+export type ChainTurnResult = {
+  drawingId: string | null; // 飛ばした Turn は null
+  drawer: PlayerKey | null; // 絵を描いた人。飛ばした Turn と古い部屋は null
+  intent: string | null; // 描いた人が送った Intent。なければ null(古い部屋は、古い言葉)
+  reading: string | null; // その Turn の Reading。読めなかったとき、飛ばしたとき、古い部屋は null
+  linkedFrom: string | null; // つながった組み合わせの前の側の単語。つながりを使わなかった Turn と古い部屋は null
+  candidates: string[]; // AI の候補のすべて。読めなかった Turn と古い部屋は空
+  linked: boolean | null; // 前の Turn とつながったか。最初の Turn と、どちらかが読めなかった Turn は null
+};
+export type ChainResult = {
+  turns: ChainTurnResult[];
+  end: ChainEnd; // どこで、なぜ終わったか
+  unread: number; // 絵があるのに読めなかった Turn の数
+};
 
 export type GameResult = {
   winners: PlayerKey[]; // 同点は全員。勝者なしは空
   scores: Record<PlayerKey, number> | null; // whats_this の点数
   tally: Record<string, number> | null; // 投票のモード: drawingId ごとの票数
   panels: (string | null)[] | null; // story / picture_chain: 絵の drawingId を順番に。飛ばしたコマは null
-  words: (string | null)[] | null; // picture_chain の言葉(finished のときだけ公開する)
-  links: boolean[] | null; // picture_chain: 隣どうしの言葉がつながったか(words.length - 1 個)
+  words: (string | null)[] | null; // 古い picture_chain の結果だけ(チェーン v3 では null)
+  links: boolean[] | null; // 古い picture_chain の結果だけ(チェーン v3 では null)
+  /** picture_chain(チェーン v3)の結果。ない・null は、ほかのモードか古い結果(古い部屋では欠けている) */
+  chain?: ChainResult | null;
   /** 投票のモードで、AI 審査員が同点を決めたときだけ。ない・null は審査なし(古い部屋では欠けている) */
   judge?: { winner: PlayerKey; reason: string } | null;
 };
@@ -92,6 +118,7 @@ export type GameEvent =
   | { type: 'comment'; by: PlayerKey; text: string; commentId: string }
   | { type: 'vote'; by: PlayerKey; drawingId: string }
   | { type: 'skip'; by: PlayerKey }
+  | { type: 'read'; turn: number; words: string[] | null } // picture_chain: AI の読み(整形前の単語。null は読めなかった)
   | { type: 'judged'; drawingId: string; reason: string } // AI 審査員の答え(同点の絵の drawingId)
   | { type: 'judge_failed' } // AI 審査員が使えなかった
   | { type: 'left'; who: PlayerKey; humansLeft: number };

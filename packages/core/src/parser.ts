@@ -1,5 +1,6 @@
 import type { GameResult } from './game/types.js';
 import { ROOM_MODES, COMMENT_MAX_CHARS, PANEL_LABELS, type RoomMode } from './room-modes.js';
+import type { ChainEnd, ChainResult, ChainTurnResult } from './game/types.js';
 import {
   GEOHASH_ALPHABET,
   GEOHASH_LENGTH,
@@ -526,6 +527,67 @@ function checkNullableBoolList(v: unknown, name: string): Check<boolean[] | null
           : fail('invalid_field', `${name} entries must be booleans`);
       });
 }
+const CHAIN_END_REASONS = ['broken', 'repeat', 'limit', 'left'] as const;
+
+function checkNullableBool(v: unknown, name: string): Check<boolean | null> {
+  if (v === null || v === undefined) return { ok: true, value: null };
+  return typeof v === 'boolean'
+    ? { ok: true, value: v }
+    : fail('invalid_field', `${name} must be a boolean or null`);
+}
+function checkChainEnd(v: unknown): Check<ChainEnd> {
+  if (!isObject(v)) return fail('invalid_field', 'result.chain.end must be an object');
+  const reason = v.reason;
+  if (typeof reason !== 'string' || !(CHAIN_END_REASONS as readonly string[]).includes(reason)) {
+    return fail('invalid_field', 'result.chain.end.reason is not valid');
+  }
+  const turn = checkInt(v.turn, 'result.chain.end.turn', 0);
+  if (!turn.ok) return turn;
+  return { ok: true, value: { reason: reason as ChainEnd['reason'], turn: turn.value } };
+}
+function checkChainTurn(x: unknown): Check<ChainTurnResult> {
+  if (!isObject(x)) return fail('invalid_field', 'result.chain.turns entries must be objects');
+  const drawingId = checkNullableViewText(x.drawingId ?? null, 'result.chain.drawingId');
+  if (!drawingId.ok) return drawingId;
+  const drawer = checkNullableViewText(x.drawer ?? null, 'result.chain.drawer');
+  if (!drawer.ok) return drawer;
+  const intent = checkNullableViewText(x.intent ?? null, 'result.chain.intent');
+  if (!intent.ok) return intent;
+  const reading = checkNullableViewText(x.reading ?? null, 'result.chain.reading');
+  if (!reading.ok) return reading;
+  const linkedFrom = checkNullableViewText(x.linkedFrom ?? null, 'result.chain.linkedFrom');
+  if (!linkedFrom.ok) return linkedFrom;
+  const candidates = checkList(x.candidates ?? [], 'result.chain.candidates', (c) =>
+    checkViewText(c, 'result.chain.candidates'),
+  );
+  if (!candidates.ok) return candidates;
+  const linked = checkNullableBool(x.linked, 'result.chain.linked');
+  if (!linked.ok) return linked;
+  return {
+    ok: true,
+    value: {
+      drawingId: drawingId.value,
+      drawer: drawer.value,
+      intent: intent.value,
+      reading: reading.value,
+      linkedFrom: linkedFrom.value,
+      candidates: candidates.value,
+      linked: linked.value,
+    },
+  };
+}
+/** result.chain。欠けていれば null(チェーン v3 より前、またはほかのモード) */
+function checkChainResult(v: unknown): Check<ChainResult | null> {
+  if (v === undefined || v === null) return { ok: true, value: null };
+  if (!isObject(v)) return fail('invalid_field', 'result.chain must be an object or null');
+  const turns = checkList(v.turns, 'result.chain.turns', (x) => checkChainTurn(x));
+  if (!turns.ok) return turns;
+  const end = checkChainEnd(v.end);
+  if (!end.ok) return end;
+  const unread = checkInt(v.unread ?? 0, 'result.chain.unread', 0);
+  if (!unread.ok) return unread;
+  return { ok: true, value: { turns: turns.value, end: end.value, unread: unread.value } };
+}
 function checkGameResult(v: unknown): Check<GameResult | null> {
   if (v === null) return { ok: true, value: null };
   if (!isObject(v)) return fail('invalid_field', 'view.result must be an object or null');
@@ -545,6 +607,8 @@ function checkGameResult(v: unknown): Check<GameResult | null> {
   if (!judge.ok) return judge;
   const links = checkNullableBoolList(v.links, 'result.links');
   if (!links.ok) return links;
+  const chain = checkChainResult(v.chain);
+  if (!chain.ok) return chain;
   return {
     ok: true,
     value: {
@@ -555,6 +619,7 @@ function checkGameResult(v: unknown): Check<GameResult | null> {
       words: words.value,
       judge: judge.value,
       links: links.value,
+      chain: chain.value,
     },
   };
 }

@@ -147,7 +147,17 @@ type DrawingAddedBase = {
 export type DrawingAdded = DrawingAddedBase &
   ({ imageData: string; imageKey: null } | { imageData: null; imageKey: string }); // DrawingSubmit と同じ「どちらか一方」の形
 
-export const GAME_STEPS = ['drawing', 'voting', 'guessing', 'word', 'turn', 'judging'] as const;
+// word は古い部屋の picture_chain だけ。reading と naming は picture_chain(チェーン v3)の場面
+export const GAME_STEPS = [
+  'drawing',
+  'voting',
+  'guessing',
+  'word',
+  'turn',
+  'judging',
+  'reading',
+  'naming',
+] as const;
 export type GameStep = (typeof GAME_STEPS)[number];
 export type GamePanelView = {
   drawingId: string | null;

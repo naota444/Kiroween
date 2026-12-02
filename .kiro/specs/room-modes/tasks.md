@@ -500,7 +500,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
 
 - [ ] 9. 【段階9】しりとりの作り直し(チェーン v3)
   - 背景: 遊んでみて、言葉を先に宣言する形(word → draw)は面白くなかった。絵だけを描き、AI が絵を英単語として読み、つながらない絵か同じ単語の絵が出たら終わり、終わったあとに各自が「描いたつもり」を送る形に作り直す。requirements と design は、先に直した(別のコミット。要件 7(書き直し)、8.1、8.5、10.9、11.6、12.7、13.12、14.14、14.15、15.7。判断 30〜35。Property 9、20、26〜28)
-  - [ ] 9.1 規則: `game/picture-chain.ts` を作り直す
+  - [x] 9.1 規則: `game/picture-chain.ts` を作り直す
     - 触るファイル: `packages/core/src/game/picture-chain.ts`、`picture-chain.test.ts`、`types.ts`(`picture_chain` の状態、`ChainEnd`、`ChainResult`、`GameEvent` の `read`)、`index.ts`(`read` の出来事を `reduceGame` に通す)、`view.ts`(`playing` の間は Reading と Intent を出さない。`reading`、`naming` の場面。`finished` の `result.chain`)、`text.ts` または `ai-word-reader.ts`(`normalizeReading`、`normalizeCandidates`)、`messages.ts`(`GameStep` に `reading`、`naming`)、`parser.ts`(新しい `step`、`result.chain`。古い `word` と `words` と `links` も読む)、`migrateChain`(古い部屋の読み替え: `playing` は、その時点の絵で `finished`(`limit`)にする。続ける仕組みは作らない。判断 35)、各テスト
     - 遊び方は、判断 30。Turn の上限、つながりの判定(`hintChar` / `startsWithHint`)、`broken`、`repeat`、`limit`、`left`、`naming`(描いた人が Turn の順に Intent)、スキップと退出
     - テスト: Property 26(候補の列から、つながり(どの組み合わせでもよい)、Reading と `linkedFrom`、終わり方、結果、読めなかった Turn の数)、Property 27(整形)、Property 9、Property 20(2人で最後まで)、古い部屋の読み替え(`playing` の `word` / `draw` は、その時点の絵で `finished`(`limit`)、`finished` の `words` / `links` は `chain` へ)。古い `word` の規則のテストは消す

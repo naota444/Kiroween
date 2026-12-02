@@ -85,3 +85,38 @@ export function startsWithHint(word: string, hint: string): boolean {
   const first = Array.from(normalizeAnswer(word))[0];
   return first !== undefined && first === hint;
 }
+// ---- しりとり(チェーン v3)の AI の読み ----
+
+/** Reading の最大の長さ(英字の数) */
+export const MAX_READING_LENGTH = 24;
+/** AI が返す候補の最大の数 */
+export const MAX_READING_CANDIDATES = 3;
+
+/**
+ * AI の読み(英単語)を、つながりと比較に使う形に整える(判断 32)。
+ * NFKC → 小文字 → 前後の空白を除く → 先頭の冠詞(a、an、the)を除く → a から z 以外をすべて除く。
+ * 空、または MAX_READING_LENGTH を超えるなら null
+ */
+export function normalizeReading(raw: string): string | null {
+  const lower = raw.normalize('NFKC').toLowerCase().trim();
+  const withoutArticle = lower.replace(/^(?:a|an|the)\s+/u, '');
+  const letters = withoutArticle.replace(/[^a-z]/gu, '');
+  if (letters === '' || letters.length > MAX_READING_LENGTH) return null;
+  return letters;
+}
+
+/**
+ * AI の候補を整える。それぞれを normalizeReading で整え、null を捨て、重複を除き、MAX_READING_CANDIDATES までにする。
+ * 元の順番を保つ。1つも残らなければ null(読めなかった)
+ */
+export function normalizeCandidates(words: readonly string[]): string[] | null {
+  const out: string[] = [];
+  for (const raw of words) {
+    if (typeof raw !== 'string') continue;
+    const word = normalizeReading(raw);
+    if (word === null || out.includes(word)) continue;
+    out.push(word);
+    if (out.length >= MAX_READING_CANDIDATES) break;
+  }
+  return out.length === 0 ? null : out;
+}
