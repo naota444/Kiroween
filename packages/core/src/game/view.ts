@@ -203,7 +203,11 @@ export function toGameView(stored: GameData, humans: number): GameView {
         mode: state.mode,
         prompt: state.prompt ?? null,
         ...finishedView(state.result, state.mode),
-        result: { ...state.result, judge: state.result.judge ?? null, chain: state.result.chain ?? null },
+        result: {
+          ...state.result,
+          judge: state.result.judge ?? null,
+          chain: state.result.chain ?? null,
+        },
       };
     case 'playing':
       return {
