@@ -455,6 +455,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 完了の確認: `npm.cmd run lint`(Prettier)
     - _Requirements: 15.3_
   - [ ] 7.7 チェックポイント(段階7)
+    - ※ 結果: `npm.cmd run lint`、`typecheck`、`test`(1318 件が成功、49 件はスキップ)、`build` が通った。ボットが入らないこと、ボットなしで AI のコメントが出ること、答えの一覧は、自動のテスト(core、local-server、Lambda、画面)で確かめた。画面での確認(1つのタブでボットが入らない、2つのタブで `whats_this` の答えの一覧が残る)は、所有者が行う。まだ確認されていないので、7.7 は [x] にしない
     - `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build` がルートで通ること。ローカルで、1つのタブで部屋を作るとボットが入らず、絵を送ると AI のコメント(モック)が出ること。2つのタブで、4つのモードのどれかが選ばれ、`whats_this` で答えの一覧が残ること(画面での確認は所有者が行う)
 
 ## Notes
