@@ -6,6 +6,10 @@
   width: 100%;
   overflow: hidden;
 }
+/* 投票と審査の場面: 下の画面は状況の表示の高さだけにし、残りを上の画面に回す(プレイテスト 2) */
+.room-screen--voting {
+  grid-template-rows: minmax(0, 1fr) auto auto;
+}
 
 .screen {
   min-height: 0;

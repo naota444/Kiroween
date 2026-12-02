@@ -41,9 +41,6 @@ type Props = {
   now?: number;
 };
 
-const same = (a: ParticipantIdentity, b: ParticipantIdentity): boolean =>
-  a.color === b.color && a.icon === b.icon;
-
 /** 描いて投票の結果の、絵ごとの並び(票数と、勝者の絵かどうか) */
 function voteEntries(game: GameView, drawings: BoardDrawing[]): VoteEntry[] {
   const winners = game.result?.winners ?? [];
@@ -145,22 +142,26 @@ export function RoomScreen({
       : null;
   const enlarged =
     enlargedId === null ? undefined : drawings.find((d) => d.drawingId === enlargedId);
-  // 投票できるのは、投票の場面で、まだ票を入れていない人が、ゲームの絵のうち、自分以外の絵を見ているとき
+  // 投票できるのは、投票の場面で、まだ票を入れていない人が、ゲームの絵を見ているとき。
+  // 自分の絵にも入れられる(プレイテスト 2)
   const canVote =
     enlarged !== undefined &&
     game !== null &&
     role === 'voter' &&
     game.step === 'voting' &&
-    game.panels.some((p) => p.drawingId === enlarged.drawingId) &&
-    !(you !== null && same(enlarged.sender, you));
-  // すでに票を入れた人が、ゲームの絵(自分以外)を見ているとき: 「Voted」と出す
+    game.panels.some((p) => p.drawingId === enlarged.drawingId);
+  // すでに票を入れた人が、ゲームの絵を見ているとき: 「Voted」と出す
   const voted =
     enlarged !== undefined &&
     game !== null &&
     role === 'waiting' &&
     game.step === 'voting' &&
-    game.panels.some((p) => p.drawingId === enlarged.drawingId) &&
-    !(you !== null && same(enlarged.sender, you));
+    game.panels.some((p) => p.drawingId === enlarged.drawingId);
+  // 投票と審査の場面では、下の画面を縮めて、上の画面を広げる(プレイテスト 2)
+  const votingLayout =
+    game !== null &&
+    game.phase === 'playing' &&
+    (game.step === 'voting' || game.step === 'judging');
   const showStory = game !== null && game.phase === 'finished' && game.mode === 'story';
   const showVotes =
     game !== null &&
@@ -180,7 +181,7 @@ export function RoomScreen({
   const answersInEnlarged =
     answerEntries !== null && enlarged !== undefined && enlarged.drawingId === roundDrawingId;
   return (
-    <div className="room-screen">
+    <div className={`room-screen${votingLayout ? ' room-screen--voting' : ''}`}>
       {/* 上画面: ヘッダーと共有ボード */}
       <section className="screen screen--top">
         <header className="room-screen__header">
@@ -226,10 +227,12 @@ export function RoomScreen({
               links={game.result?.links ?? []}
             />
           ) : showScores ? (
-            <div className="room-screen__result-scroll">
-              <AnswerRounds rounds={answers} />
-              <ScoresResult scores={game.scores} winners={winnersOf(game)} reveal={null} />
-            </div>
+            <ScoresResult
+              scores={game.scores}
+              winners={winnersOf(game)}
+              reveal={null}
+              details={<AnswerRounds rounds={answers} />}
+            />
           ) : showVotes ? (
             <VoteResult
               prompt={null}

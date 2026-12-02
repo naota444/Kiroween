@@ -137,6 +137,11 @@ stateDiagram-v2
 | 22  | `find_the_one` を Start で選ばない(プレイテスト 1) | `ENABLED_MODES` から `find_the_one` を外し、Start で選ぶのは `story`、`theme_contest`、`whats_this`、`picture_chain` の4つにする。`ROOM_MODES`、パーサーが読む値、`reduceGame` の規則、お題の一覧(`find_the_one` の条件)、画面のモード名は残す | 「お題で競う」とほぼ同じで、遊ぶ人に違いが分からなかった(みんなで遊んだ結果)。型と規則を消すと、すでに保存されたゲームの状態(`mode: 'find_the_one'`)をパーサーが `invalid_field` で捨ててしまい、古い部屋が壊れる。残せば、違いを出せたとき(例: 条件を隠して当てる)に、`ENABLED_MODES` へ1行足すだけで戻せる。規則は `theme_contest` と共有なので、残すコストは小さい |
 | 23  | ボットを部屋に入れない(プレイテスト 1) | `BotServiceOptions` に `botJoinsRooms`(既定は偽)を足す。偽のとき、`maintainBot` は人の参加で `ensureBot` を呼ばない。AI 司会者の呼び出し(`afterHumanDrawing` の `askAiHost`)は、ボットがいるかを見る前に行うので、ボットがいなくても今までどおり動く。local-server と Lambda は設定を渡さない(偽のまま)。ボットのコード(`BotService`、`bot-ports.ts`、`bot-drawing-picker.ts`)、手描きの絵(`@doodle-nearby/core/bot-drawings`)、テストの部品(`bot-test-support.ts`)は**消さない**。テストの部品は、ボットを使う既存のテストが動くよう、`botJoinsRooms: true` を既定で渡す | 消さない理由: ① 切り替えが1か所(`maintainBot` の条件)で済み、戻すのも1行 ② ボットの既存のテストと、チームが描いた手描きの絵を捨てずに済む ③ 人の数を数える `humansOf` と `isBotConnectionId` の分岐を、ボットを戻したときのために保つ。コスト: 使わないコードが残る。消すかどうかは、遊びの確認が進んでから別の変更で決める(今回の変更は、遊びの確認の結果を直すもので、削除は急がない)。`ensureBotsAtLeast` は、設定に関係なく動くが、どこからも呼ばない |
 | 24  | `whats_this` の答えの一覧(プレイテスト 1) | サーバーは答えを保存しない(要件 8.5 のまま)。画面(`apps/web`)が、受け取った `comment_added` を、ラウンド(`drawingId`)ごとに端末のメモリへ並べる。`comment_added` に `correct: boolean` を足し、そのラウンドで勝った答えだけを真にする。`GameService.comment` が、`apply` の結果の `changed`(状態が進んだ = 正解)を、そのまま `correct` に使う。一覧は上の画面に出し、次のラウンドの描く場面の間は、前のラウンドの一覧を残す。全ラウンドの一覧を残し(最大 `MAX_PARTICIPANTS` = 8 ラウンド)、結果の画面では、全ラウンドを `Round <n>` の見出し付きで、ラウンドの順に並べる(プレイテストで「結果を全部見られるように」という意見があったため) | 答えを `Game_State` に持つ案は、間違いの答えのたびに CAS の書き込みと `game_state` の再送が増え(DynamoDB の費用と衝突が増える)、文字が3時間サーバーに残る。端末だけで持てば、書き込みは増えず、「保存しない」規則も守れる。弱点: 途中から入った人は、入る前の答えが見えない(許容。ラウンドは短い)。`correct` を足すのは、画面が `reveal.winner` から推測するより確実なため。得点の規則、20文字、2秒、禁止語、秘密の扱いは変えない(勝った答えは、ラウンドが終わる瞬間に届くので、秘密の言葉が先に漏れない) |
+| 25  | 自分の絵への投票(プレイテスト 2) | 描いて投票で、自分の絵にも票を入れられる。1人1票、2票目は `wrong_phase`、ゲームにない絵は `invalid_field` のまま。同点の `judging` と AI 審査員も今までどおり。規則は `theme_contest` と `find_the_one` で共有しているので、両方が同じになる(`find_the_one` は Start で選ばれない) | 2人で遊ぶと、相手にしか入れられないので、毎回1票ずつの同点になり、投票の意味がなかった(遊んだ人の意見)。自分の絵に入れられると、「一番いいと思う絵」に素直に入れられる。全員が自分に入れたときは全員が同点で、AI 審査員が決める(今までの同点の扱い)。1人1票は変えないので、1人が票を独り占めすることはない |
+| 26  | モードごとに必要な人数(プレイテスト 2) | `MODE_MIN_HUMANS: Record<RoomMode, number>` を足す。`whats_this` は 3、ほかは 2。`MIN_HUMANS`(Start に必要な人数)は 2 のまま(`MODE_MIN_HUMANS` の最小値と同じことをテストで確かめる)。Start の `reduceGame` は、`ctx.enabledModes` のうち `MODE_MIN_HUMANS[mode] <= 人の数` のものから等確率で選ぶ(`eligibleModes(enabled, humans)`)。残りがなければ `not_enough_players`(本番の `ENABLED_MODES` では起きない)。**途中で人が抜けて2人になった `whats_this` は、続ける**(出題者が抜けたラウンドは今までどおり飛ばす)。2人未満で終わるのは今までどおり | `whats_this` は、2人だと答える人が1人しかおらず、当てる競争がない(遊んだ人の意見)。Start の人数を3人に上げる案は、ほかの3つのモードが2人で遊べるのに、2人の部屋で何も遊べなくなる。モードごとの表にすると、Start の判断(2人)と、選ぶ対象の判断(モードごと)を分けられ、将来のモードも1行で人数を決められる。途中で2人になったときに終わらせる案は、それまでの点数を捨て、遊んでいる人を驚かせる。2人でも出題者と答える人がいて規則は進むので、下限は Start のときだけに使う |
+| 27  | `story` のお題(プレイテスト 2) | `STORY_PROMPTS` を、誰でも知っている昔話・寓話・童話の題名 20 個にする(例: "The Three Little Pigs"、"The Tortoise and the Hare"、"Momotaro, the Peach Boy")。選ぶ基準: ① 著作権の切れた昔話・寓話・童話(イソップ、グリム、アンデルセン、日本の昔話など)② 4コマ(Beginning、Middle、Twist、Ending)で描ける、はっきりした筋がある ③ 子どもにも向く ④ 特定の会社の映画や作品の名前、キャラクターを使わない。題名が特定の会社の映画の題名として強く知られている話は、昔話でも入れない(誤解を避ける) | 今のお題(「A cat goes on an adventure」など)は、筋がないので何を描けばよいか分かりにくく、盛り上がらなかった(遊んだ人の意見)。誰でも筋を知っている話なら、Beginning から Ending まで、何を描くかがすぐ決まる。`GameView.prompt` の形は変えない(英語の短い文字列) |
+| 28  | 投票の場面の下の画面(プレイテスト 2) | 描いて投票の `voting` と `judging` の場面では、下の画面にキャンバスを出さない(今も出していない。状況の表示だけ)。そのうえで、上下の高さの配分を変え、上の画面を広げて、ゲームの絵を大きく見られるようにする。具体的な配分は、画面の設計(タスク 8.4)で決めて、承認を得る | 投票の場面では描かないので、下の画面の大部分が空いていた。上の画面の絵が小さく、違いが分かりにくかった(遊んだ人の意見) |
+| 29  | 結果の画面の並び(プレイテスト 2) | すべてのモードで、結果の画面を「要約(一番上。スクロールしない)」と「中身(その下。スクロールする)」に分ける。要約: 描いて投票は勝者と AI 審査員の選び、`whats_this` は勝者と点数、`story` はお題、`picture_chain` は「Links: n / m」。中身: 絵と票数、全ラウンドの答えの一覧、コマ、絵と言葉の並び。具体的な部品の分け方は、画面の設計(タスク 8.4)で決めて、承認を得る | 今は、`whats_this` の点数が答えの一覧の下にあり、勝者を見るのにスクロールが要った。ほかのモードも、結果が上の画面からはみ出すと、見えない所があった(遊んだ人の意見)。要約を一番上に固定すると、どのモードでも、まず結果が分かる |
 
 ### 調査で確認した事項(2026-11-28、現在の `main` のコード)
 
@@ -164,6 +169,13 @@ stateDiagram-v2
 - `comment_added` は、`GameService.comment` が `apply`(CAS)のあとに `deliverComment` で送る。間違いは状態が変わらず(`applied.changed` が偽)、正解は状態が次のラウンドへ進む(真)。正解のあとに届いた答えは、状態が `drawing` の場面なので `wrong_phase` になり、`comment_added` は送られない
 - 画面は `app-state.ts` の `room.comments`(流れ中のコメント。最大 20 件、約 6 秒で見えなくなる)だけを持ち、一覧はない。`reveal`(前のラウンドの答えと正解者)は、次のラウンドの描く場面の間だけ `game_state` に入り、`finished` の `GameView` には入らない。結果の画面(`ScoresResult`)は、`reveal` を出さない
 
+### 調査で確認した事項(プレイテスト 2、現在の `main`)
+
+- 投票の規則は `game/draw-and-vote.ts` の `drawAndVoteVote` にあり、`state.drawings[by] === drawingId`(自分の絵)を `invalid_field` で断っている。画面(`room-screen.tsx`)も、拡大表示の投票ボタンを、自分の絵では出さない(`canVote`)
+- Start のモードは、`reduceGame` の `start` が `decideStartMode(ctx)`(`pickRoomMode(ctx.random, ctx.enabledModes)`)で選ぶ。人の数は `event.players.length` で分かる
+- `whats_this` の退出(`whatsThisLeft`)は、残りが2人未満なら終わり、2人以上なら続ける。途中で2人になったときは、すでに続ける動きになっている
+- 上下の画面は、`room-screen` の CSS グリッド(`grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr)`)で、同じ高さに分けている。投票の場面の下の画面は、状況の表示だけで、キャンバスはない
+- 結果の部品(`VoteResult`、`ScoresResult`、`StoryResult`、`ChainResult`)は、`room-screen__board` の中に出す。どれもスクロールの指定がなく、はみ出した部分は `.screen` の `overflow: hidden` で切れる。`whats_this` は、点数が答えの一覧(スクロールの中)の下にある
 ### 未確認の点(実装時に確認する)
 
 | 点                                                                                                     | 確認方法                                                                                                                     |
@@ -185,8 +197,12 @@ export const ROOM_MODES = [
 ] as const;
 export type RoomMode = (typeof ROOM_MODES)[number];
 
-/** Start に必要な人の参加者数(ボットは数えない)。すべてのモードで同じ */
+/** Start に必要な人の参加者数(ボットは数えない)。MODE_MIN_HUMANS の最小値と同じ */
 export const MIN_HUMANS = 2;
+/** モードごとに、Start で選べる人の参加者数の下限(プレイテスト 2) */
+export const MODE_MIN_HUMANS: Readonly<Record<RoomMode, number>>; // whats_this は 3、ほかは 2
+/** enabled のうち、人が humans 人で選べるモード(順番は enabled のまま) */
+export function eligibleModes(enabled: readonly RoomMode[], humans: number): RoomMode[];
 
 /** Start で選ぶモード。ROOM_MODES から find_the_one を除いたもの(プレイテスト 1) */
 export const ENABLED_MODES: readonly RoomMode[];
@@ -375,7 +391,7 @@ export function reduceGame(state: GameData, event: GameEvent, ctx: GameContext):
 | ---------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | `start`    | lobby                                             | `prompt` を一覧から選ぶ。`step = 'drawing'`                                                              |
 | `drawing`  | `step = 'drawing'`、まだ出していない              | `drawings[by]`。全員が出したら、絵が2枚以上なら `voting`、そうでなければ `finished`(勝者なし)           |
-| `vote`     | `step = 'voting'`、まだ票がない、自分の絵ではない | `votes[by]`。出した人全員が票を入れたら、最多票が1人なら `finished`、同点なら `judging`、票なしなら勝者なしで `finished` |
+| `vote`     | `step = 'voting'`、まだ票がない(自分の絵にも入れられる。プレイテスト 2) | `votes[by]`。出した人全員が票を入れたら、最多票が1人なら `finished`、同点なら `judging`、票なしなら勝者なしで `finished` |
 | `skip`     | 45 秒以上                                         | `drawing` なら提出を締め切って上と同じ。`voting` なら今ある票で、上の `vote` と同じ(同点なら `judging`)。`judging` なら、同点のまま `finished`(`judge = null`) |
 | `judged`   | `step = 'judging'`。同点の絵の drawingId と reason | 勝者はその絵の持ち主1人で `finished`、`result.judge = { winner, reason }`。同点の絵でなければ、`judge_failed` と同じ |
 | `judge_failed` | `step = 'judging'`                          | 同点の全員が勝者で `finished`、`judge = null`。`judging` でなければ `wrong_phase` |
@@ -398,6 +414,7 @@ export function reduceGame(state: GameData, event: GameEvent, ctx: GameContext):
 | `left`     | 出題者が抜けた                                                                | `skip` と同じ(45 秒を待たない)                                                                                               |
 
 - 正解の判定は、`normalizeAnswer` で整形した文字列の一致。`aliases` も同じ整形をして比べる
+- 人が3人以上のときだけ始まる(判断 26)。途中で2人になっても続け、2人未満で終わる(`whatsThisLeft` の今の動き)
 
 - **答えの一覧(プレイテスト 1。判断 24)**: 規則(`reduceGame`)と状態は変えない。得点(正解者 +1、出題者 +1、ラウンドは人数分、合計点で勝者)、20 文字、2 秒、禁止語、秘密の扱いも、そのまま。足すのは、`comment_added` の `correct` と、画面の一覧だけ。画面は、ラウンドごと(`drawingId` ごと)に、受け取った順で `{ commentId, sender, text, correct }` を並べる。1ラウンドに 50 件、残すラウンドは全部(ラウンドは人数分なので、最大 `MAX_PARTICIPANTS` = 8)。各ラウンドには、受け取ったときの `game.round` をラウンドの番号として持つ(答えのなかったラウンドがあっても、番号がずれない)。ラウンドが終わると、次のラウンドの描く場面の間は、前のラウンドの一覧を「答えが何で、誰が当てたか」といっしょに残す。結果の画面(点数の上)には、全ラウンドの一覧を、`Round <n>` の見出し付きでラウンドの順に並べ、スクロールで全部見られるようにする。見出しには秘密の言葉を出さない(最後のラウンドの言葉は `finished` の `GameView` に入らず、画面が知らないため)。答えのなかったラウンドは並べない。勝った答えには ✓ と「Winner」を付ける。スキップや出題者の退出で終わったラウンドには、勝った答えがない
 #### 4.4 picture_chain
@@ -420,8 +437,8 @@ Turn の数は `max(人数, 4)`(最大 8)。番の人は `order[cursor % 人数]
 #### 人が2人のとき(4つの規則の確認)
 
 - `story`: コマは4つ。A, B, A, B の順に描き、Beginning、Middle、Twist、Ending になる。どちらかが抜けると、残りが 1 人になるので、そこまでのコマで `finished` になる。飛ばしたコマは空のまま、ほかのコマは残る
-- 描いて投票: 絵が2枚そろえば、投票に進む。2人は互いに相手の絵にしか入れられないので、必ず1票ずつの同点になり、`judging` に進んで、AI 審査員が1人を選ぶ(使えなければ、両方が勝者)。1人が絵を出さなければ、絵が1枚だけなので、勝者なしで `finished`
-- `whats_this`: ラウンドは2つ。出題者でない人は、どちらのラウンドも相手の1人だけで、その人が答える。2人が揃って正解を送る競争は起きない
+- 描いて投票: 絵が2枚そろえば、投票に進む。2人が別々の絵に入れると(自分の絵どうし、または相手の絵どうし)、1票ずつの同点になり、`judging` に進んで、AI 審査員が1人を選ぶ(使えなければ、両方が勝者)。2人が同じ絵に入れると、その絵の持ち主が勝つ(プレイテスト 2)。1人が絵を出さなければ、絵が1枚だけなので、勝者なしで `finished`
+- `whats_this`: 人が2人では Start で選ばない(`MODE_MIN_HUMANS` が 3。判断 26)。3人で始めて途中で1人が抜けたときは、残りの2人で続ける(出題者でない人は1人で、その人が答える)
 - `picture_chain`: Turn は 4 つ(A, B, A, B)。各 Turn で言葉を送って描くので、描くのが4回、言葉が4回、つながりが3つで `finished` になる
 
 #### 4.5 共通の部品(`game/text.ts`)
@@ -440,7 +457,7 @@ export function startsWithHint(word: string, hint: string): boolean;
 ```
 
 - 禁止語の一覧(`banned-words.ts`)は、英語と日本語。**短い一覧をチームが管理し、レビューする**。部分一致なので、無害な言葉を弾くことがある(許容する)。一覧がすべての不適切な内容を防ぐわけではない。公開のデモでは、長さと頻度の制限が主な歯止めである
-- 秘密の言葉の一覧(`content.ts`)は、描きやすい名詞を50個以上。各言葉に、英語と日本語の Alias を付ける。お題の一覧は、`theme_contest` に30個以上(名詞)、`find_the_one` に20個以上(条件。プレイテスト 1 のあとも一覧は残すが、Start では使わない)、`story` に20個ほど(物語の出だし。`STORY_PROMPTS`)。どれも英語の短い文で、不適切にならないものにする
+- 秘密の言葉の一覧(`content.ts`)は、描きやすい名詞を50個以上。各言葉に、英語と日本語の Alias を付ける。お題の一覧は、`theme_contest` に30個以上(名詞)、`find_the_one` に20個以上(条件。プレイテスト 1 のあとも一覧は残すが、Start では使わない)、`story` に20個ほど(プレイテスト 2 から、昔話・寓話・童話の題名。`STORY_PROMPTS`。判断 27)。どれも英語の短い文で、不適切にならないものにする
 
 ### 5. `GameService`(`packages/core/src/game-service.ts`)
 
@@ -612,6 +629,7 @@ export interface AiJudge {
 | 名前                    | 値            | 場所                                       |
 | ----------------------- | ------------- | ------------------------------------------ |
 | `MIN_HUMANS`            | 2             | 同上                                       |
+| `MODE_MIN_HUMANS`       | `whats_this` 3、ほか 2 | `room-modes.ts`(プレイテスト 2) |
 | `COMMENT_MAX_CHARS`     | 20            | 同上                                       |
 | `COMMENT_INTERVAL_MS`   | 2,000         | 同上                                       |
 | `SKIP_AFTER_MS`         | 45,000        | 同上                                       |
@@ -649,7 +667,7 @@ export interface AiJudge {
 
 ### Property 5: 描いて投票の規則
 
-*For any* 絵と票の列で、1人が提出する絵は高々1枚、1人が入れる票は高々1つ。自分の絵への票は受け付けない。最多票が1人なら、その人が唯一の勝者で `finished`。同数(2人以上)なら `finished` にせず `judging` に進む。票がなければ勝者なしで `finished`。審査員が使えないときの同点の結果は、同数の全員が勝者。
+*For any* 絵と票の列で、1人が提出する絵は高々1枚、1人が入れる票は高々1つ。自分の絵への票も受け付けて、数える(プレイテスト 2)。最多票が1人なら、その人が唯一の勝者で `finished`。同数(2人以上)なら `finished` にせず `judging` に進む。票がなければ勝者なしで `finished`。審査員が使えないときの同点の結果は、同数の全員が勝者。
 
 **Validates: 要件 5.2、5.4、5.5**
 
@@ -739,7 +757,7 @@ export interface AiJudge {
 
 ### Property 20: 人が2人でも最後まで進む
 
-*For any* 人の参加者が 2 人の `story`、描いて投票、`whats_this`、`picture_chain`(Turn は 4 つ。描くのが4回、言葉が4回)で、出来事を規則どおりに並べると、必ず `finished` になる。投票のモードは、1票ずつの同点で `judging` に進み、`judged` なら選ばれた1人が勝者、`judge_failed` か `skip` なら両方が勝者になる。
+*For any* 人の参加者が 2 人の `story`、描いて投票、`picture_chain`(Turn は 4 つ。描くのが4回、言葉が4回)で、出来事を規則どおりに並べると、必ず `finished` になる。投票のモードは、別々の絵に1票ずつなら同点で `judging` に進み、`judged` なら選ばれた1人が勝者、`judge_failed` か `skip` なら両方が勝者になる。`whats_this` は、人が3人で始めると最後まで進み、途中で1人が抜けて2人になっても、最後まで進む(プレイテスト 2)。
 
 **Validates: 要件 4.1、5.5、6.1、7.1、14.10**
 
@@ -759,6 +777,10 @@ export interface AiJudge {
 *For any* 参加と退出の列(人が部屋を作る、入る、2人目が入る、全員が出る)で、`botJoinsRooms` が偽(既定)のとき、部屋の参加者に、接続 ID が `bot:` で始まるものは入らない。AI 司会者は、ボットがいない部屋でも、`lobby` と `finished` では、人の絵のあとにコメントを送る(部屋ごとの 20 秒と1日の上限を守る)。`botJoinsRooms` が真のときは、今までどおり(1体加わり、最後の人が出ると退出する)。
 **Validates: 要件 11.1、14.5**
 
+### Property 25: モードは人の数で選べるものからだけ選ばれる
+
+*For any* 人の数 h(2〜8)と乱数で、Start で選ばれるモードは、`ENABLED_MODES` のうち `MODE_MIN_HUMANS[mode] <= h` のもの。h = 2 では `whats_this` は選ばれず、残りの3つが同じ数ずつ選ばれる。h >= 3 では4つが同じ数ずつ選ばれる。`MIN_HUMANS` は `MODE_MIN_HUMANS` の最小値と等しい。選べるモードがないときは `not_enough_players` で、状態は変わらない。
+**Validates: 要件 1.3、6.1、14.13**
 ## Error Handling
 
 | 状況                                                                         | エラーコード       | 備考                                                             |
@@ -766,7 +788,7 @@ export interface AiJudge {
 | `game_start` を、`lobby` でないときに送った                                  | `wrong_phase`      | 状態は変えない                                                   |
 | 場面に合わない操作(描く番でない絵、出題者の Comment、2枚目の絵、2票目)       | `wrong_phase`      | 絵は保存も配信もしない                                           |
 | 参加者でない接続からのゲーム操作                                             | `invalid_field`    | 既存の絵の送信と同じ扱い                                         |
-| 自分の絵への投票、ゲームにない `drawingId`                                   | `invalid_field`    |                                                                  |
+| ゲームにない `drawingId` への投票                                            | `invalid_field`    | 自分の絵への投票は受け付ける(プレイテスト 2)                    |
 | Comment が空、または 20 文字超                                               | `invalid_field`    | 短くして受け付けない                                             |
 | 2 秒以内の連続した Comment                                                   | `rate_limited`     | 記録を更新しない                                                 |
 | 禁止語を含む Comment                                                         | `comment_blocked`  | 配信しない、保存しない、ログに出さない                           |
@@ -812,6 +834,7 @@ export interface AiJudge {
 | 5    | `picture_chain`(言葉の入力、しりとりの規則、結果の並び)                                                                                                                    | 中       |
 | 6    | 仕上げ: `docs/judges.md`、実機の確認、(任意)AI(Bedrock)が人の絵を見て、ボットとして `whats_this` の答えを送る(ゲームがすべて終わった後だけ) | 小       |
 | 7    | プレイテスト 1 の変更: `find_the_one` を Start で選ばない、ボットを部屋に入れない、`whats_this` の答えの一覧(タスク 7.1〜7.6) | 中       |
+| 8    | プレイテスト 2 の変更: 自分の絵への投票、モードごとの人数(`whats_this` は3人以上)、`story` のお題、投票の場面と結果の画面の並び(タスク 8.1〜8.6) | 中       |
 
 段階1〜5は、それぞれ別の PR にする。段階1だけでは、目的を表示するだけで、ルールが動かない。**公開するのは、段階1と2を合わせた後が望ましい**。
 

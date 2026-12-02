@@ -72,8 +72,11 @@ describe('story の規則(お題つきの4コマ以上)', () => {
     expect(a).toEqual(b);
   });
 
-  it('STORY_PROMPTS: 20 個ほどあり、空と重複がなく、英語の短い文', () => {
-    expect(STORY_PROMPTS.length).toBeGreaterThanOrEqual(20);
+  it('STORY_PROMPTS: 昔話・童話の題名が 20 個ほどあり、空と重複がなく、英語の短い文(プレイテスト 2)', () => {
+    expect(STORY_PROMPTS.length).toBeGreaterThanOrEqual(18);
+    expect(STORY_PROMPTS.length).toBeLessThanOrEqual(24);
+    expect(STORY_PROMPTS).toContain('The Three Little Pigs');
+    for (const prompt of STORY_PROMPTS) expect(prompt.length).toBeLessThanOrEqual(40);
     expect(new Set(STORY_PROMPTS).size).toBe(STORY_PROMPTS.length);
     for (const prompt of STORY_PROMPTS) {
       expect(prompt.trim()).toBe(prompt);

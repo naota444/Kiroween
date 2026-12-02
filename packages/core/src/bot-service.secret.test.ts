@@ -11,18 +11,21 @@ describe('秘密の言葉は出題者以外に届かない (Property 12)', () =>
     const a = h.client('a');
     const b = h.client('b');
     const c = h.client('c');
+    const d = h.client('d');
     await a.send({ type: 'create_room', geohash: null });
     const created = a.received().find((m) => m.type === 'room_created');
     if (created?.type !== 'room_created') throw new Error('no room');
     const { roomId, roomCode } = created;
     await b.send({ type: 'join_by_code', roomCode });
+    // whats_this は人が3人以上で始まる(プレイテスト 2)
+    await d.send({ type: 'join_by_code', roomCode });
     await a.send({ type: 'game_start', roomId });
     const game = (await h.store.getRoomById(roomId))?.game;
     if (game?.phase !== 'playing' || game.mode !== 'whats_this') throw new Error('not whats_this');
     aiHost.result = { ok: true, unsafe: false, comment: game.secretWord, subject: 'cat' };
     // 途中参加の観戦者も含める
     await c.send({ type: 'join_by_code', roomCode });
-    const clients = [a, b, c];
+    const clients = [a, b, c, d];
     const drawer = clients.find((cl) => cl.received().some((m) => m.type === 'game_secret'));
     if (!drawer) throw new Error('no drawer');
     await drawer.send({ type: 'drawing_submit', roomId, imageData: png, imageKey: null });

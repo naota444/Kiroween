@@ -31,6 +31,16 @@
 2. **ボットを部屋に入れない。** ゲームは人が2人以上で遊ぶので、ボットがいても Start が押せず、分かりにくかったため。人が部屋に入ってもボットは加わらない(要件 11、ai-host の要件 1)。AI 司会者のコメントは、ボットがいなくても、ロビーとゲームのあとに今までどおり出る。「審査員が1人・1台でもすべてを試せる」という方針は外し、1台では AI のコメントを、ゲームはタブ2つ(または2台)で試す(要件 15)
 3. **`whats_this` の答えを一覧で残す。** 答えが絵の上を流れて消えるため、誰が何と答えたか、誰が当てたかが分からなかった。そのラウンドの答えを、全員分、一覧で残し、最初の正解を目立たせる。得点の規則は変えない(要件 6.10〜6.13)
 
+### プレイテスト 2 の変更
+
+プレイテスト 1 の残りとして、次の5つを変えた。
+
+1. **`theme_contest` で自分の絵にも投票できる。** 1人1票は変えない。同点のときの AI 審査員も今までどおり(要件 5.4、5.5)。規則は `find_the_one` と共有なので、`find_the_one` も同じになる(Start では選ばれない)
+2. **`whats_this` は人が3人以上のときだけ遊ぶ。** 2人では答える人が1人しかおらず、当てる競争にならないため。Start に必要な人数(2人)は変えず、モードごとに必要な人数(Mode_Min_Humans)を持たせる。人が2人のときの Start は、残りの3つから選ぶ(要件 1.3、6.1)。ゲームの途中で人が抜けて2人になっても、続ける(要件 6.14)
+3. **`story` のお題を、誰でも知っている昔話・童話にする。** 今のお題は盛り上がらず、何を描けばよいか分かりにくかったため。4コマ(Beginning、Middle、Twist、Ending)で描ける話で、著作権の切れた昔話・童話だけにする。特定の会社の映画や作品の名前・キャラクターは使わない(要件 4.8)
+4. **投票の場面では、下の画面のキャンバスを隠し、上の画面の絵を大きく見られるようにする**(要件 10.8)
+5. **結果の画面は、すべてのモードで、勝者と点数(勝ち負けのないモードは結果の要約)を一番上に出し、その下に結果の中身を並べる。** はみ出して見えない所がないよう、全部見られるようにする(要件 10.9)
+
 ### 前提(依存)
 
 - Spec「local-prototype」の `RoomService`、`RoomStore`、メッセージ型・パーサー、画面(`apps/web`)が実装済みであること
@@ -51,7 +61,8 @@
 ## Glossary
 
 - **Room_Mode**: 部屋の目的。`theme_contest`、`picture_chain`、`whats_this`、`story`、`find_the_one` のどれか1つ。部屋の作成時には決まっておらず(`null`)、Game_Start を受けたときに決まる。決まったあとは、部屋が消えるまで変わらない
-- **Min_Humans**: Game_Start に必要な、人の参加者数。2(すべてのモードで同じ)。ボットは数えない
+- **Min_Humans**: Game_Start に必要な、人の参加者数。2。ボットは数えない。Mode_Min_Humans の最小値と同じ
+- **Mode_Min_Humans**: モードごとに、そのモードを Start で選べる人の参加者数の下限。`whats_this` は 3、ほかのモードは 2(プレイテスト 2)
 - **Human_Participant**: 参加者のうち、ボットでないもの(接続 ID が `bot:` で始まらない)。ゲームに加わるのは、Human_Participant だけである
 - **Game**: 1つの部屋で行う、Room_Mode に沿った1回きりのミニゲーム。状態は `lobby`、`playing`、`finished` のどれか
 - **Lobby**: ゲームの開始前。今までどおり自由に描ける
@@ -98,7 +109,7 @@
 
 1. THE Game_Service SHALL use one Min_Humans for all Room_Modes: 2. A Game is played by human participants only (requirement 2.3), so every mode can be played with Min_Humans human participants.
 2. WHEN a Room is created, THE Room SHALL have no Room_Mode, and THE Room_Service SHALL send `mode: null` in `room_created`, and in `room_joined` while the Game is `lobby`.
-3. WHEN a `game_start` is accepted (requirement 2.3), THE Game_Service SHALL choose exactly one of the Room_Modes in `ENABLED_MODES` at random with equal probability, and SHALL NOT change it for the life of the Room. `ENABLED_MODES` has 4 modes (`story`, `theme_contest`, `whats_this`, `picture_chain`); `find_the_one` is not in it (playtest 1), but stays in `ROOM_MODES`.
+3. WHEN a `game_start` is accepted (requirement 2.3), THE Game_Service SHALL choose exactly one of the Room_Modes in `ENABLED_MODES` at random with equal probability, and SHALL NOT change it for the life of the Room. `ENABLED_MODES` has 4 modes (`story`, `theme_contest`, `whats_this`, `picture_chain`); `find_the_one` is not in it (playtest 1), but stays in `ROOM_MODES`. THE Game_Service SHALL choose only among the modes of `ENABLED_MODES` whose Mode_Min_Humans is at most the number of Human_Participants (playtest 2): with two Human_Participants, it chooses one of `story`, `theme_contest` and `picture_chain` with equal probability, and with three or more, one of the 4 modes. IF no mode is left (only possible with a test setting of `ENABLED_MODES`), THEN THE Game_Service SHALL reject `game_start` with `not_enough_players` and SHALL NOT change the Game.
 4. THE Game_Service SHALL write the chosen Room_Mode in the same atomic update that sets the Game to `playing`, so that nobody can see a `playing` Game without its Room_Mode.
 5. THE Game_Service SHALL take the random number generator as an injected dependency, so that tests can fix the chosen Room_Mode.
 6. WHILE the Game is `playing` or `finished`, THE Room_Service SHALL include the Room_Mode in `room_joined`, and THE Game_View SHALL carry it; WHILE the Game is `lobby`, the Game_View SHALL carry `mode: null`.
@@ -149,7 +160,7 @@
 5. IF a participant's Panel is skipped, THEN THE Game_Service SHALL keep the Panel_Labels of the other Panels unchanged, and the result SHALL show a blank place for the skipped Panel.
 6. WHEN the Game is `finished`, THE Web_App SHALL show the Story_Prompt as the heading and the Panels in order with their Panel_Labels and the name tag of who drew each one, as one story.
 7. THE story Game SHALL NOT use any text input.
-8. WHEN a `story` Game starts, THE Game_Service SHALL choose one Story_Prompt at random from a fixed English list of about 20 short sentences that are suitable for children and easy for anyone to draw, using only the random number generator given to the Game, and SHALL show it to every participant in the `prompt` field of `GameView` (a field that already exists).
+8. WHEN a `story` Game starts, THE Game_Service SHALL choose one Story_Prompt at random from a fixed English list of about 20 well-known folk tales and fairy tales whose stories can be drawn in four panels (Beginning, Middle, Twist, Ending), such as "The Three Little Pigs" or "The Tortoise and the Hare" (playtest 2). The list SHALL contain only tales in the public domain (old folk tales, fables and fairy tales), SHALL NOT contain the name of a film or work of a particular company or any of its characters, and SHALL be suitable for children. THE Game_Service SHALL choose it using only the random number generator given to the Game, and SHALL show it to every participant in the `prompt` field of `GameView` (a field that already exists).
 9. WHEN a participant leaves while the Game is `playing`, THE Game_Service SHALL skip that participant's turns and go on with the remaining Human_Participants in the Turn_Order; if it is the leaving participant's turn, that Panel is left blank. WHEN fewer than 2 Human_Participants remain, THE Game_Service SHALL set the Game to `finished` with the Panels drawn so far.
 
 ### Requirement 5: お題で競う、条件に当てはまる人(描いて投票)
@@ -161,8 +172,8 @@
 1. WHEN a `theme_contest` or `find_the_one` Game starts, THE Game_Service SHALL choose one Prompt at random from a fixed English list for that mode (a theme such as "a cat" for `theme_contest`, a condition such as "something round" for `find_the_one`), and SHALL show it to every participant.
 2. THE Game_Service SHALL let every participant submit exactly one drawing in the Drawing_Phase, and SHALL reject a second drawing from the same participant with `wrong_phase`.
 3. WHEN every participant has submitted a drawing, or a participant sends `game_skip` as in Requirement 3, THE Game_Service SHALL move to the Voting_Phase if at least 2 drawings were submitted; otherwise it SHALL set the Game to `finished` with no winner.
-4. THE Game_Service SHALL let each participant who submitted a drawing vote exactly once, for a drawing of another participant, using `vote_submit`, and SHALL reject a vote for the voter's own drawing, a second vote, and a vote for a drawing that is not in the Game with `invalid_field` or `wrong_phase`.
-5. WHEN every voter has voted, or a participant sends `game_skip` in the Voting_Phase, THE Game_Service SHALL count the votes. IF exactly one drawing has the most votes, THEN THE Game_Service SHALL set the Game to `finished` and name the owner of that drawing as the only winner. IF no vote was cast, THEN it SHALL set the Game to `finished` with no winner. IF two or more drawings share the most votes (a tie), THEN it SHALL move the Game to the Judging_Phase (criterion 9) instead of finishing it. With two Human_Participants, each can vote only for the other, so the votes always tie one to one and the Game always goes to the Judging_Phase; this is intended.
+4. THE Game_Service SHALL let each participant who submitted a drawing vote exactly once, for any drawing of the Game, the voter's own drawing included (playtest 2), using `vote_submit`, and SHALL reject a second vote with `wrong_phase` and a vote for a drawing that is not in the Game with `invalid_field`.
+5. WHEN every voter has voted, or a participant sends `game_skip` in the Voting_Phase, THE Game_Service SHALL count the votes. IF exactly one drawing has the most votes, THEN THE Game_Service SHALL set the Game to `finished` and name the owner of that drawing as the only winner. IF no vote was cast, THEN it SHALL set the Game to `finished` with no winner. IF two or more drawings share the most votes (a tie), THEN it SHALL move the Game to the Judging_Phase (criterion 9) instead of finishing it. With two Human_Participants, the votes tie one to one whenever the two vote for different drawings (each for their own, or each for the other), and the Game goes to the Judging_Phase; when both vote for the same drawing, its owner wins.
 6. WHILE the Game is in the Voting_Phase, THE Game_View SHALL show only how many votes have been cast and how many are needed, and SHALL NOT show who voted for what.
 7. THE Web_App SHALL show the winners by their name tags and the vote counts when the Game is `finished`.
 8. THE two modes SHALL NOT use any text input.
@@ -180,7 +191,7 @@
 
 #### Acceptance Criteria
 
-1. WHEN a `whats_this` Game starts, THE Game_Service SHALL run one round per Human_Participant, and each Human_Participant SHALL be the Drawer in exactly one round, in the Turn_Order. With two Human_Participants, there are two rounds, and in each round the other participant is the only one who answers, so the Game can be played to the end.
+1. WHEN a `whats_this` Game starts, THE Game_Service SHALL run one round per Human_Participant, and each Human_Participant SHALL be the Drawer in exactly one round, in the Turn_Order. THE Mode_Min_Humans of `whats_this` SHALL be 3 (playtest 2): with two Human_Participants there is only one answerer in each round and no race to guess first, so THE Game_Service SHALL NOT start a `whats_this` Game with fewer than three Human_Participants (requirement 1.3).
 2. WHEN a round starts, THE Game_Service SHALL choose a Secret_Word at random from a fixed word list, and SHALL send it only to the Drawer in a `game_secret` message.
 3. THE Game_Service SHALL let the Drawer submit exactly one drawing in the round; WHEN it is accepted, the Guessing_Phase SHALL begin.
 4. WHILE the Guessing_Phase is on, THE Game_Service SHALL accept `comment_submit` from every participant except the Drawer, and SHALL deliver each accepted Comment to every participant in a `comment_added` message tied to the round's drawing.
@@ -193,6 +204,7 @@
 11. THE `comment_added` message SHALL carry `correct: true` for the Comment that won the round (criterion 6), and `correct: false` for every other Comment. THE Web_App SHALL make that entry stand out in the list (a check mark and a "Winner" label next to the name tag), so that everyone can see who answered what and who guessed it. A round that ended by `game_skip` or by the Drawer leaving has no such entry.
 12. WHEN a round ends, THE Web_App SHALL keep the list of that round visible with the revealed Secret_Word while the next round's Drawing_Phase is on. The next round's Guessing_Phase SHALL start with an empty list. THE Web_App SHALL keep the lists of every round of the Game (up to one round per Human_Participant, at most `MAX_PARTICIPANTS`), and WHEN the Game is `finished`, SHALL show all of them on the result screen with the points, one after another in round order, each under a heading `Round <n>`, so that the participant can scroll through every round.
 13. THE scoring SHALL NOT change: 1 point to the first correct Comment's sender and 1 point to the Drawer, one round per Human_Participant, the most points win. THE limits of Requirement 8 (20 characters, one Comment per 2 seconds per connection, Banned_Words) SHALL apply as before, and the Secret_Word SHALL NOT reach anyone but the Drawer before the round ends (Requirement 12); the Comment that won the round is delivered at the moment the round ends.
+14. WHEN a participant leaves a `whats_this` Game and two Human_Participants remain, THE Game_Service SHALL go on with the remaining rounds (the Drawer leaving skips that round, as before), because the Game was valid when it started and stopping would throw away the points; Mode_Min_Humans applies only to the start. WHEN fewer than two Human_Participants remain, THE Game_Service SHALL set the Game to `finished` with the points so far (as before).
 
 ### Requirement 7: 絵しりとり(picture_chain)
 
@@ -252,6 +264,8 @@
 5. THE Web_App SHALL show all labels in English only, and SHALL keep the rules for the landscape message and the screen split of local-prototype.
 6. WHEN the participant has to vote, THE Web_App SHALL let the participant choose a drawing on the shared board, enlarge it, and vote from the enlarged view.
 7. WHILE the Game is `lobby` and the Room has fewer than Min_Humans Human_Participants (the participant list without bots), THE Web_App SHALL disable the Start button and SHALL show an English guidance next to it: "Need 2 or more players. Open this room in another tab or device." WHEN the Room has Min_Humans Human_Participants, THE Web_App SHALL enable the Start button and SHALL NOT show the guidance. The Web_App SHALL take the number of Human_Participants from the Game_View (requirement 13.10), because no wire message marks which participant is a bot (ai-host requirement 1.8).
+8. WHILE the Game is in the Voting_Phase or the Judging_Phase, THE Web_App SHALL NOT show the canvas in the bottom screen; it SHALL show only the voting status there (what to do, the votes cast, the Skip button), and SHALL give the freed height to the upper screen, so that the drawings of the Game can be seen larger (playtest 2). The enlarged view and voting from it (criterion 6) stay as before.
+9. WHEN the Game is `finished`, THE Web_App SHALL show the result of every mode in the upper screen in this order (playtest 2): first a summary at the top (the winners and the points or votes; for `story` the Story_Prompt; for `picture_chain` the count "Links: n / m"), then the contents (the drawings with their votes, the answer lists of every round, the panels, the chain of drawings and Words). THE summary SHALL stay at the top without scrolling, and THE contents SHALL be scrollable, so that no part of the result is cut off. THE layout SHALL be checked on a PC and on a phone held upright.
 
 ### Requirement 11: ボットは部屋に入らない(プレイテスト 1)
 
@@ -313,10 +327,11 @@
 7. THE project SHALL have a check that the source of the Web_App does not use `dangerouslySetInnerHTML`.
 8. THE project SHALL have tests for the choice of the Room_Mode with a fixed random number generator: for every value of the generator one of the modes of `ENABLED_MODES` is chosen and `find_the_one` is never chosen, moving the generator evenly from 0 to 1 chooses each of the 4 modes the same number of times, and the chosen Room_Mode does not change until the Room expires. THE project SHALL also have tests for `game_start`: with one human participant (a bot in the Room is not counted) it is refused with `not_enough_players` and the Game does not change; with two or more it is accepted.
 9. THE project SHALL have tests for the AI host while the Game is `playing`: a drawing of a human or of a bot causes no call to the AI host (a spy on Mock_Ai_Host and on a fake Bedrock client both see 0 calls), no Ai_Slot claim, and no `ai_comment`; a result that returns after the Game became `playing` is discarded; in `lobby`, in `finished` and in a Room without a Game, the AI host works as before.
-10. THE project SHALL have tests that each mode can be played to the end by two human participants (`story` with 4 Panels, A, B, A, B, a vote that ends in a tie, which the AI_Judge settles, and the same tie finishing as a tie when the AI_Judge fails, `whats_this` with 2 rounds, `picture_chain` with 4 Turns: 4 drawings, 4 Words and 3 links), and that the Panel_Label rule of requirement 4.2 holds for every N from 4 to 8.
+10. THE project SHALL have tests that each mode can be played to the end by two human participants (`story` with 4 Panels, A, B, A, B, a vote that ends in a tie, which the AI_Judge settles, and the same tie finishing as a tie when the AI_Judge fails, `picture_chain` with 4 Turns: 4 drawings, 4 Words and 3 links; `whats_this` with three human participants and 3 rounds, and a `whats_this` Game that goes on when one of three leaves), and that the Panel_Label rule of requirement 4.2 holds for every N from 4 to 8.
 
 11. THE project SHALL have tests for the AI_Judge: the rules of the Judging_Phase as pure functions (a tie goes to `judging`, the judged and failed events, skip, leaving), the Game_Service (one call per Game, the prompt and at most 8 images only, the daily cap, every kind of failure ends as a tie, a late result is discarded), the Mock_Ai_Judge (deterministic), the Bedrock_Ai_Judge with a fake client (the request, the JSON answer, 8 seconds, no retry, logs without images, prompt or reason), and the Web_App (the waiting text, the result with the reason as text).
 12. THE project SHALL have tests for the answer list of `whats_this`: `comment_added` carries `correct: true` only for the Comment that won the round and `correct: false` for every other Comment (a Comment that arrives after the round ended gets `wrong_phase` and no `comment_added`); the parser reads a `comment_added` with and without `correct`; the Web_App reducer keeps every Comment of a round in order with its `correct` flag and the round number, starts a new round's list empty, and keeps the lists of every round (at most `MAX_PARTICIPANTS` rounds); the result screen shows every round's list under `Round <n>` headings; the list shows the name tag and the text of every entry as plain text and marks the winning entry; the scoring and the limits of Requirement 8 do not change; and no message to a participant other than the Drawer contains the Secret_Word before the round ends (Property 12).
+13. THE project SHALL have tests for playtest 2: a vote for the voter's own drawing is accepted and counted, a second vote is refused; with two Human_Participants `whats_this` is never chosen and the other three modes are chosen equally, with three it can be chosen; Mode_Min_Humans of each mode; the Story_Prompt list has about 20 entries, all different; the voting screen has no canvas; and the result screen of every mode shows the summary before the contents.
 
 ### Requirement 15: 方針と文書の更新
 
@@ -326,7 +341,7 @@
 
 1. THE team SHALL update `.kiro/steering/product.md` so that the rule "no text input" has one exception: the answers of `whats_this` and the Words of `picture_chain`; the description of the pull request SHALL say so.
 2. THE team SHALL update requirement 1.3 of local-prototype to the same exception, and the tests that check it.
-3. THE team SHALL describe the four modes in `docs/judges.md`, and how a single judge can try the app: on one device the AI comments (there is no bot, and the game does not start with one human), and the games in two browser tabs or on two devices.
+3. THE team SHALL describe the four modes in `docs/judges.md` (after playtest 2: voting for your own drawing, `whats_this` with three or more people, examples of the Story_Prompts), and how a single judge can try the app: on one device the AI comments (there is no bot, and the game does not start with one human), and the games in two browser tabs or on two devices.
 4. THE team SHALL record the change to ai-host (the AI host stopped while the Game is `playing`) in the requirements and the design of ai-host.
 5. THE team SHALL update `.kiro/steering/product.md` so that the rule "a judge can try the app with one device" says that the games are tried in two tabs. After playtest 1, the rule says that one device is enough for the AI comments only (there is no bot), and that the games need two tabs or two devices.
 6. THE team SHALL record the playtest 1 changes (the bot does not join, `find_the_one` is not started) in the requirements and the design of ai-host and in `.kiro/steering/product.md`, and SHALL NOT delete the bot code or the `find_the_one` code for it.

@@ -84,11 +84,28 @@ describe('RoomScreen: 拡大と投票', () => {
     expect(el.querySelector('.enlarged')).toBeNull();
   });
 
-  it('自分の絵には、Vote が出ない', () => {
-    const { el } = mount(votingView(3), KEYS[0]);
+  it('自分の絵にも Vote が出て、押すと vote_submit を送る(プレイテスト 2)', () => {
+    const { el, send } = mount(votingView(3), KEYS[0]);
     act(() => taps(el)[0]?.click());
     expect(el.querySelector('.enlarged')).not.toBeNull();
-    expect(el.textContent).not.toContain('Vote for this');
+    const vote = [...el.querySelectorAll('.enlarged button')].find(
+      (b) => b.textContent === 'Vote for this',
+    );
+    expect(vote).toBeDefined();
+    act(() => (vote as HTMLButtonElement).click());
+    expect(send).toHaveBeenCalledWith({ type: 'vote_submit', roomId: 'r1', drawingId: 'd0' });
+  });
+
+  it('投票の場面では room-screen--voting が付き、下の画面にキャンバスがない(プレイテスト 2)', () => {
+    const { el } = mount(votingView(3), KEYS[0]);
+    expect(el.querySelector('.room-screen')?.classList.contains('room-screen--voting')).toBe(true);
+    // 下の画面は、状況の表示だけ(キャンバスの代わりに status-panel)
+    expect(el.querySelector('.screen--bottom .status-panel')).not.toBeNull();
+  });
+
+  it('投票の場面でなければ、room-screen--voting は付かない', () => {
+    const { el } = mount(lobbyView(2), KEYS[0]);
+    expect(el.querySelectorAll('.room-screen--voting')).toHaveLength(0);
   });
 
   it('もう票を入れた人(待っている人)には、Vote が出ない', () => {

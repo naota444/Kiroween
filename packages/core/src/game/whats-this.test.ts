@@ -90,28 +90,35 @@ describe('whats_this の規則', () => {
     }
   });
 
-  it('2人: 2ラウンドで、どちらのラウンドも相手の1人が答える。最後まで進む', () => {
-    let state: GameData = begin(2);
-    const [first, second] = asPlaying(state).order as [PlayerKey, PlayerKey];
+  it('2人では始まらない(MODE_MIN_HUMANS が 3。プレイテスト 2)', () => {
+    const result = reduceGame(
+      LOBBY,
+      { type: 'start', players: keys(2) },
+      makeCtx({ enabledModes: ['whats_this'] }),
+    );
+    expect(result).toEqual({ ok: false, error: 'not_enough_players' });
+  });
+  it('3人で始めて、答える人が1人抜けても、残りの2人で最後まで進む(プレイテスト 2)', () => {
+    let state: GameData = begin(3);
+    const [first, second, third] = asPlaying(state).order as [PlayerKey, PlayerKey, PlayerKey];
     const word1 = asPlaying(state).secretWord;
     state = draw(state);
-    expect(asPlaying(state)).toMatchObject({ step: 'guessing', roundDrawingId: 'pic' });
     state = apply(state, comment(second, word1));
     expect(asPlaying(state)).toMatchObject({
       round: 2,
       step: 'drawing',
-      roundDrawingId: null,
       reveal: { word: word1, winner: second },
-      scores: { [first]: 1, [second]: 1 },
     });
+    // 3人目(まだ出題していない)が抜ける。残りの2人で続ける
+    state = apply(state, { type: 'left', who: third, humansLeft: 2 });
+    expect(asPlaying(state).order).toEqual([first, second]);
     expect(currentDrawer(asPlaying(state))).toBe(second);
     const word2 = asPlaying(state).secretWord;
-    expect(word2).not.toBe(word1);
     state = draw(state);
     state = apply(state, comment(first, word2));
     expect(state).toMatchObject({ phase: 'finished', mode: 'whats_this' });
     if (state.phase !== 'finished') return;
-    expect(state.result.scores).toEqual({ [first]: 2, [second]: 2 });
+    expect(state.result.scores).toEqual({ [first]: 2, [second]: 2, [third]: 0 });
     expect([...state.result.winners].sort()).toEqual([first, second].sort());
   });
 
@@ -129,7 +136,7 @@ describe('whats_this の規則', () => {
   }
 
   it('正解の判定は整形して比べる: 大文字、全角、カタカナ、Alias でも正解', () => {
-    const base = begin(2);
+    const base = begin(3);
     const word = base.secretWord;
     const alias = base.aliases[0] as string;
     const variants = [word.toUpperCase(), ` ${word} `, `${word}!`, alias];
@@ -179,7 +186,7 @@ describe('whats_this の規則', () => {
   });
 
   it('vote は wrong_phase', () => {
-    const state = begin(2);
+    const state = begin(3);
     expect(reduceGame(state, { type: 'vote', by: 'red:cat', drawingId: 'x' }, makeCtx())).toEqual({
       ok: false,
       error: 'wrong_phase',
@@ -219,9 +226,14 @@ describe('whats_this の規則', () => {
 
   it('最後のラウンドをスキップすると finished。点が 0 なら勝者なし', () => {
     const now = 1_000 + SKIP_AFTER_MS;
-    let state: GameData = begin(2);
+    let state: GameData = begin(3);
     state = apply(state, { type: 'skip', by: 'red:cat' }, makeCtx({ now }));
     state = apply(state, { type: 'skip', by: 'red:cat' }, makeCtx({ now: now + SKIP_AFTER_MS }));
+    state = apply(
+      state,
+      { type: 'skip', by: 'red:cat' },
+      makeCtx({ now: now + 2 * SKIP_AFTER_MS }),
+    );
     expect(state).toMatchObject({ phase: 'finished', result: { winners: [] } });
   });
 
@@ -254,10 +266,11 @@ describe('whats_this の規則', () => {
     });
 
     it('最後の出題者が抜けると finished', () => {
-      let state: GameData = begin(2);
+      let state: GameData = begin(3);
+      state = solveRound(state);
       state = solveRound(state);
       const last = drawerOf(state);
-      state = apply(state, { type: 'left', who: last, humansLeft: 1 });
+      state = apply(state, { type: 'left', who: last, humansLeft: 2 });
       expect(state).toMatchObject({ phase: 'finished' });
       if (state.phase === 'finished') expect(state.result.scores).toBeTruthy();
     });
@@ -311,7 +324,7 @@ describe('whats_this のプロパティ', () => {
   it('Property 7: 最初の正解だけが勝つ。ラウンドの点は、勝者と出題者の +1 ずつだけ', () => {
     fc.assert(
       fc.property(
-        fc.integer({ min: 2, max: 8 }),
+        fc.integer({ min: 3, max: 8 }),
         fc.array(stepArb, { maxLength: 60 }),
         (n, steps) => {
           let state: GameData = begin(n);
@@ -355,7 +368,7 @@ describe('whats_this のプロパティ', () => {
 
   it('Property 7: 正解を送ったあと、同じ正解をもう一度送っても、点は増えない', () => {
     fc.assert(
-      fc.property(fc.integer({ min: 2, max: 8 }), (n) => {
+      fc.property(fc.integer({ min: 3, max: 8 }), (n) => {
         const guessing = asPlaying(draw(begin(n)));
         const by = guesserOf(guessing);
         const event = comment(by, guessing.secretWord);
@@ -368,17 +381,23 @@ describe('whats_this のプロパティ', () => {
     );
   });
 
-  it('Property 20: 2人でも、規則どおりに答えていくと、2ラウンドで finished になる', () => {
+  it('Property 20: 3人で、規則どおりに答えていくと、3ラウンドで finished になる。途中で1人抜けても終わる', () => {
     fc.assert(
-      fc.property(fc.double({ min: 0, max: 0.999999, noNaN: true }), (r) => {
-        let state: GameData = begin(2, { random: () => r });
+      fc.property(fc.double({ min: 0, max: 0.999999, noNaN: true }), fc.boolean(), (r, leave) => {
+        let state: GameData = begin(3, { random: () => r });
         let rounds = 0;
         while (state.phase === 'playing') {
+          if (leave && rounds === 1) {
+            // 2ラウンド目の前に、出題者でない人が1人抜けて、2人になる
+            state = apply(state, { type: 'left', who: guesserOf(state), humansLeft: 2 });
+            if (state.phase !== 'playing') return false;
+          }
           state = solveRound(state);
           rounds += 1;
-          if (rounds > 2) return false;
+          if (rounds > 3) return false;
         }
-        return rounds === 2 && state.phase === 'finished' && state.result.winners.length === 2;
+        // 抜けたのは出題を終えた人なので、残りの2人の出題が続き、合計は3ラウンドのまま
+        return state.phase === 'finished' && rounds === 3;
       }),
     );
   });
@@ -386,7 +405,7 @@ describe('whats_this のプロパティ', () => {
   it('Property 14: どんな出来事の列のあとでも、スキップを重ねれば finished になる', () => {
     fc.assert(
       fc.property(
-        fc.integer({ min: 2, max: 8 }),
+        fc.integer({ min: 3, max: 8 }),
         fc.array(stepArb, { maxLength: 30 }),
         (n, steps) => {
           let state: GameData = begin(n);

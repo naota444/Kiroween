@@ -284,7 +284,7 @@
 
 .scores-result__list {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 4px;
   margin: 0;
   padding: 0;
@@ -294,8 +294,8 @@
 .scores-result__row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 4px 8px;
+  gap: 6px;
+  padding: 2px 6px;
   border: 2px solid var(--ink);
   background: var(--lcd-hi);
 }
@@ -365,7 +365,23 @@
   overflow-y: auto;
   border-bottom: 2px solid var(--lcd-ink);
 }
-.room-screen__result-scroll {
+/* 結果の画面の共通の枠(ResultLayout。プレイテスト 2): 要約は上に固定し、中身はスクロールする */
+.result-layout {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.result-layout__summary {
+  flex-shrink: 0;
+  max-height: 50%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.result-layout__body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;

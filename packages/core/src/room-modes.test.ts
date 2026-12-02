@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   ENABLED_MODES,
   MIN_HUMANS,
+  MODE_MIN_HUMANS,
+  eligibleModes,
   ROOM_MODES,
   PANEL_LABELS,
   pickRoomMode,
@@ -20,9 +22,29 @@ function sweep(enabled: readonly RoomMode[], steps = 1000): Map<RoomMode, number
   return counts;
 }
 
-describe('MIN_HUMANS', () => {
-  it('モードごとに分けない、1つの定数で 2', () => {
+describe('MIN_HUMANS と MODE_MIN_HUMANS(プレイテスト 2)', () => {
+  it('Start に必要な人数は 2 で、MODE_MIN_HUMANS の最小値と同じ', () => {
     expect(MIN_HUMANS).toBe(2);
+    expect(Math.min(...ROOM_MODES.map((mode) => MODE_MIN_HUMANS[mode]))).toBe(MIN_HUMANS);
+  });
+
+  it('whats_this は 3、ほかのモードは 2', () => {
+    expect(MODE_MIN_HUMANS).toEqual({
+      theme_contest: 2,
+      picture_chain: 2,
+      whats_this: 3,
+      story: 2,
+      find_the_one: 2,
+    });
+  });
+
+  it('eligibleModes: 人の数で選べるモードだけを、順番を変えずに返す', () => {
+    expect(eligibleModes(ENABLED_MODES, 2)).toEqual(
+      ENABLED_MODES.filter((mode) => mode !== 'whats_this'),
+    );
+    expect(eligibleModes(ENABLED_MODES, 3)).toEqual([...ENABLED_MODES]);
+    expect(eligibleModes(['whats_this'], 2)).toEqual([]);
+    expect(eligibleModes(ENABLED_MODES, 1)).toEqual([]);
   });
 });
 
