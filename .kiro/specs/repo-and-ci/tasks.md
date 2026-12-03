@@ -126,6 +126,14 @@
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run synth -w infra`
     - _Requirements: 6.3, 6.8_
 
+  - [ ] 6.5 リポジトリ名の変更(`Kiroween` → `doodle-nearby`)に信頼ポリシーを合わせる
+    - 背景: 2026-12-03 にリポジトリ名を `doodle-nearby` に変えた(ID `1455173037` は同じ)。`gh api repos/naota444/doodle-nearby/actions/oidc/customization/sub` は `use_immutable_subject: true`、`sub_claim_prefix: repo:naota444@332404299/doodle-nearby@1455173037`。信頼ポリシーは古い名前の `sub`(`.../Kiroween@1455173037...`)のままなので、このままだと次の CD が `AssumeRoleWithWebIdentity` で失敗する
+    - 触るファイル: `infra/lib/constants.ts`(`GITHUB_REPO_NAME` を `'doodle-nearby'` に)、`infra/lib/constants.test.ts`、`infra/lib/github-oidc-stack.test.ts`(`EXPECTED_SUB`、スナップショット、古い `owner/repo` 形式でないことの確認を新しい名前で)、`.kiro/steering/structure.md`(木構造の1行目を `doodle-nearby/` に)
+    - テスト: 信頼ポリシーの `StringEquals` の `sub` が、定数を使わずに書いた文字列 `repo:naota444@332404299/doodle-nearby@1455173037:ref:refs/heads/main` と完全一致する。`GITHUB_REPO` が `naota444/doodle-nearby`
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build`、`npm.cmd run synth -w infra`
+    - ※ 結果(2026-12-03。ルートで1つずつ順に実行した): `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`(1491 件が成功、58 件はスキップ。132 ファイル)、`npm.cmd run build` は成功した。`npm.cmd run synth -w infra` は、`AWS_EC2_METADATA_DISABLED=true` で AWS の認証情報なしに成功し、4つのスタックを出力した。`cdk.out/GithubOidcStack.template.json` の信頼ポリシーの `sub` は `repo:naota444@332404299/doodle-nearby@1455173037:ref:refs/heads/main` だった。`GithubOidcStack` はデプロイしていない(下の checkpoint が残っているので、6.5 は [x] にしない)
+    - **checkpoint(人の作業)**: 所有者が、自分の認証情報で `cd infra && npx cdk deploy GithubOidcStack` を実行し、そのあとで CD を再実行して、認証が通ることを確かめる。CD は `GithubOidcStack` を更新しない(`'DoodleNearby*'` だけ)。デプロイと確認が済むまで、このタスクは [x] にしない
+    - _Requirements: 6.3, 6.8_
 - [x] 7. 【トラック C】.gitignore
   - [x] 7.1 ルートの `.gitignore` を作る
     - 設計どおりの内容（`node_modules/`、`dist/`、`cdk.out/`、`coverage/`、`*.tsbuildinfo`、`.env`、`.env.*`、`!.env.example`、`.DS_Store`、`Thumbs.db`、`.vscode/`、`.idea/`）。`.kiro` に一致しうるパターンは書かない
@@ -210,7 +218,8 @@
     { "id": 6, "tasks": ["3.4"] },
     { "id": 7, "tasks": ["3.5"] },
     { "id": 8, "tasks": ["3.6"] },
-    { "id": 9, "tasks": ["10"] }
+    { "id": 9, "tasks": ["10"] },
+    { "id": 10, "tasks": ["6.5"] }
   ]
 }
 ```
