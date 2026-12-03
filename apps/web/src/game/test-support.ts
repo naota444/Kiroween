@@ -148,12 +148,12 @@ export function finishedWhatsThisView(scores: number[]): GameView {
 
 /**
  * picture_chain が playing。drawings は描かれた絵の drawingId、readings は AI の読み(GameView には出ない)。
- * step は drawing、reading、naming。drawing と reading の番の人は order[cursor % n]、naming は Turn の絵を描いた人
+ * step は drawing か reading(naming はプレイテスト 4 でやめた)。番の人は order[cursor % n]
  */
 export function chainView(
   n: number,
   cursor: number,
-  step: 'drawing' | 'reading' | 'naming',
+  step: 'drawing' | 'reading',
   drawings: (string | null)[],
   readings: string[] = [],
 ): GameView {
@@ -177,8 +177,6 @@ export function chainView(
       ),
       readings: drawings.map((_, i) => readings[i] ?? null),
       linkedFrom: drawings.map(() => null),
-      intents: drawings.map(() => null),
-      end: step === 'naming' ? { reason: 'limit', turn: drawings.length - 1 } : null,
     },
     n,
   );

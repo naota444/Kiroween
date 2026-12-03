@@ -601,7 +601,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build` がルートで通ること。実際の画面での確認(2つのタブで、放置、ゲーム中の参加、Stay と Leave)は、所有者が行う
 - [ ] 11. 【段階11】プレイテスト 4: 結果の画面、AI 司会者の廃止、しりとりで文字を打たせない、60 秒、描きかけの絵、残り時間
   - 背景: みんなで遊んで、(1)結果の画面の要約が固定で中身が狭い、(2)AI のコメントを待ってしまい人どうしで話さない、(3)しりとりの終わりに文字を打つ時間で話が止まる、(4)45 秒では描き終わらない、(5)時間切れで描きかけのコマが空になる、(6)残り時間が見えない、の6つを直す。requirements と design は、先に直した(別のコミット。要件 7.8、7.15、8、10.1、10.9、11、12、13.14、14.9、14.17、15、16.8、18.1、19、20。判断 40〜45。Property 32〜35)
-  - [ ] 11.1 規則(core): しりとりは、描く部分が終わったらすぐ `finished`
+  - [x] 11.1 規則(core): しりとりは、描く部分が終わったらすぐ `finished`
     - 触るファイル: `packages/core/src/game/picture-chain.ts`(`toNaming` を `finish` に、`nextNaming`、`pictureChainComment`、`chainNamer` を消す)、`types.ts`(`step` は `drawing | reading`、`intents` を消す)、`migrate.ts`(保存の `naming` を `finished` に。古い形は Intent の代わりの言葉を入れない)、`index.ts`(`picture_chain` の `comment` は `wrong_phase`)、`view.ts`(`intent` は常に `null`、`naming` の `actors` を消す)、`game-service.ts`(`comment` は `whats_this` だけ)、テスト(`picture-chain.test.ts`、`view.test.ts`、`game-service.chain.test.ts`、`game-service.stay.test.ts` の `naming` の部分)
     - web の `apps/web/src/game/test-support.ts` の `chainView` が型で落ちるときは、最小限だけ直す(9.1 と同じ扱い。画面は 11.5 で直す)
     - 判断 42。消した場面のテストは、「`naming` に入らない」「`comment` が `wrong_phase`」「保存の `naming` が `finished` になる(`version` は同じ)」「`intent` が `null`」「パーサーが `naming` の View を読める」を確かめる形に置き換える

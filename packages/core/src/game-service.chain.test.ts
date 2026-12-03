@@ -78,9 +78,9 @@ async function setup(options: {
     if (!gate.ok) throw new Error(`gate refused: ${gate.error}`);
     await gate.publish(image);
   };
+  /** 1人目が文字を送る(しりとりは文字を求めないので、断られることを確かめる) */
   const say = async (text: string) => {
-    const g = await chain();
-    const i = keys(humans).indexOf(g.drawers[g.cursor] as never);
+    const i = 0;
     clock.advance(COMMENT_INTERVAL_MS);
     clients[i] = await service.handle(clients[i]!, {
       type: 'comment_submit',
@@ -105,16 +105,15 @@ function recording(answers: (string[] | null)[]) {
 }
 
 describe('GameService: picture_chain の読み取り', () => {
-  it('2人で上限(6 Turn)まで進み、Intent を送ると結果に Reading と Intent が出る', async () => {
+  it('2人で上限(6 Turn)まで進み、そのまま finished。結果に Reading が出て、Intent はない(Property 28、32)', async () => {
     const env = await setup({ reader: new MockAiWordReader(WORDS) });
-    for (let i = 0; i < 6; i += 1) await env.draw();
-    expect(await env.chain()).toMatchObject({ step: 'naming', end: { reason: 'limit', turn: 5 } });
-    // playing の間(finished の前)のメッセージに、Reading も Intent もない(Property 28)
+    for (let i = 0; i < 5; i += 1) await env.draw();
+    // playing の間(finished の前)のメッセージに、Reading はない(Property 28)
     const before = JSON.stringify(env.ports.sent.map((s) => s.message));
     for (const word of WORDS) {
       expect(before).not.toContain(`"${word}"`);
     }
-    for (let i = 0; i < 6; i += 1) await env.say(`intent${i}`);
+    await env.draw();
     const done = await env.game();
     expect(done).toMatchObject({
       phase: 'finished',
@@ -123,12 +122,12 @@ describe('GameService: picture_chain の読み取り', () => {
           unread: 0,
           end: { reason: 'limit', turn: 5 },
           turns: [
-            { reading: 'apple', intent: 'intent0', linked: null },
-            { reading: 'eagle', intent: 'intent1', linkedFrom: 'apple', linked: true },
-            { reading: 'emu', intent: 'intent2' },
-            { reading: 'umbrella' },
-            { reading: 'ant' },
-            { reading: 'tent', intent: 'intent5' },
+            { reading: 'apple', intent: null, linked: null },
+            { reading: 'eagle', intent: null, linkedFrom: 'apple', linked: true },
+            { reading: 'emu', intent: null },
+            { reading: 'umbrella', intent: null },
+            { reading: 'ant', intent: null },
+            { reading: 'tent', intent: null },
           ],
         },
       },
@@ -137,6 +136,18 @@ describe('GameService: picture_chain の読み取り', () => {
     expect(JSON.stringify(last.message)).toContain('eagle');
   });
 
+  it('picture_chain の comment_submit は、ゲーム中も終わったあとも wrong_phase(文字を求めない)', async () => {
+    const env = await setup({ reader: new MockAiWordReader(WORDS) });
+    await env.say('hello');
+    for (let i = 0; i < 6; i += 1) await env.draw();
+    expect((await env.game()).phase).toBe('finished');
+    await env.say('a cat');
+    const errors = env.ports.sent.flatMap((s) =>
+      s.message.type === 'error' ? [s.message.code] : [],
+    );
+    expect(errors).toEqual(['wrong_phase', 'wrong_phase']);
+    expect(env.ports.sent.some((s) => s.message.type === 'comment_added')).toBe(false);
+  });
   it('読み手には、絵1枚だけを渡す。ai_comment は送らない', async () => {
     const { reader, inputs } = recording([['cat']]);
     const env = await setup({ reader });
@@ -145,17 +156,16 @@ describe('GameService: picture_chain の読み取り', () => {
     expect(env.ports.sent.some((s) => s.message.type === 'ai_comment')).toBe(false);
   });
 
-  it('つながらない読みで broken になり、naming へ進む', async () => {
+  it('つながらない読みで broken になり、すぐ finished(naming はない)', async () => {
     const { reader } = recording([['cat'], ['dog']]);
     const env = await setup({ reader });
     await env.draw();
     await env.draw();
-    expect(await env.chain()).toMatchObject({
-      step: 'naming',
-      end: { reason: 'broken', turn: 1 },
+    expect(await env.game()).toMatchObject({
+      phase: 'finished',
+      result: { chain: { end: { reason: 'broken', turn: 1 } } },
     });
   });
-
   it('読み手がない、失敗、絵の中身がない(imageKey)ときは、読めなかったことにして進む', async () => {
     const none = await setup({});
     await none.draw();
@@ -163,7 +173,10 @@ describe('GameService: picture_chain の読み取り', () => {
 
     const failing = await setup({ reader: recording([null]).reader });
     for (let i = 0; i < 6; i += 1) await failing.draw();
-    expect(await failing.chain()).toMatchObject({ step: 'naming', end: { reason: 'limit' } });
+    expect(await failing.game()).toMatchObject({
+      phase: 'finished',
+      result: { chain: { end: { reason: 'limit' }, unread: 6 } },
+    });
 
     const { reader, inputs } = recording([['cat']]);
     const keyed = await setup({ reader });

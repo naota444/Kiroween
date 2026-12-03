@@ -591,7 +591,7 @@ describe('createWsHandler with the AI judge', () => {
   });
 });
 describe('createWsHandler with the AI word reader (picture_chain)', () => {
-  it('reads each drawing inside drawing_submit, hides the readings while playing, and ends on a broken link', async () => {
+  it('reads each drawing inside drawing_submit, hides the readings while playing, and finishes at once on a broken link', async () => {
     const reads: string[] = [];
     const answers = [['apple'], ['dog']]; // apple の e から、dog はつながらない
     const aiWordReader: AiWordReader = {
@@ -615,30 +615,25 @@ describe('createWsHandler with the AI word reader (picture_chain)', () => {
       const g = await game();
       const room = await t.store.getRoomById(roomId);
       if (g?.phase !== 'playing' || g.mode !== 'picture_chain') throw new Error('not chain');
-      const key =
-        (g.step === 'naming' ? g.drawers[g.cursor] : g.order[g.cursor % g.order.length]) ?? '';
+      const key = g.order[g.cursor % g.order.length] ?? '';
       return room?.participants.find((p) => `${p.identity.color}:${p.identity.icon}` === key)
         ?.connectionId as string;
     };
-    for (let i = 0; i < 2; i += 1) {
-      await t.send(await actorId(), {
+    const drawOnce = async () =>
+      t.send(await actorId(), {
         type: 'drawing_submit',
         roomId,
         imageData: PNG,
         imageKey: null,
       });
-    }
-    expect(reads).toEqual([PNG, PNG]);
-    const naming = await game();
-    expect(naming).toMatchObject({ step: 'naming', end: { reason: 'broken', turn: 1 } });
+    await drawOnce();
     // playing の間は、読みがどのメッセージにもない
     expect(JSON.stringify([...t.fake.to('conn-aaaa'), ...t.fake.to('conn-bbbb')])).not.toContain(
       '"apple"',
     );
-    for (const intent of ['an apple', 'a dog']) {
-      t.clock.advance(2_100);
-      await t.send(await actorId(), { type: 'comment_submit', roomId, text: intent });
-    }
+    await drawOnce();
+    expect(reads).toEqual([PNG, PNG]);
+    // 描く部分が終わったら、すぐ finished(プレイテスト 4。Intent は求めない)
     const done = await game();
     expect(done).toMatchObject({
       phase: 'finished',
@@ -646,12 +641,17 @@ describe('createWsHandler with the AI word reader (picture_chain)', () => {
         chain: {
           end: { reason: 'broken', turn: 1 },
           turns: [
-            { reading: 'apple', intent: 'an apple' },
-            { reading: 'dog', intent: 'a dog', linked: false },
+            { reading: 'apple', intent: null },
+            { reading: 'dog', intent: null, linked: false },
           ],
         },
       },
     });
+    // 文字は求めないので、comment_submit は断られる
+    t.clock.advance(2_100);
+    await t.send('conn-aaaa', { type: 'comment_submit', roomId, text: 'an apple' });
+    const errors = t.fake.to('conn-aaaa').flatMap((m) => (m.type === 'error' ? [m.code] : []));
+    expect(errors).toEqual(['wrong_phase']);
     expect(t.fake.to('conn-bbbb').filter((m) => m.type === 'ai_comment')).toHaveLength(0);
   });
 });

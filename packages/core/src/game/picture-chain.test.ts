@@ -6,7 +6,6 @@ import {
   chainActor,
   chainLink,
   chainTurnLimit,
-  chainNamer,
   type PictureChainPlaying,
 } from './picture-chain.js';
 import { LOBBY, keys, makeCtx } from './test-support.js';
@@ -119,48 +118,43 @@ describe('picture_chain の規則', () => {
     expect(late).toMatchObject({ ok: false, error: 'wrong_phase' });
   });
 
-  it('つながらなかったら broken で終わり、そこまでの絵の Intent を求める(Property 26)', () => {
+  it('つながらなかったら broken で、すぐ finished(Intent を求めない。Property 26、32)', () => {
     let state = begin(3);
     state = turn(state, 'd0', ['cat']);
     state = turn(state, 'd1', ['dog']);
-    expect(asPlaying(state)).toMatchObject({
-      step: 'naming',
-      cursor: 0,
-      end: { reason: 'broken', turn: 1 },
+    expect(state).toMatchObject({
+      phase: 'finished',
+      result: { chain: { end: { reason: 'broken', turn: 1 } } },
     });
   });
-
-  it('これまでと同じ単語なら repeat で終わる(Property 26)', () => {
+  it('これまでと同じ単語なら repeat で、すぐ finished(Property 26、32)', () => {
     let state = begin(3);
     state = turn(state, 'd0', ['cat']);
     state = turn(state, 'd1', ['tiger']);
     state = turn(state, 'd2', ['rabbit']);
     state = turn(state, 'd3', ['tiger']);
-    expect(asPlaying(state)).toMatchObject({ step: 'naming', end: { reason: 'repeat', turn: 3 } });
+    expect(state).toMatchObject({
+      phase: 'finished',
+      result: { chain: { end: { reason: 'repeat', turn: 3 } } },
+    });
   });
-
-  it('AI が読めなくても、つながったものとして上限まで続く(Property 27)', () => {
+  it('AI が読めなくても、つながったものとして上限まで続き、limit で finished(Property 27)', () => {
     let state = begin(2);
     for (let i = 0; i < 6; i += 1) {
       expect(asPlaying(state).step).toBe('drawing');
       state = turn(state, `d${i}`, null);
     }
-    expect(asPlaying(state)).toMatchObject({ step: 'naming', end: { reason: 'limit', turn: 5 } });
+    expect(state).toMatchObject({
+      phase: 'finished',
+      result: { chain: { end: { reason: 'limit', turn: 5 }, unread: 6 } },
+    });
   });
-
-  it('Intent を Turn の順に、描いた人が送り、全員終えたら finished。結果に Reading と ✓✗', () => {
+  it('結果に、絵、描いた人、Reading、つながり、✓✗ が入る。intent はすべて null(Property 32)', () => {
     let state = begin(2);
     const [a, b] = asPlaying(state).order as [PlayerKey, PlayerKey];
     state = turn(state, 'd0', ['cat']);
     state = turn(state, 'd1', ['tiger']);
     state = turn(state, 'd2', ['dog']);
-    expect(asPlaying(state)).toMatchObject({ step: 'naming', cursor: 0 });
-    expect(chainNamer(asPlaying(state))).toBe(a);
-    expect(() => apply(state, { type: 'comment', by: b, text: 'x', commentId: 'c' })).toThrow();
-    state = apply(state, { type: 'comment', by: a, text: 'a cat', commentId: 'c' });
-    expect(chainNamer(asPlaying(state))).toBe(b);
-    state = apply(state, { type: 'comment', by: b, text: 'tiger', commentId: 'c' });
-    state = apply(state, { type: 'skip', by: a }, 1_000 + SKIP_AFTER_MS);
     expect(state).toMatchObject({
       phase: 'finished',
       mode: 'picture_chain',
@@ -171,11 +165,11 @@ describe('picture_chain の規則', () => {
           end: { reason: 'broken', turn: 2 },
           unread: 0,
           turns: [
-            { drawingId: 'd0', drawer: a, intent: 'a cat', reading: 'cat', linked: null },
+            { drawingId: 'd0', drawer: a, intent: null, reading: 'cat', linked: null },
             {
               drawingId: 'd1',
               drawer: b,
-              intent: 'tiger',
+              intent: null,
               reading: 'tiger',
               linkedFrom: 'cat',
               linked: true,
@@ -186,33 +180,26 @@ describe('picture_chain の規則', () => {
       },
     });
   });
-
+  it('picture_chain の comment は、描く場面でも読む場面でも wrong_phase(文字を求めない)', () => {
+    let state = begin(2);
+    const [a] = asPlaying(state).order as [PlayerKey];
+    const comment = { type: 'comment', by: a, text: 'a cat', commentId: 'c' } as const;
+    expect(reduceGame(state, comment, makeCtx())).toEqual({ ok: false, error: 'wrong_phase' });
+    state = draw(state, 'd0');
+    expect(asPlaying(state).step).toBe('reading');
+    expect(reduceGame(state, comment, makeCtx())).toEqual({ ok: false, error: 'wrong_phase' });
+  });
   it('読めなかった Turn の数が unread に入る', () => {
     let state = begin(2);
     state = turn(state, 'd0', null);
     state = turn(state, 'd1', ['dog']);
     state = turn(state, 'd2', ['xylophone']);
-    state = apply(
-      state,
-      { type: 'skip', by: asPlaying(state).drawers[0] as PlayerKey },
-      1_000 + 1 * SKIP_AFTER_MS,
-    );
-    state = apply(
-      state,
-      { type: 'skip', by: asPlaying(state).drawers[1] as PlayerKey },
-      1_000 + 2 * SKIP_AFTER_MS,
-    );
-    state = apply(
-      state,
-      { type: 'skip', by: asPlaying(state).drawers[2] as PlayerKey },
-      1_000 + 3 * SKIP_AFTER_MS,
-    );
     expect(state).toMatchObject({
       phase: 'finished',
       result: { chain: { unread: 1, end: { reason: 'broken', turn: 2 } } },
     });
   });
-  it('45 秒たったら、drawing は Turn を飛ばし、reading は読めなかったことにする', () => {
+  it('60 秒たったら、drawing は Turn を飛ばし、reading は読めなかったことにする', () => {
     let state = begin(3);
     state = apply(state, { type: 'skip', by: actorOf(state) }, 1_000 + SKIP_AFTER_MS);
     expect(asPlaying(state)).toMatchObject({ step: 'drawing', cursor: 1 });
@@ -224,19 +211,19 @@ describe('picture_chain の規則', () => {
       candidates: [null, null],
     });
   });
-
-  it('人が 2 人未満になったら left で描く部分を終える。0 人なら finished', () => {
+  it('人が 2 人未満になったら left で、すぐ finished。0 人でも finished', () => {
     let state = begin(2);
     state = turn(state, 'd0', ['cat']);
-    const [a, b] = asPlaying(state).order as [PlayerKey, PlayerKey];
+    const [, b] = asPlaying(state).order as [PlayerKey, PlayerKey];
     const left = apply(state, { type: 'left', who: b, humansLeft: 1 });
-    expect(asPlaying(left)).toMatchObject({ step: 'naming', end: { reason: 'left' } });
-    expect(chainNamer(asPlaying(left))).toBe(a);
+    expect(left).toMatchObject({
+      phase: 'finished',
+      result: { chain: { end: { reason: 'left' } } },
+    });
     const none = apply(state, { type: 'left', who: b, humansLeft: 0 });
     expect(none.phase).toBe('finished');
   });
 });
-
 describe('Property 26: ぐるっと続く読みの列は、必ず終わる', () => {
   it('どんな読みの列でも、上限を超えて drawing に戻らない', () => {
     const word = fc.constantFrom('cat', 'tiger', 'rabbit', 'tree', 'dog', 'egg', 'goat');

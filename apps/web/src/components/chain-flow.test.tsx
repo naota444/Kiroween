@@ -1,5 +1,4 @@
-import type { ChainResult, ClientMessage, ParticipantIdentity } from '@doodle-nearby/core';
-import { act } from 'react';
+import type { ChainResult, ParticipantIdentity } from '@doodle-nearby/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { KEYS, chainView, finishedChainView, whatsThisView, who } from '../game/test-support.js';
 import type { BoardDrawing } from '../state/app-state.js';
@@ -53,87 +52,18 @@ function inputsIn(game: Game, key: string): number {
   mounted = undefined;
   return count;
 }
-/** React が管理する input に値を入れて、送信する */
-function submitWord(container: HTMLElement, value: string): void {
-  const input = container.querySelector('input') as HTMLInputElement;
-  act(() => {
-    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
-    setter?.call(input, value);
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-  click(container.querySelector('button[type="submit"]') as HTMLButtonElement);
-}
 
-// 3人: drawing と reading の番の人は order[cursor % 3]。naming で Intent を送る人は、その Turn の絵を描いた人
+// 3人: drawing と reading の番の人は order[cursor % 3]。naming(Intent の入力)はプレイテスト 4 でやめた
 describe('picture_chain の画面', () => {
-  it('入力欄は、naming の場面の、Turn の絵を描いた人だけにある', () => {
-    const naming = chainView(3, 1, 'naming', ['dr1', 'dr2', 'dr3'], ['apple', 'eagle', 'emu']);
+  it('しりとりには、どの場面にも、誰にも入力欄がない(プレイテスト 4)', () => {
     const drawing = chainView(3, 1, 'drawing', ['dr1']);
     const reading = chainView(3, 1, 'reading', ['dr1', 'dr2']);
-    expect(inputsIn(naming, KEYS[1])).toBe(1);
-    expect(inputsIn(naming, KEYS[0])).toBe(0);
-    expect(inputsIn(naming, KEYS[2])).toBe(0);
     for (const key of [KEYS[0], KEYS[1], KEYS[2]]) {
       expect(inputsIn(drawing, key)).toBe(0);
       expect(inputsIn(reading, key)).toBe(0);
     }
     expect(inputsIn(whatsThisView(3, 1, 'drawing'), KEYS[1])).toBe(0);
   });
-
-  it('naming: 「What did you mean to draw?」と入力欄。読みはどこにも出ない', () => {
-    const el = show(
-      chainView(3, 1, 'naming', ['dr1', 'dr2', 'dr3'], ['applez', 'eaglez', 'emuz']),
-      KEYS[1],
-    );
-    expect(el.textContent).toContain('What did you mean to draw?');
-    expect(el.querySelector('.answer-bar__caption')).not.toBeNull();
-    expect(el.textContent).not.toMatch(/applez|eaglez|emuz/);
-    const input = el.querySelector('input') as HTMLInputElement;
-    expect(input.getAttribute('type')).toBe('text');
-    expect(input.getAttribute('placeholder')).toBe('I meant to draw\u2026');
-    expect(input.style.fontSize).toBe('16px');
-    expect(el.querySelector('textarea, [contenteditable]')).toBeNull();
-  });
-
-  it('naming: 描いた本人にだけ、自分の絵が自動で拡大される(閉じられる)', () => {
-    const view = chainView(3, 1, 'naming', ['dr1', 'dr2', 'dr3']);
-    const el = show(view, KEYS[1]);
-    expect(el.querySelector('.enlarged')).not.toBeNull();
-    click(el.querySelector('.enlarged button') as HTMLButtonElement);
-    expect(el.querySelector('.enlarged')).toBeNull();
-    mounted?.unmount();
-    expect(show(view, KEYS[0]).querySelector('.enlarged')).toBeNull();
-  });
-
-  it('naming: Intent を comment_submit で送る。断られたら、エラーの文言を出す', () => {
-    const onSendMessage = vi.fn<(message: ClientMessage) => void>();
-    const view = chainView(3, 1, 'naming', ['dr1', 'dr2', 'dr3']);
-    mounted = mount(element(view, KEYS[1], { onSendMessage }));
-    const el = mounted.container;
-    submitWord(el, 'a gorilla');
-    expect(onSendMessage).toHaveBeenCalledWith({
-      type: 'comment_submit',
-      roomId: 'r1',
-      text: 'a gorilla',
-    });
-    mounted.render(
-      element(view, KEYS[1], {
-        onSendMessage,
-        answerError: 'That word is not allowed. Try another one.',
-      }),
-    );
-    expect(el.querySelector('[role="alert"]')?.textContent).toContain('not allowed');
-  });
-
-  it('naming: ほかの人には、「<名札> is writing what they meant to draw…」だけ。入力欄はない', () => {
-    const el = show(chainView(3, 1, 'naming', ['dr1', 'dr2', 'dr3'], ['applez']), KEYS[0]);
-    const panel = el.querySelector('.status-panel') as HTMLElement;
-    expect(panel.textContent).toContain('is writing what they meant to draw\u2026');
-    expect(panel.querySelector('[role="img"]')).not.toBeNull(); // 名札
-    expect(el.querySelector('input')).toBeNull();
-    expect(el.textContent).not.toContain('applez');
-  });
-
   it('drawing: 番の人はキャンバスと「Turn n/m」。前の絵が自動で拡大される。1人目は拡大する絵がない', () => {
     const el = show(chainView(3, 1, 'drawing', ['dr1']), KEYS[1]);
     expect(el.querySelector('[data-testid="canvas"]')).not.toBeNull();
@@ -201,7 +131,7 @@ describe('picture_chain の画面', () => {
     unread,
   });
 
-  it('結果: 要約(Turn の数と終わった理由)と、Turn のカード(Intent、AI の読み、✗)', () => {
+  it('結果: 要約(Turn の数と終わった理由)と、Turn のカード(AI の読み、✗)。Intent は出ない', () => {
     const el = show(finishedChainView(finished({ reason: 'broken', turn: 1 })), KEYS[0]);
     expect(el.querySelector('.result-layout__summary')?.textContent).toContain('2 turns');
     expect(el.querySelector('.result-layout__summary')?.textContent).toContain(
@@ -209,7 +139,7 @@ describe('picture_chain の画面', () => {
     );
     const steps = [...el.querySelectorAll('.chain-result__step')];
     expect(steps).toHaveLength(2);
-    expect(steps[0]?.textContent).toContain('Meant: a cat');
+    expect(el.textContent).not.toContain('Meant:'); // サーバーは intent を常に null にする
     expect(steps[0]?.textContent).toContain('AI saw: cat (also: kitty)');
     expect(steps[1]?.textContent).toContain('AI saw: dog');
     expect(el.querySelectorAll('.chain-result__mark--no')).toHaveLength(1);

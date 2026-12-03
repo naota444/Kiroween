@@ -99,7 +99,7 @@ export class GameService {
 
   /**
    * game_start / game_skip / vote_submit を処理する。エラーは送信者へ ErrorMessage で送り、例外にしない。
-   * vote_submit は、描いて投票のモードの投票。comment_submit は、whats_this の答えと picture_chain の言葉。
+   * vote_submit は、描いて投票のモードの投票。comment_submit は、whats_this の答えだけ(プレイテスト 4)。
    * 新しい接続状態を返す(Comment を受け付けたときは、lastCommentAt を更新する)
    */
   async handle(state: ConnectionState, message: GameClientMessage): Promise<ConnectionState> {
@@ -239,11 +239,7 @@ export class GameService {
     const by = this.keyOf(room, state.connectionId);
     if (by === null) return fail('invalid_field');
     const game = room.game;
-    if (
-      game === null ||
-      game.phase !== 'playing' ||
-      (game.mode !== 'whats_this' && game.mode !== 'picture_chain')
-    ) {
+    if (game === null || game.phase !== 'playing' || game.mode !== 'whats_this') {
       return fail('wrong_phase');
     }
     const now = this.clock.now();

@@ -17,7 +17,6 @@ import {
 } from './draw-and-vote.js';
 import { migrateGame } from './migrate.js';
 import {
-  pictureChainComment,
   pictureChainDrawing,
   pictureChainLeft,
   pictureChainRead,
@@ -229,7 +228,7 @@ export function reduceGame(stored: GameData, event: GameEvent, ctx: GameContext)
       return { ok: false, error: 'wrong_phase' };
     case 'comment':
       if (isWhatsThis(state)) return whatsThisComment(state, event.by, event.text, ctx);
-      if (isPictureChain(state)) return pictureChainComment(state, event.by, event.text, ctx);
+      // picture_chain は文字を求めない(プレイテスト 4。naming はない)
       return { ok: false, error: 'wrong_phase' };
   }
 }

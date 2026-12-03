@@ -70,8 +70,6 @@ function chain(n: number): GameData {
     candidates: order.map((_, i) => (i < n - 1 ? ['secretcat'] : null)),
     readings: order.map((_, i) => (i < n - 1 ? 'secretcat' : null)),
     linkedFrom: order.map(() => null),
-    intents: order.map(() => null),
-    end: null,
   };
 }
 

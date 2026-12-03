@@ -2,10 +2,11 @@ import type { GamePanelView, GameStep, GameView, ParticipantIdentity } from '../
 import { PANEL_LABELS, SKIP_AFTER_MS, panelLabelIndex, type RoomMode } from '../room-modes.js';
 import { tiedDrawings } from './draw-and-vote.js';
 import { migrateGame } from './migrate.js';
-import { chainActor, chainNamer, type PictureChainPlaying } from './picture-chain.js';
+import { chainActor, type PictureChainPlaying } from './picture-chain.js';
 import {
   identityFromKey,
   type GameData,
+  type ChainResult,
   type GameResult,
   type ModeState,
   type PlayerKey,
@@ -131,9 +132,9 @@ function modeView(state: Playing): ModeView {
       };
     }
     case 'picture_chain': {
-      // 候補、Reading、Intent は playing の間、誰にも見せない(panels の word は常に null。finished の結果で公開する)
+      // 候補と Reading は playing の間、誰にも見せない(panels の word は常に null。finished の結果で公開する)
       const chain = s as PictureChainPlaying;
-      const actor = s.step === 'naming' ? chainNamer(chain) : chainActor(chain);
+      const actor = chainActor(chain);
       return {
         ...base,
         step: s.step,
@@ -208,7 +209,8 @@ export function toGameView(stored: GameData, humans: number): GameView {
         result: {
           ...state.result,
           judge: state.result.judge ?? null,
-          chain: state.result.chain ?? null,
+          // intent は契約に残すだけ。保存された古い結果の Intent も出さない(プレイテスト 4)
+          chain: chainWithoutIntents(state.result.chain ?? null),
         },
       };
     case 'playing':
@@ -220,4 +222,11 @@ export function toGameView(stored: GameData, humans: number): GameView {
         ...modeView(state),
       };
   }
+}
+
+/** 結果の chain から Intent を外す(intent は常に null) */
+function chainWithoutIntents(chain: ChainResult | null): ChainResult | null {
+  if (chain === null) return null;
+  if (chain.turns.every((t) => t.intent === null)) return chain;
+  return { ...chain, turns: chain.turns.map((t) => ({ ...t, intent: null })) };
 }

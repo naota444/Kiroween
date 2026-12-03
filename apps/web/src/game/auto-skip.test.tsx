@@ -154,12 +154,11 @@ describe('useAutoSkip(Property 29: 画面側)', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('描いて投票、whats_this、しりとりの reading と naming でも、同じように送る', () => {
+  it('描いて投票、whats_this、しりとりの reading でも、同じように送る', () => {
     const views = [
       judgingView(2),
       whatsThisView(3, 1, 'drawing'),
       chainView(3, 1, 'reading', ['dr1', 'dr2']),
-      chainView(3, 1, 'naming', ['dr1', 'dr2', 'dr3']),
     ];
     for (const view of views) {
       expect(view.skipAvailableAt).not.toBeNull();
