@@ -492,9 +492,6 @@
 .turn-bar__countdown {
   margin-left: auto;
 }
-.turn-bar--story .turn-bar__countdown {
-  align-self: flex-end;
-}
 .answer-panel__countdown {
   display: flex;
   justify-content: flex-end;

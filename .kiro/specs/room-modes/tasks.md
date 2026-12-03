@@ -656,7 +656,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
 
 - [ ] 12. 【段階12】Story の描く人の帯、入口の並び、誰もいなくなった部屋をすぐ消す
   - 背景: プレイテスト 4 のあとの確認で、(1)`story` の描く人の帯が4行(94px)になり、キャンバスが 177px 四方まで小さくなった(ブラウザの高さ 735px)、(2)入口の画面で、部屋が多いと `Join with room code` のテンキーが下のほうに開く、(3)最後の人が出た部屋が、約3時間、一覧に 0 人で出続ける、の3つを直す。requirements と design は、先に直した(別のコミット。room-modes の要件 4.3、20.7、判断 45 への追記、判断 46、47。local-prototype の要件 7.10、Property 11 の (d) と (g)、design 8.5 と `RoomStore`。aws-deploy の design 1.3、1.4)
-  - [ ] 12.1 画面: `story` の描く人の帯を1行に
+  - [x] 12.1 画面: `story` の描く人の帯を1行に
     - 画面の設計は承認済み(`Your turn`、`1/4 Beginning`、Skip、残り時間を1行に。お題は出さない。狭いときはコマの文字だけ縮む)
     - 触るファイル: `apps/web/src/components/game-panel.tsx`(story 専用の分岐をやめ、描く人の分岐にまとめる)、`labels.ts`(`panelCount` を足し、使われなくなる `panelTitle` を消す)、`styles/game.css`(`.turn-bar--story` の縦積みを消す)、`styles/room.css`、テスト(`game-panel.test.tsx`、`countdown.test.tsx`)
     - 判断 45(段階 12 の追記)。待つ人と観戦の人の `status-panel--story` は変えない

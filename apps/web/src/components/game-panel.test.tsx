@@ -51,17 +51,26 @@ describe('GamePanel', () => {
     }
   });
 
-  it('描く番の人には、キャンバスと、段階の名前つきの案内が出る', () => {
+  it('描く番の人には、キャンバスと、1行の帯(Your turn、3/4 Twist)が出る。お題は帯に出さない', () => {
     const html = render(storyView(4, 2), KEYS[2]);
     expect(html).toContain('<canvas');
     expect(html).toContain('Your turn');
-    expect(html).toContain('Story: A cat goes on an adventure');
-    expect(html).toContain('Panel 3 of 4: Twist');
+    expect(html).toContain('<span class="turn-bar__panel">3/4 Twist</span>');
+    expect(html).not.toContain('Story:');
+    expect(html).not.toContain('turn-bar__prompt');
   });
-  it('2人の story も、4コマの案内(Panel 1 of 4: Beginning)が出る', () => {
+  it('2人の story も、4コマの案内(1/4 Beginning)が出る', () => {
     const html = render(storyView(2, 0), KEYS[0]);
-    expect(html).toContain('Panel 1 of 4: Beginning');
-    expect(render(storyView(2, 3), KEYS[1])).toContain('Panel 4 of 4: Ending');
+    expect(html).toContain('1/4 Beginning');
+    expect(render(storyView(2, 3), KEYS[1])).toContain('4/4 Ending');
+  });
+  it('描く人の帯は1つで、Your turn、コマ、Skip、残り時間の順', () => {
+    const html = render(storyView(3, 1, 10_000), KEYS[1], true);
+    expect(html.match(/class="turn-bar[ "]/g)?.length).toBe(1);
+    const order = ['turn-bar__title', 'turn-bar__panel', 'game-panel__skip', 'turn-bar__countdown'];
+    const at = order.map((name) => html.indexOf(name));
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
   });
   it('順番を繰り返すコマでは、turn の人が描く人になる(2人の3コマ目は1人目)', () => {
     const view = storyView(2, 2);

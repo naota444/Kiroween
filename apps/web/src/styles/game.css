@@ -523,17 +523,20 @@
 .chain-result__mark--no {
   color: var(--danger);
 }
-/* ---- story(お題と、今のコマ) ---- */
+/* ---- story(描く人の帯は1行。折り返さず、狭いときはコマの文字だけ縮む。判断 45、段階 12) ---- */
 .turn-bar--story {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
+  flex-wrap: nowrap;
 }
 
-.turn-bar__prompt,
-.turn-bar__panel {
-  font-size: 13px;
-  font-weight: 700;
+.turn-bar--story > * {
+  flex-shrink: 0;
+}
+.turn-bar--story .turn-bar__panel {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .turn-bar__panel {

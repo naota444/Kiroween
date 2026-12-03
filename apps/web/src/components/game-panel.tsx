@@ -1,6 +1,6 @@
 import type { ClientMessage, GameView, ParticipantIdentity } from '@doodle-nearby/core';
 import type { Role } from '../game/role.js';
-import { LABELS, panelShort, panelTitle } from '../labels.js';
+import { LABELS, panelCount, panelShort } from '../labels.js';
 import type { AppAction } from '../state/app-state.js';
 import { ANSWER_BAR_LABELS, AnswerBar } from './answer-bar.js';
 import { CanvasPad } from './canvas-pad.js';
@@ -118,41 +118,29 @@ export function GamePanel({
     );
   }
 
-  // story: お題と、今のコマ(例: Panel 3 of 4: Twist)を出す。前のコマの絵の拡大は、上の画面(RoomScreen)
+  // story: 今のコマの段階の名前(例: Twist)。前のコマの絵の拡大とお題は、上の画面(RoomScreen)
   const storyLabel =
     game.mode === 'story' && game.phase === 'playing'
       ? (game.panels[game.round - 1]?.label ?? null)
       : null;
-  if (role === 'drawer' && game.mode === 'story') {
-    return (
-      <>
-        <div className="turn-bar turn-bar--story">
-          <span className="turn-bar__title">{LABELS.yourTurn}</span>
-          <span className="turn-bar__prompt">{`${LABELS.storyPrompt} ${game.prompt ?? ''}`}</span>
-          <span className="turn-bar__panel">{panelTitle(game.round, game.rounds, storyLabel)}</span>
-          {skip}
-          <span className="turn-bar__countdown">{countdown}</span>
-        </div>
-        {pad}
-      </>
-    );
-  }
   if (role === 'drawer') {
-    // 描いて投票のモードでは、全員に見せるお題があり、story では段階の名前が付く
-    const panel = game.mode === 'story' ? game.panels[game.round - 1] : undefined;
-    const detail =
-      secretWord !== null && game.mode === 'whats_this'
+    // 描く人の帯は、どのモードでも1行(判断 45、段階 12)。story はコマ(例: 1/4 Beginning)だけで、
+    // お題は上の画面の prompt-bar にある。描いて投票のモードでは、全員に見せるお題を出す
+    const story = game.mode === 'story';
+    const detail = story
+      ? panelCount(game.round, game.rounds, storyLabel)
+      : secretWord !== null && game.mode === 'whats_this'
         ? `${LABELS.drawPrompt} ${secretWord}`
         : game.mode === 'picture_chain'
           ? `${LABELS.turnOf} ${game.round}/${game.rounds}`
           : game.prompt !== null
             ? `${LABELS.drawPrompt} ${game.prompt}`
-            : `${game.round}/${game.rounds}${panel?.label ? ` ${panel.label}` : ''}`;
+            : `${game.round}/${game.rounds}`;
     return (
       <>
-        <div className="turn-bar">
+        <div className={story ? 'turn-bar turn-bar--story' : 'turn-bar'}>
           <span className="turn-bar__title">{LABELS.yourTurn}</span>
-          <span>{detail}</span>
+          <span className={story ? 'turn-bar__panel' : undefined}>{detail}</span>
           {skip}
           <span className="turn-bar__countdown">{countdown}</span>
         </div>
