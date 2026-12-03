@@ -689,7 +689,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build` がルートで通ること。スマホでの確認(`story` のキャンバスの大きさ、入口の並び、全員が出た部屋が一覧から消えること)と、実際の DynamoDB での確認(契約テストの opt-in と、公開 URL での部屋の削除)は、所有者が行う。確認されるまで [x] にしない
 - [ ] 13. 【段階13】待つ人の画面(What's this? のプレイテスト)
   - 背景: 遊んだ人の意見で、(1)ほかの人の答えを待つ間、スクロールできなかった(拡大表示の中の答えの一覧が、`.enlarged` の `pointer-events: none` を受け継いでいた)、(2)ほかの人が描いている間、下の画面の Waiting の表示が半分を占め、上の画面の前のラウンドの答えと一覧が見にくかった、の2つを直す。requirements と design は、先に直した(別のコミット。要件 10.10、10.11、14.18。判断 48。Property 36)
-  - [ ] 13.1 規則(web): `screenLayout(game, role)`
+  - [x] 13.1 規則(web): `screenLayout(game, role)`
     - 触るファイル: `apps/web/src/game/screen-layout.ts`(新規)、テスト
     - 判断 48。`normal` / `voting` / `waiting` / `finished`
     - テスト: Property 36(fast-check)、モード・場面・役割ごとの表
