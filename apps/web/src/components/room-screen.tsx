@@ -2,6 +2,7 @@ import type { ClientMessage, GameView, ParticipantIdentity } from '@doodle-nearb
 import { MAX_PARTICIPANTS, identityFromKey } from '@doodle-nearby/core';
 import { useEffect, useState } from 'react';
 import { roleOf } from '../game/role.js';
+import { screenLayout } from '../game/screen-layout.js';
 import { useNow } from '../game/use-now.js';
 import { LABELS } from '../labels.js';
 import type { AnswerRound, AppAction, BoardDrawing } from '../state/app-state.js';
@@ -141,13 +142,13 @@ export function RoomScreen({
     role === 'waiting' &&
     game.step === 'voting' &&
     game.panels.some((p) => p.drawingId === enlarged.drawingId);
-  // 投票と審査の場面では、下の画面を縮めて、上の画面を広げる(プレイテスト 2)
-  const votingLayout =
-    game !== null &&
-    game.phase === 'playing' &&
-    (game.step === 'voting' || game.step === 'judging');
+  // 上下の高さの配分(判断 48)。投票と審査の場面では、下の画面を縮めて、上の画面を広げる(プレイテスト 2)
+  const layout = screenLayout(game, role);
+  const votingLayout = layout === 'voting';
   // 結果の画面: ヘッダーの下は、バナーと結果をまとめた1つのスクロール。下の画面は帯だけ(プレイテスト 4、判断 40)
-  const finishedLayout = game !== null && game.phase === 'finished';
+  const finishedLayout = layout === 'finished';
+  // 待つ人と Spectator: 下の画面は帯の高さだけ。上の画面のヘッダーの下は、結果の画面と同じ1つのスクロール(判断 48)
+  const waitingLayout = layout === 'waiting';
   const showStory = game !== null && game.phase === 'finished' && game.mode === 'story';
   const showVotes =
     game !== null &&
@@ -225,7 +226,7 @@ export function RoomScreen({
   );
   return (
     <div
-      className={`room-screen${votingLayout ? ' room-screen--voting' : ''}${finishedLayout ? ' room-screen--finished' : ''}`}
+      className={`room-screen${votingLayout ? ' room-screen--voting' : ''}${waitingLayout ? ' room-screen--waiting' : ''}${finishedLayout ? ' room-screen--finished' : ''}`}
     >
       {/* 上画面: ヘッダーと共有ボード */}
       <section className="screen screen--top">
@@ -238,7 +239,11 @@ export function RoomScreen({
             {LABELS.leave}
           </button>
         </header>
-        {finishedLayout ? <div className="room-screen__scroll">{upper}</div> : upper}
+        {finishedLayout || waitingLayout ? (
+          <div className="room-screen__scroll">{upper}</div>
+        ) : (
+          upper
+        )}
         {enlarged !== undefined ? (
           <EnlargedDrawing
             imageData={enlarged.imageData}

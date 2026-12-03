@@ -8,6 +8,7 @@
 }
 /* 投票と審査の場面: 下の画面は状況の表示の高さだけにし、残りを上の画面に回す(プレイテスト 2) */
 .room-screen--voting,
+.room-screen--waiting,
 .room-screen--finished {
   grid-template-rows: minmax(0, 1fr) auto auto;
 }
@@ -31,6 +32,15 @@
   flex: none;
   min-height: auto;
   overflow: visible;
+}
+/* 待つ人の画面(判断 48): スクロールの中では、共有ボードも内側でスクロールせず、中身の高さのまま */
+.room-screen__scroll .shared-board {
+  flex: none;
+  overflow: visible;
+}
+/* 待つ人の下の帯: 右上の残り時間と文字が重ならないよう、左右に余白を取る(判断 48) */
+.room-screen--waiting .status-panel {
+  padding-inline: 48px;
 }
 
 .screen {

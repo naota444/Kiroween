@@ -687,8 +687,33 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
   - [ ] 12.6 チェックポイント(段階12)
     - ※ 結果: `npm.cmd run lint`、`typecheck`、`test`(1474 件が成功、58 件はスキップ。129 ファイル)、`build` が通った。スマホでの確認(`story` のキャンバスの大きさ、入口の並び、全員が出た部屋が一覧から消えること)と、実際の DynamoDB での確認(契約テストの opt-in と、公開 URL での部屋の削除)は、所有者が行う。まだ確認されていないので、12.6 は [x] にしない
     - `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build` がルートで通ること。スマホでの確認(`story` のキャンバスの大きさ、入口の並び、全員が出た部屋が一覧から消えること)と、実際の DynamoDB での確認(契約テストの opt-in と、公開 URL での部屋の削除)は、所有者が行う。確認されるまで [x] にしない
+- [ ] 13. 【段階13】待つ人の画面(What's this? のプレイテスト)
+  - 背景: 遊んだ人の意見で、(1)ほかの人の答えを待つ間、スクロールできなかった(拡大表示の中の答えの一覧が、`.enlarged` の `pointer-events: none` を受け継いでいた)、(2)ほかの人が描いている間、下の画面の Waiting の表示が半分を占め、上の画面の前のラウンドの答えと一覧が見にくかった、の2つを直す。requirements と design は、先に直した(別のコミット。要件 10.10、10.11、14.18。判断 48。Property 36)
+  - [x] 13.1 規則(web): `screenLayout(game, role)`
+    - 触るファイル: `apps/web/src/game/screen-layout.ts`(新規)、テスト
+    - 判断 48。`normal` / `voting` / `waiting` / `finished`
+    - テスト: Property 36(fast-check)、モード・場面・役割ごとの表
+    - _Requirements: 10.10、14.18_
+  - [x] 13.2 画面: 待つ人の画面(`room-screen--waiting` と1つのスクロール)
+    - 画面の設計は承認済み
+    - 触るファイル: `apps/web/src/components/room-screen.tsx`(`screenLayout` を使う)、`styles/room.css`(`--waiting` の行の高さ、`status-panel` の左右の余白、スクロールの中の盤面)、`styles/game.css`(スクロールの中の `room-screen__answers`)、テスト
+    - 判断 48。答える人、描く人、投票する人、結果の画面は変えない
+    - テスト: 各モードの待つ人と Spectator で `room-screen--waiting` が付き、ヘッダーがスクロールの外、バナー・reveal・答えの一覧・盤面がスクロールの中、下の帯に残り時間があること。描く人・答える人・投票する人では付かないこと。CSS の静的な確認
+    - _Requirements: 10.10、20.7、14.18_
+  - [x] 13.3 画面: 拡大表示の中の答えの一覧をスクロールできるようにする
+    - 触るファイル: `apps/web/src/styles/game.css`(`.enlarged__footer`)、テスト
+    - 判断 48。絵と背景は、今までどおりタッチを受けない
+    - テスト: CSS の静的な確認(`.enlarged__footer` に `pointer-events: auto`、`.enlarged` は `none` のまま)
+    - _Requirements: 10.11、14.18_
+  - [x] 13.4 文書
+    - 触るファイル: `docs/judges.md`(What's this? の説明に、待つ間は上の画面が1つのスクロールになることを1文)、`docs/how-we-used-kiro.md`(段階 13 の行を別に足す。Dec 3、PR #70。数字を PR #69 の後の `main` に合わせて数え直す。スペックの表)
+    - 数字は、コマンドで数え直し、報告にコマンドを書く
+    - 完了の確認: `npm.cmd run lint`(Prettier)
+    - _Requirements: 15.1、15.3_
+  - [ ] 13.5 チェックポイント(段階13)
+    - ※ 結果: `npm.cmd run lint`、`typecheck`、`test`(1491 件が成功、58 件はスキップ。132 ファイル)、`build` が通った。PC と縦のスマホでの確認は、所有者が行う。まだ確認されていないので、13.5 は [x] にしない
+    - `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build` がルートで通ること。PC と縦のスマホでの確認(What's this? の3つのタブで、答える人が拡大表示の中の一覧を指とホイールでスクロールできること、描いた人が一覧と盤面を1つのスクロールで見られること、次のラウンドの描く場面で待つ人に前のラウンドの一覧が見やすく出ること。`story` と `picture_chain`(`reading` も)の待つ人と Spectator で下の画面が帯の高さになること。残り時間が帯の中で重ならないこと。自分の番でキャンバスが元の大きさで戻り、描きかけの絵の自動送信が動くこと。流れる答えが今までどおり流れること)は、所有者が行う。確認されるまで [x] にしない
 ## Notes
-
 - 各タスクは、1つ終えるごとに、チェックが通ってコミットできる大きさにしてある。コミットの手順は `.kiro/steering/git.md` に従う(チェックが通ったら、先に `tasks.md` でそのタスクを完了にして、変更を指定したファイルだけ `git add` してコミット。1行目は英語で `Task <番号>: <要約>`)
 - 画面のタスクでは、設計書を先に出して承認をもらってから実装する(`implementation-workflow.md`)。サーバー側のタスクも、同じ
 - モードは `game`(`GameData`)の中に持つ。段階1で足した `Room.roomMode` と DynamoDB の `roomMode` 属性は、タスク 2.0 で廃止する(書かない。読んでも無視する)
@@ -747,7 +772,11 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     { "id": 44, "tasks": ["12.1", "12.2", "12.3"] },
     { "id": 45, "tasks": ["12.4"] },
     { "id": 46, "tasks": ["12.5"] },
-    { "id": 47, "tasks": ["12.6"] }
+    { "id": 47, "tasks": ["12.6"] },
+    { "id": 48, "tasks": ["13.1"] },
+    { "id": 49, "tasks": ["13.2", "13.3"] },
+    { "id": 50, "tasks": ["13.4"] },
+    { "id": 51, "tasks": ["13.5"] }
   ]
 }
 ```
