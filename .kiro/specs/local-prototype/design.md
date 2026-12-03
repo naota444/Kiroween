@@ -500,6 +500,8 @@ export interface RoomStore {
   addParticipant(roomId: string, participant: Participant, maxParticipants: number): Promise<AddParticipantResult>;
   /** 更新後の部屋、または部屋がなければ null。参加者でなくても失敗しない */
   removeParticipant(roomId: string, connectionId: string): Promise<Room | null>;
+  /** 原子的。部屋があり、参加者が0人のときだけ、部屋と絵と roomCode を消して、消した部屋を返す。それ以外は何も変えずに null(room-modes 段階 12、判断 47) */
+  deleteRoomIfEmpty(roomId: string): Promise<DeletedRoom | null>;
   /** 原子的。seq を割り当て、maxDrawings を超えた古い絵を捨てる */
   appendDrawing(roomId: string, drawing: NewDrawing, maxDrawings: number): Promise<AppendDrawingResult>;
   /** seq の昇順(古い順) */
@@ -855,7 +857,7 @@ export function requestGeohash(
 | `ready`、一覧が0件 | `No rooms nearby yet.` と `Create a new room` ボタン |
 | `unavailable` | `Join with room code` のテンキーと `Create a new room` ボタン。位置の値は送らない |
 
-- 位置が使える場合も、`Join with room code` を開くボタンを置く(要件 5.6 の「選んだ場合」)。
+- 位置が使える場合も、`Join with room code` を開くボタンを置く(要件 5.6 の「選んだ場合」)。このボタンと、開いたテンキーは、部屋の一覧より上に置く(取得中の `Finding rooms near you…` とエラーの下)。`Create a new room` は一覧の最後のまま。`unavailable` の並びは変えない(room-modes 段階 12、判断 46)。
 - 部屋を選ぶ → `Join{ roomId, geohash, roomCode: null }`(要件 5.4)。
 - 部屋番号 → 位置ありなら `Join{ roomId: null, geohash, roomCode }`、位置なしなら `JoinByCode{ roomCode }`。
 - 新しい部屋 → `CreateRoom{ geohash }`(位置なしは `null`)。
@@ -1096,7 +1098,7 @@ export default defineConfig({
 
 ### Property 11: 参加・退出の操作列とモデルの一致
 
-*For any* 作成、参加(ID、番号)、退出、切断、同じ部屋への再参加の操作の列、`RoomService` の観測できる結果は、「接続ごとに高々1つの部屋、部屋ごとの参加者の集合」という単純なモデルと一致する。具体的には、(a) 各接続は高々1つの部屋に参加している。(b) 一覧の `participantCount` は、モデルの人数と等しい。(c) 同じ部屋への再参加は人数を変えず、`room_joined` と保持している絵を再送する。(d) 最後の参加者が退出しても、期限までは部屋と絵が残り、一覧に人数0で出る。(e) 参加していない接続の `Leave` は `invalid_field` で、どの部屋も変えない。(f) 切断は、切断した接続へ何も送らない。
+*For any* 作成、参加(ID、番号)、退出、切断、同じ部屋への再参加の操作の列、`RoomService` の観測できる結果は、「接続ごとに高々1つの部屋、部屋ごとの参加者の集合」という単純なモデルと一致する。具体的には、(a) 各接続は高々1つの部屋に参加している。(b) 一覧の `participantCount` は、モデルの人数と等しい。(c) 同じ部屋への再参加は人数を変えず、`room_joined` と保持している絵を再送する。(d) 最後の参加者が退出(Leave または切断)すると、部屋と絵はすぐ消えて一覧からも消え、その部屋番号での参加は `room_not_found` になる(room-modes 段階 12、判断 47 で変更。以前は、期限まで部屋と絵が残り、一覧に人数0で出た)。(e) 参加していない接続の `Leave` は `invalid_field` で、どの部屋も変えない。(f) 切断は、切断した接続へ何も送らない。(g) 人がいる部屋は消えない(参加と退出が入り混じっても、`deleteRoomIfEmpty` は0人のときだけ消す)。
 
 **Validates: Requirements 7.6, 7.7, 7.8, 7.9, 7.10, 7.11, 7.12**
 

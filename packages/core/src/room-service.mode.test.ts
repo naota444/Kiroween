@@ -416,7 +416,12 @@ describe('RoomService: lobby の間、game は変わらない', () => {
             }
           }
           const after = await store.getRoomById(roomId);
-          expect(after?.game).toEqual(before?.game);
+          // 全員が出た部屋は消える(判断 47)。残っていれば、game は変わらない
+          if (after === null) {
+            expect([...states.values()].every((s) => s.roomId !== roomId)).toBe(true);
+          } else {
+            expect(after.game).toEqual(before?.game);
+          }
         },
       ),
       { numRuns: 30 },

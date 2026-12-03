@@ -147,14 +147,16 @@ describe('BotService: bot join and leave', () => {
     expect(await botsIn(h, second.roomId)).toHaveLength(1);
   });
 
-  it('adds a bot again when a human joins a room whose bot has left', async () => {
+  it('deletes the room when the last human leaves and the bot leaves, so a later join fails (decision 47)', async () => {
     const h = createBotHarness();
     const a = h.client('a');
     const { roomId, roomCode } = await createRoom(a);
     await a.send({ type: 'leave', roomId });
-    expect(await participantsOf(h, roomId)).toHaveLength(0);
-    await h.client('b').send({ type: 'join_by_code', roomCode });
-    expect(await botsIn(h, roomId)).toHaveLength(1);
+    expect(await h.store.getRoomById(roomId)).toBeNull();
+    const b = h.client('b');
+    await b.send({ type: 'join_by_code', roomCode });
+    expect(b.received().some((m) => m.type === 'error' && m.code === 'room_not_found')).toBe(true);
+    expect(h.ports.sent.every((s) => !isBotConnectionId(s.to))).toBe(true);
   });
 
   it('does not add a bot for a join that fails, or for a list subscription', async () => {
@@ -383,7 +385,9 @@ describe('BotService: bot drawing and AI host', () => {
     await drawing(a, roomId);
     await a.send({ type: 'leave', roomId });
     await h.runScheduled();
-    expect(await h.store.listDrawings(roomId)).toHaveLength(1);
+    // 部屋は消えた(判断 47)。ボットの絵は書かれない
+    expect(await h.store.getRoomById(roomId)).toBeNull();
+    expect(await h.store.listDrawings(roomId)).toEqual([]);
   });
 
   it('dispose() cancels the pending bot drawing', async () => {

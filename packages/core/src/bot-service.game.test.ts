@@ -114,7 +114,7 @@ describe('BotService: ボットはゲームに加わらない(Property 16)', () 
     expect(await h.store.listDrawings(roomId)).toHaveLength(2);
   });
 
-  it('人が全員退出すると、ボットが退出し、ゲームは勝者なしで finished になる', async () => {
+  it('人が全員退出すると、ボットが退出し、部屋はゲームごと消える(判断 47)', async () => {
     const h = createBotHarness({ withGame: true });
     const a = h.client('a');
     const b = h.client('b');
@@ -123,9 +123,7 @@ describe('BotService: ボットはゲームに加わらない(Property 16)', () 
     await a.send({ type: 'game_start', roomId });
     await a.send({ type: 'leave', roomId });
     await b.send({ type: 'leave', roomId });
-    const room = await h.store.getRoomById(roomId);
-    expect(room?.participants).toEqual([]);
-    expect(room?.game).toMatchObject({ phase: 'finished' });
+    expect(await h.store.getRoomById(roomId)).toBeNull();
   });
 
   it('ボットへは、何も送らない', async () => {

@@ -654,6 +654,39 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - ※ 結果: `npm.cmd run lint`、`typecheck`、`test`(1446 件が成功、51 件はスキップ。127 ファイル)、`build` が通った。実際の画面での確認(PC と縦のスマホで結果の画面、2つのタブで描きかけの絵、残り時間、AI のコメントが出ないこと、しりとりが直接結果になること)は、所有者が行う。まだ確認されていないので、11.9 は [x] にしない
     - `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build` がルートで通ること。実際の画面での確認(PC と縦のスマホで結果の画面、2つのタブで描きかけの絵が時間切れで送られること、残り時間、AI のコメントが出ないこと、しりとりが終わりで直接結果になること)は、所有者が行う。確認されるまで [x] にしない
 
+- [ ] 12. 【段階12】Story の描く人の帯、入口の並び、誰もいなくなった部屋をすぐ消す
+  - 背景: プレイテスト 4 のあとの確認で、(1)`story` の描く人の帯が4行(94px)になり、キャンバスが 177px 四方まで小さくなった(ブラウザの高さ 735px)、(2)入口の画面で、部屋が多いと `Join with room code` のテンキーが下のほうに開く、(3)最後の人が出た部屋が、約3時間、一覧に 0 人で出続ける、の3つを直す。requirements と design は、先に直した(別のコミット。room-modes の要件 4.3、20.7、判断 45 への追記、判断 46、47。local-prototype の要件 7.10、Property 11 の (d) と (g)、design 8.5 と `RoomStore`。aws-deploy の design 1.3、1.4)
+  - [x] 12.1 画面: `story` の描く人の帯を1行に
+    - 画面の設計は承認済み(`Your turn`、`1/4 Beginning`、Skip、残り時間を1行に。お題は出さない。狭いときはコマの文字だけ縮む)
+    - 触るファイル: `apps/web/src/components/game-panel.tsx`(story 専用の分岐をやめ、描く人の分岐にまとめる)、`labels.ts`(`panelCount` を足し、使われなくなる `panelTitle` を消す)、`styles/game.css`(`.turn-bar--story` の縦積みを消す)、`styles/room.css`、テスト(`game-panel.test.tsx`、`countdown.test.tsx`)
+    - 判断 45(段階 12 の追記)。待つ人と観戦の人の `status-panel--story` は変えない
+    - テスト: 描く人の帯に `1/4 Beginning` が出て、`Story:` が出ないこと。待つ人と観戦の人には、今までどおり `Story:` が出ること。残り時間が帯の右端にあること
+    - _Requirements: 4.3、20.7_
+  - [x] 12.2 画面: 入口の画面で、`Join with room code` とテンキーを一覧より上に
+    - 画面の設計は承認済み
+    - 触るファイル: `apps/web/src/components/entry-screen.tsx`、テスト(`entry-screen` のテスト)
+    - 判断 46。位置なし(`unavailable`)の並びと、`Create a new room` の位置(一覧の最後)は変えない
+    - テスト: 位置ありと取得中で、`Join with room code` のボタン(と開いたテンキー)が一覧より前にあること。位置なしの並びが変わらないこと
+    - _Requirements: local-prototype 5.5、5.6_
+  - [x] 12.3 店: `RoomStore.deleteRoomIfEmpty`(メモリーと DynamoDB)
+    - 触るファイル: `packages/core/src/room-store.ts`、`memory-room-store.ts`、`testing/room-store-contract.ts`、`backend/lambdas/src/dynamo-keys.ts`(条件と式を作る純関数)、`dynamodb-room-store.ts`、テスト(`dynamo-keys.test.ts`、`dynamodb-room-store` のテスト)
+    - 型の都合で、2つの店を同じコミットにする
+    - 判断 47、aws-deploy の design 1.3
+    - テスト: 契約テスト(0人の部屋は消え、絵・番号・一覧から消え、番号を再利用できる。人がいる部屋とない部屋では `null` で何も変えない。参加・退出・削除の操作の列で、人がいる部屋が消えない(fast-check))。DynamoDB の式と、トランザクションの取り消し(①の条件失敗は `null`、競合は再試行)
+    - _Requirements: local-prototype 7.10_
+  - [x] 12.4 規則: 最後の人が出たら、部屋を消して一覧に知らせる
+    - 触るファイル: `packages/core/src/room-service.ts`(`leaveRoom`)、テスト(`room-service` のテスト、Property 11)
+    - 判断 47。消せたら `games.onLeft` を呼ばない。どちらでも `notifyChanged`。期限切れの掃除は変えない
+    - テスト: 最後の人の Leave と切断で部屋が消え、近くの人の一覧から消えること。消したあと番号で入ると `room_not_found`。人が残っていれば消えないこと。Property 11 の (d) と (g)
+    - _Requirements: local-prototype 7.10_
+  - [x] 12.5 文書
+    - 触るファイル: `README.md` と `docs/judges.md`(部屋の寿命。最後の人が出るとすぐ消え、遅くとも約3時間で消える)、`docs/how-we-used-kiro.md`(プレイテスト 4 の行の「Branch `room-modes/playtest-4`」を「PR #68」に。数字を PR #68 の後の `main` に合わせて数え直す。スペックの表)
+    - 数字は、コマンドで数え直し、報告にコマンドを書く
+    - 完了の確認: `npm.cmd run lint`(Prettier)
+    - _Requirements: 15.1、15.3_
+  - [ ] 12.6 チェックポイント(段階12)
+    - ※ 結果: `npm.cmd run lint`、`typecheck`、`test`(1474 件が成功、58 件はスキップ。129 ファイル)、`build` が通った。スマホでの確認(`story` のキャンバスの大きさ、入口の並び、全員が出た部屋が一覧から消えること)と、実際の DynamoDB での確認(契約テストの opt-in と、公開 URL での部屋の削除)は、所有者が行う。まだ確認されていないので、12.6 は [x] にしない
+    - `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build` がルートで通ること。スマホでの確認(`story` のキャンバスの大きさ、入口の並び、全員が出た部屋が一覧から消えること)と、実際の DynamoDB での確認(契約テストの opt-in と、公開 URL での部屋の削除)は、所有者が行う。確認されるまで [x] にしない
 ## Notes
 
 - 各タスクは、1つ終えるごとに、チェックが通ってコミットできる大きさにしてある。コミットの手順は `.kiro/steering/git.md` に従う(チェックが通ったら、先に `tasks.md` でそのタスクを完了にして、変更を指定したファイルだけ `git add` してコミット。1行目は英語で `Task <番号>: <要約>`)
@@ -710,7 +743,11 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     { "id": 40, "tasks": ["11.4"] },
     { "id": 41, "tasks": ["11.5", "11.6", "11.7"] },
     { "id": 42, "tasks": ["11.8"] },
-    { "id": 43, "tasks": ["11.9"] }
+    { "id": 43, "tasks": ["11.9"] },
+    { "id": 44, "tasks": ["12.1", "12.2", "12.3"] },
+    { "id": 45, "tasks": ["12.4"] },
+    { "id": 46, "tasks": ["12.5"] },
+    { "id": 47, "tasks": ["12.6"] }
   ]
 }
 ```

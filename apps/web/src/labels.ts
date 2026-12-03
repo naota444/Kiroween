@@ -92,9 +92,9 @@ export const LABELS = {
 } as const;
 
 /** コマの名前つきの見出し。例: "Panel 3 of 4: Twist"(段階の名前がなければ "Panel 3 of 4") */
-export function panelTitle(round: number, rounds: number, label: string | null): string {
-  const base = `Panel ${round} of ${rounds}`;
-  return label === null || label === '' ? base : `${base}: ${label}`;
+export function panelCount(round: number, rounds: number, label: string | null): string {
+  const base = `${round}/${rounds}`;
+  return label === null || label === '' ? base : `${base} ${label}`;
 }
 
 /** 待つ人への文の後ろの部分。例: "3: Twist"(名札のあとに、`is drawing panel` に続けて出す) */

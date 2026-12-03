@@ -69,7 +69,7 @@ It prints `Smoke test passed.` and exits with 0 on success. On failure it prints
 - **Idle timeout: 10 minutes.** API Gateway closes a WebSocket connection that sends no message for 10 minutes. The user may need to reload the page to reconnect.
 - **Maximum connection time: 2 hours.** API Gateway closes any WebSocket connection after 2 hours.
 - **Request rate.** The stage allows 20 requests per second, with a burst of 40. Requests above that are rejected.
-- **Data lifetime.** Rooms and drawings are deleted about 3 hours after creation.
+- **Data lifetime.** A room and its drawings are deleted as soon as the last person leaves (or loses the connection), and at the latest about 3 hours after the room is created. The DynamoDB TTL stays as the fallback for anything that was not deleted when the last person left.
 
 ## When the app stops responding
 

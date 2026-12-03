@@ -419,13 +419,20 @@ export class RoomService {
     }
   }
 
-  /** 部屋から外し、participant_left と roomsChanged を送る。room_left は送らない */
+  /**
+   * 部屋から外し、participant_left と roomsChanged を送る。room_left は送らない。
+   * 最後の人が出たら、部屋をすぐ消す(room-modes 判断 47)。店が0人のときだけ消すので、同時に入った人がいれば消えない
+   */
   private async leaveRoom(connectionId: string, roomId: string): Promise<void> {
     const before = await this.store.getRoomById(roomId);
     if (before === null) return;
     const leaver = before.participants.find((p) => p.connectionId === connectionId);
     const after = await this.store.removeParticipant(roomId, connectionId);
     if (leaver === undefined) return;
+    const deleted =
+      after !== null && after.participants.length === 0
+        ? await this.store.deleteRoomIfEmpty(roomId)
+        : null;
     if (after !== null) {
       for (const other of after.participants) {
         await this.send(other.connectionId, {
@@ -437,8 +444,8 @@ export class RoomService {
     }
     if (after !== null && !isBotConnectionId(connectionId))
       await this.sendHumansChanged(after, connectionId);
-    // ゲーム中に、順番の人が抜けたら進める(要件 3.3)
-    await this.games?.onLeft(roomId, leaver.identity);
+    // ゲーム中に、順番の人が抜けたら進める(要件 3.3)。部屋を消したときは、ゲームも一緒に消えている
+    if (deleted === null) await this.games?.onLeft(roomId, leaver.identity);
     if (before.geohash !== null) await this.notifyChanged(before.geohash);
   }
 

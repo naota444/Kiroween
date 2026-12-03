@@ -244,13 +244,11 @@ describe('RoomService + GameService: 退出(要件 3.3、3.4)', () => {
     expect((await env.store.getRoomById(roomId))?.game).toMatchObject({ cursor: 1 });
   });
 
-  it('人が全員退出すると、勝者なしで finished になる', async () => {
+  it('人が全員退出すると、部屋はゲームごと消える(判断 47。以前は勝者なしで finished のまま残った)', async () => {
     const env = setup();
     const { roomId, states } = await startedRoom(env, 2);
     for (const s of states) await env.service.handleMessage(s, { type: 'leave', roomId });
-    const game = (await env.store.getRoomById(roomId))?.game;
-    expect(game).toMatchObject({ phase: 'finished' });
-    expect(game?.phase === 'finished' && game.result.winners).toEqual([]);
+    expect(await env.store.getRoomById(roomId)).toBeNull();
   });
 });
 
@@ -261,6 +259,7 @@ describe('RoomService + GameService: 識別の再利用(要件 3.7、Property 15
   it('lobby では、退出した人の識別が、次に入る人に割り当たる(今までどおり)', async () => {
     const env = setup();
     const { roomId, a } = await createRoom(env);
+    await join(env, 3, roomId); // 部屋が消えないように、1人残す(判断 47)
     const first = env.ports.messagesTo('c1').find((m) => m.type === 'room_joined');
     await env.service.handleMessage(a, { type: 'leave', roomId });
     await join(env, 2, roomId);
