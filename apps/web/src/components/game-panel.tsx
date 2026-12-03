@@ -55,7 +55,7 @@ export function GamePanel({
   ) : null;
 
   if (game !== null && role === 'finished') {
-    // 結果の画面: もう1回遊ぶ(Stay)か、部屋を出る(Leave)か。キャンバスはそのまま下に残す
+    // 結果の画面: もう1回遊ぶ(Stay)か、部屋を出る(Leave)か。キャンバスは出さない(プレイテスト 4)
     const stayed =
       you !== null && game.stay.some((p) => p.color === you.color && p.icon === you.icon);
     return (
@@ -83,7 +83,6 @@ export function GamePanel({
             </p>
           ) : null}
         </div>
-        {pad}
       </>
     );
   }
@@ -150,13 +149,11 @@ export function GamePanel({
   }
 
   if (role === 'answerer') {
-    // 答える人の下の画面は、キャンバスの代わりに入力欄だけにする(キーボードで画面が縮むため)
-    const isChain = game.mode === 'picture_chain';
+    // 答える人(whats_this の推測)の下の画面は、キャンバスの代わりに入力欄だけにする(キーボードで画面が縮むため)
     return (
       <div className="answer-panel">
         <AnswerBar
-          caption={isChain ? ANSWER_BAR_LABELS.chainCaption : null}
-          placeholder={isChain ? ANSWER_BAR_LABELS.chainPlaceholder : ANSWER_BAR_LABELS.placeholder}
+          placeholder={ANSWER_BAR_LABELS.placeholder}
           error={answerError}
           onSubmit={(text) => onSendMessage({ type: 'comment_submit', roomId, text })}
         />
@@ -165,7 +162,7 @@ export function GamePanel({
     );
   }
   // しりとりでほかの人の番。reading は AI が読んでいる間(だれの番でもない)。
-  // drawing と naming は「<名札> is …」だけ(読みと Intent は、終わるまで誰にも見せない)
+  // drawing は「<名札> is drawing…」だけ(読みは、終わるまで誰にも見せない)
   if (game.mode === 'picture_chain' && (role === 'waiting' || role === 'spectator')) {
     return (
       <div className="status-panel">
@@ -176,7 +173,7 @@ export function GamePanel({
             {game.actors.map((p) => (
               <NameTag key={`${p.color}:${p.icon}`} identity={p} size={36} />
             ))}
-            <span>{game.step === 'naming' ? LABELS.isNaming : LABELS.isDrawing}</span>
+            <span>{LABELS.isDrawing}</span>
           </p>
         )}
         {skip}

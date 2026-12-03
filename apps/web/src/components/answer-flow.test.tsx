@@ -44,7 +44,6 @@ function show(
       you={you}
       participants={[you]}
       drawings={drawings}
-      comment={null}
       sendStatus="idle"
       onAction={vi.fn()}
       onSendMessage={send}

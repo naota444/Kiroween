@@ -7,8 +7,30 @@
   overflow: hidden;
 }
 /* 投票と審査の場面: 下の画面は状況の表示の高さだけにし、残りを上の画面に回す(プレイテスト 2) */
-.room-screen--voting {
+.room-screen--voting,
+.room-screen--finished {
   grid-template-rows: minmax(0, 1fr) auto auto;
+}
+/* 結果の画面: ヘッダーの下を、バナーと結果をまとめた1つのスクロールにする(プレイテスト 4、判断 40) */
+.room-screen__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.room-screen__scroll .mode-banner {
+  flex-shrink: 0;
+}
+/* スクロールの中では、盤面(結果)は中身の高さのまま伸びる */
+.room-screen__scroll .room-screen__board {
+  flex: none;
+  min-height: auto;
+}
+.room-screen__scroll .story-result {
+  flex: none;
+  min-height: auto;
+  overflow: visible;
 }
 
 .screen {

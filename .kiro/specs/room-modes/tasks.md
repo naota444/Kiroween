@@ -626,7 +626,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - テスト: Property 33(Lambda と local-server: 1台で絵を送っても `ai_comment` が届かない。ゲームの前後、ゲーム中、ゲームのない部屋)。審査員と読み取りは今までどおり動くこと
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
     - _Requirements: 19.1、19.4、19.5、14.9_
-  - [ ] 11.5 画面: 結果の画面を1つのスクロールに、`finished` の下の画面、AI のコメントの廃止、しりとりの結果
+  - [x] 11.5 画面: 結果の画面を1つのスクロールに、`finished` の下の画面、AI のコメントの廃止、しりとりの結果
     - **画面の設計を先に出し、承認を得てから実装する**(`implementation-workflow.md`)。11.5、11.6、11.7 の画面の設計は、まとめて1回で出して止まる
     - 触るファイル(予定): `apps/web/src/components/room-screen.tsx`(`room-screen__scroll`、`room-screen--finished`、`AiComment` を消す)、`result-layout.tsx`、`game-panel.tsx`(`finished` で `{pad}` を出さない、`naming` の分岐を消す)、`chain-result.tsx`(Intent の行を消す)、`game/role.ts`(`naming` の分岐)、`state/app-state.ts`(`comment` の状態を消し、`ai_comment` を無視)、`labels.ts`(`modes.picture_chain.rule` と使わない文言)、`components/ai-comment.tsx` とテストを消す、`styles/game.css`、`styles/room.css`、テスト
     - 判断 40、41、42

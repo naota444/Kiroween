@@ -11,11 +11,10 @@ export const CHAIN_LABELS = {
   title: 'Picture Chain',
   skippedDrawing: 'Skipped',
   cantShow: "Can't show this drawing",
-  noAnswer: 'No answer',
-  meant: 'Meant:',
   aiSaw: 'AI saw:',
   also: 'also:',
-  cantRead: "AI couldn't read this",
+  /** 読めなかった絵の読み(プレイテスト 4) */
+  unknown: '?',
   unreadSome: "AI couldn't read some drawings",
   sameWord: 'Same word',
   linked: 'Linked',
@@ -56,7 +55,9 @@ function AiLine({ turn }: { turn: ChainTurnResult }) {
   if (turn.drawingId === null) return null;
   const reading = turn.reading ?? turn.candidates[0] ?? null;
   if (reading === null) {
-    return <p className="chain-result__ai chain-result__ai--none">{CHAIN_LABELS.cantRead}</p>;
+    return (
+      <p className="chain-result__ai chain-result__ai--none">{`${CHAIN_LABELS.aiSaw} ${CHAIN_LABELS.unknown}`}</p>
+    );
   }
   const others = turn.candidates.filter((c) => c !== reading);
   return (
@@ -69,7 +70,7 @@ function AiLine({ turn }: { turn: ChainTurnResult }) {
   );
 }
 
-/** しりとりの結果。要約(Turn の数と終わった理由)を上に固定し、Turn ごとのカードをスクロールで見せる。props だけで動く */
+/** しりとりの結果。要約(Turn の数と終わった理由)のあとに、Turn ごとのカードを並べる。props だけで動く */
 export function ChainResult({ chain, images }: Props) {
   return (
     <ResultLayout
@@ -120,15 +121,6 @@ export function ChainResult({ chain, images }: Props) {
                 )}
                 {drawer !== null && <NameTag identity={drawer} size={24} />}
               </div>
-              {turn.drawingId !== null && (
-                <p
-                  className={`chain-result__intent${turn.intent === null ? ' chain-result__intent--none' : ''}`}
-                >
-                  {turn.intent === null
-                    ? CHAIN_LABELS.noAnswer
-                    : `${CHAIN_LABELS.meant} ${turn.intent}`}
-                </p>
-              )}
               <AiLine turn={turn} />
               {turn.linkedFrom !== null && turn.reading !== null && (
                 <p className="chain-result__via">{`${turn.linkedFrom} \u2192 ${turn.reading}`}</p>

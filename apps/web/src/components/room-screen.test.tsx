@@ -155,21 +155,9 @@ describe('RoomScreen', () => {
     expect(html).toContain('8');
   });
 
-  it('コメントがあるとき、AI の印と本文が上画面に出る', () => {
-    const html = renderToString(<RoomScreen {...baseProps} comment="Nice cat!" />);
-    expect(html).toContain('ai-comment');
-    expect(html).toContain('Nice cat!');
-    expect(html).toContain('>AI<');
-  });
-
-  it('コメントがないとき、コメント欄は出ない', () => {
+  it('AI 司会者のコメントの欄は、どこにも出ない(プレイテスト 4)', () => {
     const html = renderToString(<RoomScreen {...baseProps} />);
     expect(html).not.toContain('ai-comment');
-  });
-
-  it('コメントの HTML は文字のまま出る(解釈されない)', () => {
-    const html = renderToString(<RoomScreen {...baseProps} comment="<b>hi</b>" />);
-    expect(html).not.toContain('<b>hi</b>');
-    expect(html).toContain('&lt;b&gt;hi&lt;/b&gt;');
+    expect(html).not.toContain('>AI<');
   });
 });

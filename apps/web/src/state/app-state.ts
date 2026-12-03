@@ -32,7 +32,6 @@ export type RoomView = {
   you: ParticipantIdentity | null; // null just after room_created, filled by room_joined
   participants: ParticipantIdentity[];
   drawings: BoardDrawing[]; // sorted by seq, deduplicated by drawingId
-  comment: string | null; // latest AI host comment of this room (null = none yet)
   comments: FlowingComment[]; // 答えのコメント(流れる。新しい順に最大 MAX_KEPT_COMMENTS 件)
   commentSeq: number; // 次のコメントの通し番号(レーンの決定に使う)
   secret: { round: number; word: string } | null; // 出題者だけが受け取る秘密の言葉
@@ -264,7 +263,6 @@ function handleServerMessage(
           you: null,
           participants: [],
           drawings: [],
-          comment: null,
           comments: [],
           commentSeq: 0,
           secret: null,
@@ -287,7 +285,6 @@ function handleServerMessage(
             you: message.you,
             participants: message.participants,
             drawings: [],
-            comment: null,
             comments: [],
             commentSeq: 0,
             secret: null,
@@ -310,9 +307,8 @@ function handleServerMessage(
       };
 
     case 'ai_comment':
-      // Ignore comments of other rooms, and comments received on the Entry screen
-      if (state.room === null || state.room.roomId !== message.roomId) return state;
-      return { ...state, room: { ...state.room, comment: message.text } };
+      // AI 司会者のコメントは出さない(プレイテスト 4)。古いサーバーから届いても無視する
+      return state;
     case 'room_left':
       return { ...state, room: null, send: { status: 'idle' } };
 

@@ -33,7 +33,6 @@ function element(game: Game, youKey: string, extra: Extra = {}) {
       you={you}
       participants={[you]}
       drawings={drawings}
-      comment={null}
       sendStatus="idle"
       onAction={vi.fn()}
       onSendMessage={vi.fn()}

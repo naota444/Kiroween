@@ -119,7 +119,6 @@ describe('RoomScreen の答えの一覧', () => {
         you={you}
         participants={[you]}
         drawings={drawings}
-        comment={null}
         sendStatus="idle"
         onAction={vi.fn()}
         onSendMessage={vi.fn()}
