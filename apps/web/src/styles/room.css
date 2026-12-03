@@ -477,3 +477,34 @@
   border: 0;
   cursor: pointer;
 }
+
+/* 残り時間(プレイテスト 4、判断 45)。10 秒以下は目立つ色にする。点滅はしない */
+.countdown {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.countdown--warn {
+  color: var(--danger);
+}
+.turn-bar__countdown {
+  margin-left: auto;
+}
+.turn-bar--story .turn-bar__countdown {
+  align-self: flex-end;
+}
+.answer-panel__countdown {
+  display: flex;
+  justify-content: flex-end;
+  padding: 2px 8px 0;
+}
+.status-panel {
+  position: relative;
+}
+.status-panel__countdown {
+  position: absolute;
+  top: 4px;
+  right: 8px;
+}

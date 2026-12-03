@@ -639,7 +639,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 判断 44。サーバーの規則は変えない。変える必要があると分かったら、理由を書いて止まる
     - テスト: Property 34(偽の時計で、描きかけがあれば `skipAvailableAt - 2 秒` に `drawing_submit` を1回、空なら送らない、`version` が変わったら取り消す、描く番でない人は送らない、`theme_contest` のまだ出していない人それぞれ、断られても文言を出さない、ほかの人の自動スキップは今までどおり)
     - _Requirements: 16.8、20.1〜20.6、14.17_
-  - [ ] 11.7 画面: 残り時間
+  - [x] 11.7 画面: 残り時間
     - **画面の設計は 11.5 と一緒に出して、承認を得る**
     - 触るファイル(予定): `apps/web/src/game/countdown.ts`(新規。`secondsLeft`、`formatCountdown`、`isCountdownWarning`)、`components/countdown.tsx`(新規)、`game-panel.tsx`(役割ごとの帯に出す)、`styles/room.css`(`countdown--warn`。点滅しない)、テスト
     - 判断 45。サーバーは変えない

@@ -279,6 +279,7 @@ export function RoomScreen({
           onSendMessage={onSendMessage}
           secretWord={secretWord}
           skipVisible={autoSkip.gaveUp}
+          {...(now === undefined ? {} : { now })}
           answerError={answerError}
         />
       </section>

@@ -26,6 +26,7 @@ export const LABELS = {
   waitingFor: 'Waiting for',
   watching: 'A game is in progress. You are watching.',
   skip: 'Skip',
+  timeLeft: 'Time left',
   drawPrompt: 'Draw:',
   isDrawing: 'is drawing\u2026',
   aiReading: 'The AI is looking at the drawing\u2026',
