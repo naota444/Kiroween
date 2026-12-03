@@ -142,6 +142,7 @@ flowchart LR
 | `listActiveRoomCodes(now)` | `Scan`(`begins_with(pk, "CODE#") AND expiresAt > :now`、`pk` だけ射影)。20回の番号衝突のあとにだけ使う稀な経路 | — |
 | `addParticipant` | `UpdateItem`: `SET participants.#c = :p ADD identities :idset`。条件 `attribute_exists(pk) AND attribute_not_exists(participants.#c) AND size(participants) < :max AND NOT contains(identities, :id)`。失敗時は `ReturnValuesOnConditionCheckFailure: ALL_OLD` で旧項目を見て理由を決める(項目なし → `not_found`、すでに参加 → `added: false` で成功、`size >= max` → `full`、それ以外 → `identity_taken`)。成功時は `ALL_NEW` を `Room` に変換 | 1回の更新で原子的。定員と識別の競合は条件で決まる |
 | `removeParticipant` | `GetItem` で識別を調べ、`UpdateItem`: `REMOVE participants.#c DELETE identities :idset`、条件 `attribute_exists(participants.#c)`。条件失敗(すでに外れている)なら読み直して返す。項目がなければ `null` | 識別は接続ごとに固定なので、読み取りと更新の間にずれない |
+| `deleteRoomIfEmpty(roomId)`(room-modes 段階 12、判断 47 が足す) | 部屋を `GetItem` して `roomCode` を得る(項目がなければ `null`)。`TransactWriteItems` で ①部屋 `META` を `Delete`、条件 `attribute_exists(pk) AND size(participants) = :zero`、②`CODE#<code>` / `LOCK` を `Delete`、条件 `attribute_not_exists(pk) OR roomId = :roomId`(ほかの部屋の予約は消さない)。①の条件失敗(だれかが入った、または部屋が消えた)なら `null`。`TransactionConflict` は `createRoom` と同じ待ちで再試行し、それでも消せなければ `null`(TTL に任せる)。成功後、絵を `Query` して `BatchWriteItem` で消す(ベストエフォート。残っても TTL で消える) | 0人の判定と削除は①の条件で原子的。`addParticipant` は `attribute_exists(pk)` 付きなので、消したあとの参加は `not_found`。消したあとの `appendDrawing` と `updateGame` も同じ条件で失敗する |
 | `appendDrawing` | `UpdateItem`: `ADD nextSeq :one`、条件 `attribute_exists(pk)`、`ReturnValues: ALL_NEW` で `seq` と `ttl` を得る。続けて絵を `Put`(`ttl` は部屋と同じ)。`seq > maxDrawings` なら `seq - maxDrawings` の絵を `DeleteItem` | `seq` の割り当ては原子的。割り当てのあと `Put` の前に落ちると、欠番ができる(許容。並びは `seq` で決まる) |
 | `listDrawings` | `Query`(`pk`、`sk begins_with DRAWING#`、昇順、`ConsistentRead`)。**`LastEvaluatedKey` が返らなくなるまで `ExclusiveStartKey` で繰り返し、全ページを連結して全件を返す**。1回の `Query` が返すのは最大 1MB で、50枚 × 約 30KB = 約 1.5MB の部屋は1回では収まらないため。途中で止めたり、`Limit` で切ったりしない。`listRoomsByGeohashes` と `listActiveRoomCodes`(`Scan`)も同じ | — |
 | `deleteExpired(now)` | **TTL に任せる。** 何も消さず `[]` を返す実装にする。読み取れる期限切れの部屋を消すかどうかは任意で、この Spec では入れない(期限切れの部屋は、`RoomService` が読み取り時に隠す)。契約テストは `deletesImmediately: false` で通す(決定事項 4) | — |
@@ -154,6 +155,7 @@ flowchart LR
 - 部屋、絵、予約: `ttl = ceil(expiresAt / 1000) + TTL_MARGIN_SECONDS`(1時間)。
 - 接続状態: `ttl = floor(now / 1000) + CONNECTION_TTL_SECONDS`(3時間)。状態を保存するたびに更新する。API Gateway の接続は最長2時間なので、`$disconnect` を取りこぼしても3時間以内に消える。
 - DynamoDB の TTL による削除は遅れることがある。だから `RoomService` が読み取り時に `expiresAt <= now` を判定する(要件 6.3)。
+- 最後の参加者が出た部屋は、`deleteRoomIfEmpty` がすぐ消す(room-modes 段階 12、判断 47)。TTL は、消し損ねた部屋・絵・予約の保険として残す。
 
 ### 2. Lambda ハンドラー
 
