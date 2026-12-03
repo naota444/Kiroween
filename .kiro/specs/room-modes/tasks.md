@@ -645,7 +645,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 判断 45。サーバーは変えない
     - テスト: Property 35(切り上げ、0 で止まる、`m:ss`、10 秒以下で印、`skipAvailableAt` がないときは出ない)、役割ごとの帯に出ること(描く人、答える人、投票する人、待つ人、Spectator)
     - _Requirements: 20.7〜20.9、14.17_
-  - [ ] 11.8 文書と steering
+  - [x] 11.8 文書と steering
     - 触るファイル: `README.md`、`docs/judges.md`(AI comments の節と「1台で AI コメントを試せる」の記述、`picture_chain` の説明、60 秒、描きかけの絵と残り時間、結果の画面)、`docs/deploy.md`(AI の役割は2つ。キルスイッチの説明)、`docs/how-we-used-kiro.md`(プレイテスト 4 の行と数字)、`.kiro/steering/product.md`(文字入力の例外は `whats_this` の答えだけ。審査員の試し方。体験の流れ)、`.kiro/steering/tech.md`(AI の表から司会者を外す)
     - 数字は、コマンドで数え直し、報告にコマンドを書く
     - 完了の確認: `npm.cmd run lint`(Prettier)
