@@ -674,7 +674,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 判断 47、aws-deploy の design 1.3
     - テスト: 契約テスト(0人の部屋は消え、絵・番号・一覧から消え、番号を再利用できる。人がいる部屋とない部屋では `null` で何も変えない。参加・退出・削除の操作の列で、人がいる部屋が消えない(fast-check))。DynamoDB の式と、トランザクションの取り消し(①の条件失敗は `null`、競合は再試行)
     - _Requirements: local-prototype 7.10_
-  - [ ] 12.4 規則: 最後の人が出たら、部屋を消して一覧に知らせる
+  - [x] 12.4 規則: 最後の人が出たら、部屋を消して一覧に知らせる
     - 触るファイル: `packages/core/src/room-service.ts`(`leaveRoom`)、テスト(`room-service` のテスト、Property 11)
     - 判断 47。消せたら `games.onLeft` を呼ばない。どちらでも `notifyChanged`。期限切れの掃除は変えない
     - テスト: 最後の人の Leave と切断で部屋が消え、近くの人の一覧から消えること。消したあと番号で入ると `room_not_found`。人が残っていれば消えないこと。Property 11 の (d) と (g)

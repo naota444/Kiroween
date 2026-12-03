@@ -496,12 +496,12 @@ describe('createWsHandler with the bot', () => {
     expect(all).not.toMatch(new RegExp(`(?<!\\d)${code}(?!\\d)`));
   });
 
-  it('removes the bot when the last person disconnects, and sends nothing to it', async () => {
+  it('removes the bot and deletes the room when the last person disconnects, and sends nothing to the bot', async () => {
     const t = setup({ botJoinsRooms: true });
     const { roomId } = await createRoomFor(t, 'conn-aaaa');
     await t.handler(t.ev('$disconnect', 'conn-aaaa'));
-    const room = await t.store.getRoomById(roomId);
-    expect(room?.participants).toEqual([]);
+    // 最後の人とボットが出たので、部屋は消える(room-modes 判断 47)
+    expect(await t.store.getRoomById(roomId)).toBeNull();
     expect(t.connections.states.has('conn-aaaa')).toBe(false);
     expect(botAttempts(t)).toEqual([]);
   });
