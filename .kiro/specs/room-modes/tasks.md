@@ -694,7 +694,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 判断 48。`normal` / `voting` / `waiting` / `finished`
     - テスト: Property 36(fast-check)、モード・場面・役割ごとの表
     - _Requirements: 10.10、14.18_
-  - [ ] 13.2 画面: 待つ人の画面(`room-screen--waiting` と1つのスクロール)
+  - [x] 13.2 画面: 待つ人の画面(`room-screen--waiting` と1つのスクロール)
     - 画面の設計は承認済み
     - 触るファイル: `apps/web/src/components/room-screen.tsx`(`screenLayout` を使う)、`styles/room.css`(`--waiting` の行の高さ、`status-panel` の左右の余白、スクロールの中の盤面)、`styles/game.css`(スクロールの中の `room-screen__answers`)、テスト
     - 判断 48。答える人、描く人、投票する人、結果の画面は変えない

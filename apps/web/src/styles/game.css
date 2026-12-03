@@ -365,6 +365,11 @@
   overflow-y: auto;
   border-bottom: 2px solid var(--lcd-ink);
 }
+/* 待つ人の画面(判断 48): 1つのスクロールの中では、高さの上限と内側のスクロールをやめる */
+.room-screen__scroll .room-screen__answers {
+  max-height: none;
+  overflow: visible;
+}
 /* 結果の画面の共通の枠(ResultLayout)。要約と中身を順に並べるだけ。
    スクロールは、上の画面の room-screen__scroll が、バナーとまとめて行う(プレイテスト 4、判断 40) */
 .result-layout {
