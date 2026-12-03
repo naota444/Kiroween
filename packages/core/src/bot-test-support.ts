@@ -131,6 +131,8 @@ export type Harness = {
 
 export type HarnessOptions = {
   aiHost?: FakeAiHost;
+  /** true なら、BotService に AI 司会者を渡さない(プレイテスト 4 の本番と同じ)。aiHost は呼ばれたかの確認だけに使う */
+  noAiHost?: boolean;
   preparedDrawings?: BotDrawingAsset[];
   aiLimits?: AiSlotLimits;
   seed?: number;
@@ -175,7 +177,7 @@ export function createBotHarness(options: HarnessOptions = {}): Harness {
     roomService,
     store,
     ports,
-    aiHost,
+    ...(options.noAiHost ? {} : { aiHost }),
     preparedDrawings: options.preparedDrawings ?? makeAssets(['cat', 'house', 'sun']),
     ...(options.aiLimits ? { aiLimits: options.aiLimits } : {}),
     clock,

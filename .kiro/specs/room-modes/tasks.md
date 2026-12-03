@@ -614,7 +614,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 判断 43
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
     - _Requirements: 3.5、16.1〜16.6、14.17_
-  - [ ] 11.3 AI 司会者を止める(core)
+  - [x] 11.3 AI 司会者を止める(core)
     - 触るファイル: `packages/core/src/bot-service.ts`(`aiHost?: AiHost`。ないときは `askAiHost` が何もしない)、`bot-services.ts`(`createBotRoomServices` の `aiHost` を省略できる)、テスト(`bot-service.ai-host.test.ts`、`bot-service.test.ts`、`bot-service.secret.test.ts`、`bot-services.test.ts`、`bot-test-support.ts`)
     - 判断 41。`AiHost`、`MockAiHost`、`ai-host.ts` は消さない。司会者がコメントすることを確かめていたテストは、「`aiHost` を渡さないと、どの場面でも呼ばれず、`ai_comment` も `claimAiSlot` もない」と、「わざわざ渡したときだけ呼ばれる」に置き換える。審査員と読み取りの `claimAiSlot` は変わらないこと
     - テスト: Property 33(core の部分)、Property 12(秘密は出題者だけ。司会者の偽物は、渡さない形でも、渡す形でも)

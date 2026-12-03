@@ -18,7 +18,11 @@ export type BotServiceOptions = {
   roomService: RoomService;
   store: RoomStore; // 部屋の読み取りと claimAiSlot に使う
   ports: ServicePorts; // ai_comment の送信に使う。内部で guardBotPorts を通す(二重に包んでも同じ)
-  aiHost: AiHost;
+  /**
+   * AI 司会者。省略すると、どの場面でも呼ばない(プレイテスト 4。room-modes の要件 19)。
+   * local-server と Lambda は渡さない。渡したときだけ、lobby と finished の人の絵にコメントする
+   */
+  aiHost?: AiHost;
   preparedDrawings: readonly BotDrawingAsset[]; // 必須。既定値なし(main entry がデータを import しないため)
   aiLimits?: AiSlotLimits; // 既定 { windowMs: AI_CALL_WINDOW_MS, dailyCap: AI_DAILY_CAP_DEFAULT }
   random?: () => number; // 既定 Math.random
@@ -65,7 +69,7 @@ export class BotService {
   private readonly roomService: RoomService;
   private readonly store: RoomStore;
   private readonly ports: ServicePorts;
-  private readonly aiHost: AiHost;
+  private readonly aiHost: AiHost | undefined;
   private readonly preparedDrawings: readonly BotDrawingAsset[];
   private readonly aiLimits: AiSlotLimits;
   private readonly random: () => number;
@@ -228,6 +232,8 @@ export class BotService {
    */
   private async askAiHost(roomId: string, imageData: string): Promise<AiHostSubject | null> {
     try {
+      // AI 司会者がない(プレイテスト 4 の既定)ときは、何もしない(枠も使わない、ai_comment も送らない)
+      if (this.aiHost === undefined) return null;
       // ゲーム中は、AI 司会者を呼ばない(枠も使わない)。コメントが、答えを漏らすおそれがあるため
       const room = await this.readLiveRoom(roomId);
       if (room === null || isPlaying(room)) return null;
