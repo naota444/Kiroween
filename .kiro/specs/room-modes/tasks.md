@@ -24,7 +24,8 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
 | 7    | プレイテスト 1 の変更: `find_the_one` を Start で選ばない、ボットを部屋に入れない、`whats_this` の答えの一覧 | 7        |
 | 8    | プレイテスト 2 の変更: 自分の絵への投票、モードごとの人数(`whats_this` は3人以上)、`story` のお題、投票の場面と結果の画面 | 8        |
 | 9    | しりとりの作り直し(チェーン v3): 絵だけを描く、AI が絵を英単語として読む、つながらない・同じ単語で終わる、終わったあとに Intent を送る | 9        |
-| 10   | プレイテスト 3 の変更: 45 秒で自動スキップ、ゲーム中は部屋に入れない、もう1回(Leave か Stay) | 10       |
+| 10   | プレイテスト 3 の変更: 60 秒で自動スキップ、ゲーム中は部屋に入れない、もう1回(Leave か Stay) | 10       |
+| 11   | プレイテスト 4 の変更: 結果の画面を1つのスクロールに、AI 司会者のコメントの廃止、しりとりで文字を打たせない、60 秒、時間切れの前の描きかけの絵、残り時間 | 11       |
 
 **公開(デプロイ)するのは、段階2が終わってからにする。** 段階1だけでは、目的が表示されるだけで、Start を押してもゲームが始まらないため。段階1を `main` に入れても、`cd.yml` が自動でデプロイする場合は、段階2を続けて入れる。
 
@@ -68,6 +69,10 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
 | ㉒   | 自動スキップ(重複と早い送信が静かに捨てられ、場面が1回だけ進む。`reading` のまま止まっても進む。画面の予約・取り消し・再送・あきらめ。Property 29) | 10.5、10.7 | 3.5、3.6、16 |
 | ㉓   | ゲーム中は新しい人が入れないこと、再参加、一覧の `inGame`(Property 30) | 10.1、10.4、10.5、10.7 | 2.6、17 |
 | ㉔   | Stay の条件、ロビーへの戻り、絵の削除、2回目のゲーム(Property 31) | 10.2、10.3、10.5、10.6、10.7 | 3.8、18 |
+| ㉕   | しりとりは描く部分が終わったらすぐ `finished`、`naming` に入らない、`comment` は `wrong_phase`、保存の `naming` は `finished`、`intent` は常に `null`(Property 32) | 11.1、11.7 | 7.8、7.15、8.1、13.14 |
+| ㉖   | 60 秒の境目(全モード・全場面) | 11.2 | 3.5、16 |
+| ㉗   | AI 司会者が呼ばれず、`ai_comment` も司会者の Ai_Slot もないこと(Property 33) | 11.3、11.4、11.5 | 11.6、12.6、19、14.9 |
+| ㉘   | 結果の画面が1つのスクロールで、`finished` の下の画面にキャンバスがないこと。描きかけの絵(Property 34)と残り時間(Property 35) | 11.5、11.6、11.7 | 10.1、10.9、18.1、20 |
 
 必須のテスト以外は、任意(`*`)にする。任意にするのは、6.4(AI が `whats_this` で答える)だけである。
 
@@ -91,7 +96,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
 - [ ] 1. 【段階1】土台: モードの割り当てと表示、保存、メッセージ、ボットを複数にする仕組み
   - [x] 1.1 モードと定数を作る
     - 触るファイル(新規): `packages/core/src/room-modes.ts`、`packages/core/src/room-modes.test.ts`。`packages/core/src/index.ts`(再エクスポート)
-    - `ROOM_MODES`、`RoomMode`、`MIN_PLAYERS`(4)、`COMMENT_MAX_CHARS`(20)、`COMMENT_INTERVAL_MS`(2,000)、`SKIP_AFTER_MS`(45,000)、`GAME_BOT_DELAY_MS`(500〜1,200)、`MAX_BOT_ACTIONS`(5)、`PANEL_LABELS`、`pickRoomMode(random)`、`panelLabelIndex(i, n)`(`floor(i * 4 / n)`)
+    - `ROOM_MODES`、`RoomMode`、`MIN_PLAYERS`(4)、`COMMENT_MAX_CHARS`(20)、`COMMENT_INTERVAL_MS`(2,000)、`SKIP_AFTER_MS`(60,000)、`GAME_BOT_DELAY_MS`(500〜1,200)、`MAX_BOT_ACTIONS`(5)、`PANEL_LABELS`、`pickRoomMode(random)`、`panelLabelIndex(i, n)`(`floor(i * 4 / n)`)
     - テスト: Property 1(`random()` を等間隔に動かすと、5つが同じ数ずつ選ばれる。結果は `ROOM_MODES` のどれか)、Property 3(N が 4〜8 で、値が減らない。0 から 3 がすべて現れる。N = 4 では各値が1回。N = 5 は 0,0,1,2,3)
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - ※ 方針の変更(完了済みのタスクの記録): `pickRoomMode(random)` は、部屋の作成時に呼ぶ形で実装した。モードは Start のときに決める形になったので、タスク 2.0 で `pickRoomMode(random, enabled)`(`ENABLED_MODES` から等確率)と `MIN_HUMANS`(2)に直す。`MIN_PLAYERS`、`GAME_BOT_DELAY_MS`、`MAX_BOT_ACTIONS` は使わなくなったので、2.0 で消す
@@ -176,7 +181,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
   - [x] 2.2 `GameService` を作る
     - 触るファイル(新規): `packages/core/src/game-service.ts`、`game-service.test.ts`。`packages/core/src/index.ts`
     - `handle`(`game_start`、`game_skip`。`game_start` では、部屋の参加者のうち、接続 ID が `isBotConnectionId` を満たさないもの(人)から `players` を作る。人が `MIN_HUMANS`(2)未満なら、`reduceGame` を呼ばずに `not_enough_players` を返す(ボットが何体いても同じ。状態は変えない)。それ以外は `start` を渡す。モードを選ぶ乱数と `enabledModes`(既定 `ENABLED_MODES`)は、`GameServiceOptions` で受け取り、`GameContext` に入れる)、`gateDrawing`(`drawingId` を決めて CAS で状態を進め、`drawingId` を返す。ゲームがない・lobby・finished では `null`)、`onLeft`、`sendViewTo`。読む → `reduceGame` → `updateGame` → 送る(`game_state` の `humans` は、人の参加者数)。CAS が衝突したら、読み直して最大3回やり直す。3回負けたら `internal_error`。送信の失敗は、ほかの参加者への送信を止めない
-    - テスト(偽の `RoomStore` と偽の送信先): 開始(決めたモードが、`game` に書かれ、`game_state` の `mode` で全員に届く。`order` は人だけで、ボットを含まない)、人が1人のとき `not_enough_players` で、状態も送信も変わらない(ボットが1体、3体いても同じ)、人が2人で成功する(ボットがいても、人だけが `order` に入る)、モードの決定(乱数を固定し、`enabledModes` に `ROOM_MODES` を渡す: 乱数を動かすと5つが同じ数ずつ選ばれる。決めたあと、どんなメッセージの列でも変わらない)、`wrong_phase`(lobby でない、45 秒より前のスキップ)、`invalid_field`(参加者でない)、2つの同時の更新で片方だけが成功して、負けた側が読み直すこと、3回の衝突で `internal_error`、`gateDrawing` が許されない絵を拒否して、保存も配信もしないこと
+    - テスト(偽の `RoomStore` と偽の送信先): 開始(決めたモードが、`game` に書かれ、`game_state` の `mode` で全員に届く。`order` は人だけで、ボットを含まない)、人が1人のとき `not_enough_players` で、状態も送信も変わらない(ボットが1体、3体いても同じ)、人が2人で成功する(ボットがいても、人だけが `order` に入る)、モードの決定(乱数を固定し、`enabledModes` に `ROOM_MODES` を渡す: 乱数を動かすと5つが同じ数ずつ選ばれる。決めたあと、どんなメッセージの列でも変わらない)、`wrong_phase`(lobby でない、60 秒より前のスキップ)、`invalid_field`(参加者でない)、2つの同時の更新で片方だけが成功して、負けた側が読み直すこと、3回の衝突で `internal_error`、`gateDrawing` が許されない絵を拒否して、保存も配信もしないこと
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`
     - _Requirements: 1.3, 1.4, 1.5, 1.6, 2.2, 2.3, 2.4, 2.5, 2.8, 3.1, 3.2, 3.5, 11.3, 14.8_
 
@@ -578,7 +583,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - _Requirements: 3.5、3.6、16.3、16.4、16.6、17.7、18.2〜18.7、14.16_
   - [x] 10.6 local-server と Lambda の統合テスト
     - 触るファイル: `apps/local-server/src/server.game.test.ts`、`backend/lambdas/src/handler.test.ts`
-    - 2人で1つのゲームを最後まで遊び(モードは `enabledModes` で固定)、Stay の2人でロビーに戻り、もう一度 Start して遊ぶ。ゲーム中の参加は `game_in_progress`。一覧の `inGame`。`game_skip` が45秒前は何も返さず、45秒後に進むこと(手動の時計)
+    - 2人で1つのゲームを最後まで遊び(モードは `enabledModes` で固定)、Stay の2人でロビーに戻り、もう一度 Start して遊ぶ。ゲーム中の参加は `game_in_progress`。一覧の `inGame`。`game_skip` が60秒前は何も返さず、60秒後に進むこと(手動の時計)
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
     - _Requirements: 14.10、14.16_
   - [x] 10.7 画面: 自動スキップ、参加の拒否と一覧の表示、結果の画面の Stay と Leave
@@ -588,12 +593,66 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - _Requirements: 10.1、10.9、16.1、16.2、16.5、16.7、17.2、17.7、18.1、18.5、18.8、14.16_
   - [x] 10.8 文書: `docs/judges.md`
     - 触るファイル: `docs/judges.md`(英語)
-    - 45 秒で自動で進むこと(ボタンなし)、ゲーム中は入れず一覧に "In game" と出ること、ゲームのあとの Stay と Leave、部屋は作ってから約3時間で消えること
+    - 60 秒で自動で進むこと(ボタンなし)、ゲーム中は入れず一覧に "In game" と出ること、ゲームのあとの Stay と Leave、部屋は作ってから約3時間で消えること
     - 完了の確認: `npm.cmd run lint`(Prettier)
     - _Requirements: 15.8_
   - [ ] 10.9 チェックポイント(段階10)
     - ※ 結果: `npm.cmd run lint`、`typecheck`、`test`(1422 件が成功、51 件はスキップ)、`build` が通った。実際の画面での確認(2つのタブで、放置、ゲーム中の参加、Stay と Leave)と、実際の DynamoDB での契約テスト(opt-in)は、所有者が行う。まだ確認されていないので、10.9 は [x] にしない
     - `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build` がルートで通ること。実際の画面での確認(2つのタブで、放置、ゲーム中の参加、Stay と Leave)は、所有者が行う
+- [ ] 11. 【段階11】プレイテスト 4: 結果の画面、AI 司会者の廃止、しりとりで文字を打たせない、60 秒、描きかけの絵、残り時間
+  - 背景: みんなで遊んで、(1)結果の画面の要約が固定で中身が狭い、(2)AI のコメントを待ってしまい人どうしで話さない、(3)しりとりの終わりに文字を打つ時間で話が止まる、(4)45 秒では描き終わらない、(5)時間切れで描きかけのコマが空になる、(6)残り時間が見えない、の6つを直す。requirements と design は、先に直した(別のコミット。要件 7.8、7.15、8、10.1、10.9、11、12、13.14、14.9、14.17、15、16.8、18.1、19、20。判断 40〜45。Property 32〜35)
+  - [ ] 11.1 規則(core): しりとりは、描く部分が終わったらすぐ `finished`
+    - 触るファイル: `packages/core/src/game/picture-chain.ts`(`toNaming` を `finish` に、`nextNaming`、`pictureChainComment`、`chainNamer` を消す)、`types.ts`(`step` は `drawing | reading`、`intents` を消す)、`migrate.ts`(保存の `naming` を `finished` に。古い形は Intent の代わりの言葉を入れない)、`index.ts`(`picture_chain` の `comment` は `wrong_phase`)、`view.ts`(`intent` は常に `null`、`naming` の `actors` を消す)、`game-service.ts`(`comment` は `whats_this` だけ)、テスト(`picture-chain.test.ts`、`view.test.ts`、`game-service.chain.test.ts`、`game-service.stay.test.ts` の `naming` の部分)
+    - web の `apps/web/src/game/test-support.ts` の `chainView` が型で落ちるときは、最小限だけ直す(9.1 と同じ扱い。画面は 11.5 で直す)
+    - 判断 42。消した場面のテストは、「`naming` に入らない」「`comment` が `wrong_phase`」「保存の `naming` が `finished` になる(`version` は同じ)」「`intent` が `null`」「パーサーが `naming` の View を読める」を確かめる形に置き換える
+    - テスト: Property 32、Property 26(終わり方)、Property 20(2人で最後まで)、Property 28(Reading は `finished` まで見えない)
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
+    - _Requirements: 7.2、7.7、7.8、7.9、7.11、7.12、7.14、7.15、8.1、8.5、13.14、14.14、14.17_
+  - [ ] 11.2 60 秒(core とテスト)
+    - 触るファイル: `packages/core/src/room-modes.ts`(`SKIP_AFTER_MS = 60_000`)、コードのコメントの「45 秒」、`45_000` や `44_999` を直に書いているテスト(core、local-server、Lambda、web)
+    - テストは、できるだけ `SKIP_AFTER_MS` から計算する形にする(値を直に書かない)。境目(1 ms 前は断られ、ちょうどで受け付ける)は、全モード・全場面で確かめる
+    - 判断 43
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
+    - _Requirements: 3.5、16.1〜16.6、14.17_
+  - [ ] 11.3 AI 司会者を止める(core)
+    - 触るファイル: `packages/core/src/bot-service.ts`(`aiHost?: AiHost`。ないときは `askAiHost` が何もしない)、`bot-services.ts`(`createBotRoomServices` の `aiHost` を省略できる)、テスト(`bot-service.ai-host.test.ts`、`bot-service.test.ts`、`bot-service.secret.test.ts`、`bot-services.test.ts`、`bot-test-support.ts`)
+    - 判断 41。`AiHost`、`MockAiHost`、`ai-host.ts` は消さない。司会者がコメントすることを確かめていたテストは、「`aiHost` を渡さないと、どの場面でも呼ばれず、`ai_comment` も `claimAiSlot` もない」と、「わざわざ渡したときだけ呼ばれる」に置き換える。審査員と読み取りの `claimAiSlot` は変わらないこと
+    - テスト: Property 33(core の部分)、Property 12(秘密は出題者だけ。司会者の偽物は、渡さない形でも、渡す形でも)
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
+    - _Requirements: 11.1、11.6、12.6、19.1、19.4、19.6、14.5、14.9_
+  - [ ] 11.4 配線(Lambda と local-server)
+    - 触るファイル: `backend/lambdas/src/handler.ts`(`HandlerDeps.aiHost` を省略できるようにして、渡さない)、`index.ts`(`selectAiHost` を呼ばない。Bedrock のクライアントは、審査員と読み取りのために残す)、`apps/local-server/src/server.ts`(`MockAiHost` を渡さない)、テスト(`handler.test.ts`、`index.test.ts`、`server.test.ts`、`server.game.test.ts`)
+    - `select-ai-host.ts`、`bedrock-ai-host.ts` とそのテストは残す(呼ばれないだけ)。CDK、IAM、環境変数は変えない
+    - テスト: Property 33(Lambda と local-server: 1台で絵を送っても `ai_comment` が届かない。ゲームの前後、ゲーム中、ゲームのない部屋)。審査員と読み取りは今までどおり動くこと
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
+    - _Requirements: 19.1、19.4、19.5、14.9_
+  - [ ] 11.5 画面: 結果の画面を1つのスクロールに、`finished` の下の画面、AI のコメントの廃止、しりとりの結果
+    - **画面の設計を先に出し、承認を得てから実装する**(`implementation-workflow.md`)。11.5、11.6、11.7 の画面の設計は、まとめて1回で出して止まる
+    - 触るファイル(予定): `apps/web/src/components/room-screen.tsx`(`room-screen__scroll`、`room-screen--finished`、`AiComment` を消す)、`result-layout.tsx`、`game-panel.tsx`(`finished` で `{pad}` を出さない、`naming` の分岐を消す)、`chain-result.tsx`(Intent の行を消す)、`game/role.ts`(`naming` の分岐)、`state/app-state.ts`(`comment` の状態を消し、`ai_comment` を無視)、`labels.ts`(`modes.picture_chain.rule` と使わない文言)、`components/ai-comment.tsx` とテストを消す、`styles/game.css`、`styles/room.css`、テスト
+    - 判断 40、41、42
+    - テスト: ヘッダーはスクロールの外、`ModeBanner` と結果はスクロールの中(`finished`)、`finished` の下の画面にキャンバスがない、AI のコメントがどこにも出ない、しりとりの結果に Intent の欄がない(Reading か「?」、`cat → tiger`、✓/✗ はある)
+    - PC と、縦に持ったスマホで確かめる(所有者)
+    - _Requirements: 7.11、10.1、10.2、10.9、18.1、19.2、14.17_
+  - [ ] 11.6 画面: 時間切れの前に描きかけの絵を送る
+    - **画面の設計は 11.5 と一緒に出して、承認を得る**
+    - 触るファイル(予定): `apps/web/src/game/auto-draft.ts`(新規。予約の時刻の純関数)、`components/canvas-pad.tsx`(`draftAt`、`draftKey`。Send ボタンと同じ手順)、`game-panel.tsx`(`drawer` のときだけ渡す)、`state/app-state.ts`(`send.auto`。自動で送った絵の失敗とタイムアウトは、文言を出さずに `idle` へ)、テスト
+    - 判断 44。サーバーの規則は変えない。変える必要があると分かったら、理由を書いて止まる
+    - テスト: Property 34(偽の時計で、描きかけがあれば `skipAvailableAt - 2 秒` に `drawing_submit` を1回、空なら送らない、`version` が変わったら取り消す、描く番でない人は送らない、`theme_contest` のまだ出していない人それぞれ、断られても文言を出さない、ほかの人の自動スキップは今までどおり)
+    - _Requirements: 16.8、20.1〜20.6、14.17_
+  - [ ] 11.7 画面: 残り時間
+    - **画面の設計は 11.5 と一緒に出して、承認を得る**
+    - 触るファイル(予定): `apps/web/src/game/countdown.ts`(新規。`secondsLeft`、`formatCountdown`、`isCountdownWarning`)、`components/countdown.tsx`(新規)、`game-panel.tsx`(役割ごとの帯に出す)、`styles/room.css`(`countdown--warn`。点滅しない)、テスト
+    - 判断 45。サーバーは変えない
+    - テスト: Property 35(切り上げ、0 で止まる、`m:ss`、10 秒以下で印、`skipAvailableAt` がないときは出ない)、役割ごとの帯に出ること(描く人、答える人、投票する人、待つ人、Spectator)
+    - _Requirements: 20.7〜20.9、14.17_
+  - [ ] 11.8 文書と steering
+    - 触るファイル: `README.md`、`docs/judges.md`(AI comments の節と「1台で AI コメントを試せる」の記述、`picture_chain` の説明、60 秒、描きかけの絵と残り時間、結果の画面)、`docs/deploy.md`(AI の役割は2つ。キルスイッチの説明)、`docs/how-we-used-kiro.md`(プレイテスト 4 の行と数字)、`.kiro/steering/product.md`(文字入力の例外は `whats_this` の答えだけ。審査員の試し方。体験の流れ)、`.kiro/steering/tech.md`(AI の表から司会者を外す)
+    - 数字は、コマンドで数え直し、報告にコマンドを書く
+    - 完了の確認: `npm.cmd run lint`(Prettier)
+    - _Requirements: 15.1、15.3、15.5、15.7、15.9_
+  - [ ] 11.9 チェックポイント(段階11)
+    - `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build` がルートで通ること。実際の画面での確認(PC と縦のスマホで結果の画面、2つのタブで描きかけの絵が時間切れで送られること、残り時間、AI のコメントが出ないこと、しりとりが終わりで直接結果になること)は、所有者が行う。確認されるまで [x] にしない
+
 ## Notes
 
 - 各タスクは、1つ終えるごとに、チェックが通ってコミットできる大きさにしてある。コミットの手順は `.kiro/steering/git.md` に従う(チェックが通ったら、先に `tasks.md` でそのタスクを完了にして、変更を指定したファイルだけ `git add` してコミット。1行目は英語で `Task <番号>: <要約>`)
@@ -645,7 +704,12 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     { "id": 35, "tasks": ["10.5"] },
     { "id": 36, "tasks": ["10.6", "10.7"] },
     { "id": 37, "tasks": ["10.8"] },
-    { "id": 38, "tasks": ["10.9"] }
+    { "id": 38, "tasks": ["10.9"] },
+    { "id": 39, "tasks": ["11.1", "11.2", "11.3"] },
+    { "id": 40, "tasks": ["11.4"] },
+    { "id": 41, "tasks": ["11.5", "11.6", "11.7"] },
+    { "id": 42, "tasks": ["11.8"] },
+    { "id": 43, "tasks": ["11.9"] }
   ]
 }
 ```

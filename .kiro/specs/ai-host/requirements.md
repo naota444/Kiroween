@@ -6,6 +6,8 @@
 
 > **プレイテスト 1 の変更(room-modes の要件 11、15.6)**: ボットは部屋に入らない。人が部屋を作る・入るときにボットを加えるかは、`BotService` の設定 `botJoinsRooms`(既定は偽)で決め、local-server と Lambda は偽のまま使う。AI 司会者のコメントは、ボットがいなくても、今までどおり出る(要件 3、4、8 は変えない)。ボットのコード、Prepared_Drawings、テストの部品は残す。この Spec のボットの要件(要件 1、2、Judge_Solo_Mode)は、設定を真にしたときの動きとして残す。1台の審査員は、AI のコメントだけを試せる。
 
+> **プレイテスト 4 の変更(room-modes の要件 19)**: AI 司会者のコメントを、どの場面でも止めた。local-server と Lambda は `BotService` に `aiHost` を渡さず、AI 司会者は呼ばれない(`ai_comment` を送らない、Ai_Slot も取らない)。画面もコメントを出さない。遊んでみて、AI の一言を待ってしまい、人どうしで話さなかったため。この Spec の要件 3、4(部屋ごとの間隔)、9 と、`AiHost`、`MockAiHost`、`BedrockAiHost` のコードとテストは、記録として残す(消さない)。1日の上限(要件 8)は、room-modes の AI 審査員と AI_Reader が使う。
+
 1. **ボット参加者**: 人が部屋に参加したとき、またはすでに参加している人が絵を送ったときに、ボットが自動で部屋に加わり、しばらくしてから絵を返す。ボットは人の操作をきっかけに動くだけで、タイマーでは動かない(Lambda には常駐するタイマーがないため)。ボットの絵は、チームが手描きして用意した PNG ファイルの中から、人の絵に近いものを選ぶ。
 2. **AI 司会者**: 絵が部屋に送られたときに、Amazon Bedrock(`amazon.nova-lite-v1:0`、オンデマンド、ap-southeast-2)が絵を読み取り、短い英語のコメントを返す。呼び出しは、部屋ごとに最短20秒に1回、かつシステム全体で1日(UTC)あたり上限回数(既定 2,000 回)までに絞る。不適切な絵には反応せず、穏やかに話題を変える。
 
@@ -87,7 +89,7 @@
 
 ---
 
-### Requirement 3: AI 司会者のコメント
+### Requirement 3: AI 司会者のコメント(プレイテスト 4 で止めた。room-modes の要件 19)
 
 **User Story:** As any participant, I want a short, friendly comment about drawings in my room, so that the room feels hosted even when nobody is typing.
 
@@ -105,7 +107,7 @@
 
 ---
 
-### Requirement 4: 部屋ごとの呼び出し頻度と原子的な確保
+### Requirement 4: 部屋ごとの呼び出し頻度と原子的な確保(部屋ごとの間隔は、プレイテスト 4 から使わない。原子的な確保と1日の上限は、room-modes の AI 審査員と AI_Reader が使う)
 
 **User Story:** As the project owner, I want Bedrock calls strictly rate-limited per room and claimed atomically together with the daily cap, so that costs stay bounded and the rules hold even under concurrent requests.
 
@@ -188,7 +190,7 @@
 
 ---
 
-### Requirement 9: 画面でのコメントの表示
+### Requirement 9: 画面でのコメントの表示(プレイテスト 4 で止めた。room-modes の要件 19.2)
 
 **User Story:** As a participant (or a judge trying the app alone), I want to see the AI host's latest comment on the screen, so that I can tell the AI is working.
 

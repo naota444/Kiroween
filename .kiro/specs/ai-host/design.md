@@ -800,6 +800,7 @@ aws-deploy のステージのスロットリング(20 req/秒、バースト 40)
 | 19 | 人の絵が受理されたかの判定に、`listDrawings` を使わない(50枚で最大約 1.5MB の読み取りになるため)。メッセージの `imageData` と `getRoomById`(送信者が参加者か)で判定する。厳密でなくても、`claimAiSlot` が回数を守る |
 | 20 | 悪意のある飽和した攻撃では、日次上限があっても月 20 USD を守れない(Bedrock 以外の費用が支配的)。Bedrock の分は約 $6.64 以下に固定される。残りは aws-deploy のスロットリングと支出上限が最終的な歯止めで、接続元ごとの制限は範囲外とする(所有者に確認する) |
 | 21 | `apps/web` は `ai_comment` を、現在の部屋の最新の1件だけ、上画面の盤面の上に1行で出す。別の部屋の `roomId` は無視する。AI の動きを審査員が画面で確認できるようにするため(要件 9) |
+| 22 | **プレイテスト 4(room-modes の判断 41)**: AI 司会者のコメントを止めた。`BotServiceOptions.aiHost` を省略できるようにし、省略したときは `askAiHost` が何もしない(`claimAiSlot` を呼ばない、`ai_comment` を送らない)。local-server と Lambda は渡さない(`selectAiHost` も呼ばない)。`AiHost`、`MockAiHost`、`BedrockAiHost`、`selectAiHost` とクラスのテストは残す。4 秒の時間の上限と、部屋ごとの 20 秒の窓(`AI_CALL_WINDOW_MS`)は、今は使わない。`claimAiSlot` の契約と、1日の上限(`AI_DAILY_CAP`)、Bedrock の IAM と環境変数は変えない(room-modes の AI 審査員と AI_Reader が使う) |
 
 ## 要件との対応表
 
