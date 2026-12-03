@@ -128,6 +128,13 @@ export class MemoryRoomStore implements RoomStore {
     return Promise.resolve(copyRoom(entry.room));
   }
 
+  deleteRoomIfEmpty(roomId: string): Promise<DeletedRoom | null> {
+    // await を挟まず、判定と削除を同期的に行う(原子性)
+    const entry = this.byId.get(roomId);
+    if (!entry || entry.room.participants.length > 0) return Promise.resolve(null);
+    this.remove(roomId);
+    return Promise.resolve({ roomId, geohash: entry.room.geohash });
+  }
   appendDrawing(
     roomId: string,
     drawing: NewDrawing,

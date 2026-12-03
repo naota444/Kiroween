@@ -22,7 +22,9 @@ import {
   classifyUpdateGameFailure,
   buildActiveCodesScan,
   buildAppendDrawingUpdate,
+  buildCodeLockDeleteCondition,
   buildCodeLockPutCondition,
+  buildDeleteEmptyRoomCondition,
   buildDrawingsQuery,
   buildGeoRoomsQuery,
   buildGeoSubscribersQuery,
@@ -573,6 +575,22 @@ describe('createRoom / Query / Scan の式', () => {
     );
   });
 
+  it('空の部屋の削除の条件: 部屋があり、参加者が0人', () => {
+    const parts = buildDeleteEmptyRoomCondition();
+    expect(parts.ConditionExpression).toBe('attribute_exists(#pk) AND size(#participants) = :zero');
+    expect(Object.keys(parts.ExpressionAttributeNames).sort()).toEqual(
+      namesIn(parts.ConditionExpression),
+    );
+    expect(parts.ExpressionAttributeValues).toEqual({ ':zero': 0 });
+  });
+  it('空の部屋の削除で、予約は、ないか、この部屋のものだけ消す', () => {
+    const parts = buildCodeLockDeleteCondition('room1');
+    expect(parts.ConditionExpression).toBe('attribute_not_exists(#pk) OR #roomId = :roomId');
+    expect(Object.keys(parts.ExpressionAttributeNames).sort()).toEqual(
+      namesIn(parts.ConditionExpression),
+    );
+    expect(parts.ExpressionAttributeValues).toEqual({ ':roomId': 'room1' });
+  });
   it('予約の Put の条件: 古い部屋がなければ attribute_not_exists だけ', () => {
     const parts = buildCodeLockPutCondition(1000);
     expect(parts.ConditionExpression).toBe('attribute_not_exists(#pk)');

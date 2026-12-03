@@ -231,6 +231,109 @@ export function runRoomStoreContract(
       });
     });
 
+    describe('deleteRoomIfEmpty', () => {
+      it('deletes an empty room with its drawings and code, and reports it', async () => {
+        const store = await createStore();
+        await store.createRoom(room(), 0);
+        await store.addParticipant('r1', person(0), MAX_PARTICIPANTS);
+        await store.appendDrawing('r1', drawing(1), 50);
+        await store.removeParticipant('r1', 'c0');
+        expect(await store.deleteRoomIfEmpty('r1')).toEqual({ roomId: 'r1', geohash: 'xn76ur' });
+        expect(await store.getRoomById('r1')).toBeNull();
+        expect(await store.getRoomByCode('1234')).toBeNull();
+        expect(await store.listDrawings('r1')).toEqual([]);
+        expect(await store.deleteRoomIfEmpty('r1')).toBeNull();
+      });
+      it('reports a null geohash for a room without an area', async () => {
+        const store = await createStore();
+        await store.createRoom(room({ geohash: null }), 0);
+        expect(await store.deleteRoomIfEmpty('r1')).toEqual({ roomId: 'r1', geohash: null });
+      });
+      it('refuses later writes to the deleted room (not_found)', async () => {
+        const store = await createStore();
+        await store.createRoom(room(), 0);
+        await store.deleteRoomIfEmpty('r1');
+        expect(await store.addParticipant('r1', person(1), MAX_PARTICIPANTS)).toEqual({
+          ok: false,
+          reason: 'not_found',
+        });
+        expect(await store.appendDrawing('r1', drawing(2), 50)).toEqual({
+          ok: false,
+          reason: 'not_found',
+        });
+        expect(await store.removeParticipant('r1', 'c0')).toBeNull();
+      });
+      it('lets the code be reused by a new room at once', async () => {
+        const store = await createStore();
+        await store.createRoom(room(), 0);
+        await store.deleteRoomIfEmpty('r1');
+        expect(await store.createRoom(room({ roomId: 'r2' }), 0)).toEqual({ ok: true });
+        expect((await store.getRoomByCode('1234'))?.roomId).toBe('r2');
+      });
+      it('keeps a room that has a participant, with its drawings, and returns null', async () => {
+        const store = await createStore();
+        await store.createRoom(room(), 0);
+        await store.addParticipant('r1', person(0), MAX_PARTICIPANTS);
+        await store.appendDrawing('r1', drawing(1), 50);
+        expect(await store.deleteRoomIfEmpty('r1')).toBeNull();
+        expect((await store.getRoomById('r1'))?.participants).toEqual([person(0)]);
+        expect((await store.getRoomByCode('1234'))?.roomId).toBe('r1');
+        expect((await store.listDrawings('r1')).map((d) => d.seq)).toEqual([1]);
+      });
+      it('returns null for an unknown room and does not touch other rooms', async () => {
+        const store = await createStore();
+        await store.createRoom(room(), 0);
+        expect(await store.deleteRoomIfEmpty('nope')).toBeNull();
+        expect((await store.getRoomById('r1'))?.roomId).toBe('r1');
+      });
+      type DeleteOp =
+        { kind: 'add'; n: number } | { kind: 'remove'; n: number } | { kind: 'delete' };
+      const deleteOpArb: fc.Arbitrary<DeleteOp> = fc.oneof(
+        fc.record({ kind: fc.constant('add' as const), n: fc.integer({ min: 0, max: 3 }) }),
+        fc.record({ kind: fc.constant('remove' as const), n: fc.integer({ min: 0, max: 3 }) }),
+        fc.record({ kind: fc.constant('delete' as const) }),
+      );
+      it('never deletes a room that has a participant (add / remove / delete sequences)', async () => {
+        await fc.assert(
+          fc.asyncProperty(fc.array(deleteOpArb, { maxLength: 20 }), async (ops: DeleteOp[]) => {
+            const store = await createStore();
+            await store.createRoom(room(), 0);
+            let members: string[] = [];
+            let deleted = false;
+            for (const op of ops) {
+              if (op.kind === 'add') {
+                const result = await store.addParticipant('r1', person(op.n), MAX_PARTICIPANTS);
+                if (deleted) {
+                  expect(result).toEqual({ ok: false, reason: 'not_found' });
+                } else if (!members.includes(`c${op.n}`)) {
+                  members = [...members, `c${op.n}`];
+                }
+              } else if (op.kind === 'remove') {
+                await store.removeParticipant('r1', `c${op.n}`);
+                members = members.filter((m) => m !== `c${op.n}`);
+              } else {
+                const result = await store.deleteRoomIfEmpty('r1');
+                if (!deleted && members.length === 0) {
+                  expect(result).toEqual({ roomId: 'r1', geohash: 'xn76ur' });
+                  deleted = true;
+                } else {
+                  expect(result).toBeNull();
+                }
+              }
+            }
+            const got = await store.getRoomById('r1');
+            if (deleted) {
+              expect(got).toBeNull();
+            } else {
+              expect(got?.participants.map((p) => p.connectionId).sort()).toEqual(
+                [...members].sort(),
+              );
+            }
+          }),
+          { numRuns: 50 },
+        );
+      });
+    });
     describe('appendDrawing / listDrawings', () => {
       it('assigns seq from 1 in order and lists oldest first', async () => {
         const store = await createStore();

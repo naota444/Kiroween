@@ -668,7 +668,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 判断 46。位置なし(`unavailable`)の並びと、`Create a new room` の位置(一覧の最後)は変えない
     - テスト: 位置ありと取得中で、`Join with room code` のボタン(と開いたテンキー)が一覧より前にあること。位置なしの並びが変わらないこと
     - _Requirements: local-prototype 5.5、5.6_
-  - [ ] 12.3 店: `RoomStore.deleteRoomIfEmpty`(メモリーと DynamoDB)
+  - [x] 12.3 店: `RoomStore.deleteRoomIfEmpty`(メモリーと DynamoDB)
     - 触るファイル: `packages/core/src/room-store.ts`、`memory-room-store.ts`、`testing/room-store-contract.ts`、`backend/lambdas/src/dynamo-keys.ts`(条件と式を作る純関数)、`dynamodb-room-store.ts`、テスト(`dynamo-keys.test.ts`、`dynamodb-room-store` のテスト)
     - 型の都合で、2つの店を同じコミットにする
     - 判断 47、aws-deploy の design 1.3

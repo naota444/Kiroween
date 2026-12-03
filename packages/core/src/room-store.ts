@@ -36,6 +36,12 @@ export interface RoomStore {
   ): Promise<AddParticipantResult>;
   /** 更新後の部屋、または部屋がなければ null。参加者でなくても失敗しない */
   removeParticipant(roomId: string, connectionId: string): Promise<Room | null>;
+  /**
+   * 原子的。部屋があり、参加者が0人のときだけ、部屋とその絵と roomCode を消して、消した部屋を返す
+   * (roomCode はすぐ再利用できる)。部屋がない、または参加者がいるときは、何も変えずに null。
+   * 期限切れかどうかは見ない(room-modes 判断 47)
+   */
+  deleteRoomIfEmpty(roomId: string): Promise<DeletedRoom | null>;
   /** 原子的。seq を割り当て、maxDrawings を超えた古い絵を捨てる */
   appendDrawing(
     roomId: string,

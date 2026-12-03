@@ -38,7 +38,9 @@ import {
   buildAppendDrawingUpdate,
   buildClaimAiCounterUpdate,
   buildClaimAiRoomUpdate,
+  buildCodeLockDeleteCondition,
   buildCodeLockPutCondition,
+  buildDeleteEmptyRoomCondition,
   buildDrawingsQuery,
   buildGeoRoomsQuery,
   buildRemoveParticipantUpdate,
@@ -74,6 +76,8 @@ export type DynamoDbRoomStoreOptions = {
 
 /** createRoom で、トランザクションの競合や予約の入れ替わりが起きたときに、全体をやり直す回数 */
 const MAX_CREATE_ATTEMPTS = 3;
+/** deleteRoomIfEmpty で、トランザクションの競合が起きたときに、全体をやり直す回数 */
+const MAX_DELETE_ATTEMPTS = 3;
 /** BatchWriteItem の UnprocessedItems を再送する回数 */
 const MAX_BATCH_RETRIES = 3;
 /** BatchWriteItem の 1 回の上限 */
@@ -255,8 +259,58 @@ export class DynamoDbRoomStore implements RoomStore {
     }
   }
 
+  /**
+   * 部屋 META(参加者が0人のとき)と部屋番号の予約を、1つのトランザクションで消す(aws-deploy design 1.3)。
+   * だれかが入った、または部屋が消えたときは null。競合が解けないときも null(TTL に任せる)
+   */
+  async deleteRoomIfEmpty(roomId: string): Promise<DeletedRoom | null> {
+    for (let attempt = 0; attempt < MAX_DELETE_ATTEMPTS; attempt += 1) {
+      const item = await this.getItem<RoomItem>(roomKey(roomId));
+      if (item === undefined) return null;
+      const room = itemToRoom(item);
+      if (room.participants.length > 0) return null;
+      try {
+        await this.client.send(
+          new TransactWriteCommand({
+            TransactItems: [
+              // [0] 部屋 META。[1] 予約。キャンセル理由は、この並びと同じ順で返る
+              {
+                Delete: {
+                  TableName: this.tableName,
+                  Key: roomKey(roomId),
+                  ...buildDeleteEmptyRoomCondition(),
+                },
+              },
+              {
+                Delete: {
+                  TableName: this.tableName,
+                  Key: codeKey(room.roomCode),
+                  ...buildCodeLockDeleteCondition(roomId),
+                },
+              },
+            ],
+          }),
+        );
+      } catch (error) {
+        if (!(error instanceof TransactionCanceledException)) throw error;
+        const codes = (error.CancellationReasons ?? []).map((reason) => reason.Code);
+        // 読み取りのあとで、だれかが入った、部屋が消えた、または予約がほかの部屋のもの: 消さない
+        if (codes.includes('ConditionalCheckFailed')) return null;
+        if (!codes.includes('TransactionConflict')) throw error;
+        await this.sleep(BASE_BACKOFF_MS * 2 ** attempt);
+        continue;
+      }
+      // 絵を消す(ベストエフォート。残っても TTL で消える)
+      try {
+        await this.deleteDrawingsOf(roomId);
+      } catch {
+        // 無視する
+      }
+      return { roomId, geohash: room.geohash };
+    }
+    return null;
+  }
   // ---------- 絵 ----------
-
   async appendDrawing(
     roomId: string,
     drawing: NewDrawing,

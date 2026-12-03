@@ -385,6 +385,33 @@ export function buildRoomPutCondition(): {
 }
 
 /**
+ * 空の部屋の削除(deleteRoomIfEmpty)の、部屋 META の Delete の条件: 部屋があり、参加者が0人。
+ * 参加者の追加(buildAddParticipantUpdate)は attribute_exists(pk) が条件なので、消したあとの参加は失敗する
+ */
+export function buildDeleteEmptyRoomCondition(): {
+  ConditionExpression: string;
+  ExpressionAttributeNames: Record<string, string>;
+  ExpressionAttributeValues: Record<string, number>;
+} {
+  return {
+    ConditionExpression: 'attribute_exists(#pk) AND size(#participants) = :zero',
+    ExpressionAttributeNames: { '#pk': 'pk', '#participants': 'participants' },
+    ExpressionAttributeValues: { ':zero': 0 },
+  };
+}
+/** 空の部屋の削除の、部屋番号の予約の Delete の条件: 予約がない、またはこの部屋の予約(ほかの部屋の予約は消さない) */
+export function buildCodeLockDeleteCondition(roomId: string): {
+  ConditionExpression: string;
+  ExpressionAttributeNames: Record<string, string>;
+  ExpressionAttributeValues: Record<string, string>;
+} {
+  return {
+    ConditionExpression: 'attribute_not_exists(#pk) OR #roomId = :roomId',
+    ExpressionAttributeNames: { '#pk': 'pk', '#roomId': 'roomId' },
+    ExpressionAttributeValues: { ':roomId': roomId },
+  };
+}
+/**
  * 部屋番号の予約の Put の条件。
  * oldRoomId なし: 予約がなければ成功。
  * oldRoomId あり: 予約がない、または、期限切れで roomId が読み取ったときのままなら成功
