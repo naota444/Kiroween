@@ -679,7 +679,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 判断 47。消せたら `games.onLeft` を呼ばない。どちらでも `notifyChanged`。期限切れの掃除は変えない
     - テスト: 最後の人の Leave と切断で部屋が消え、近くの人の一覧から消えること。消したあと番号で入ると `room_not_found`。人が残っていれば消えないこと。Property 11 の (d) と (g)
     - _Requirements: local-prototype 7.10_
-  - [ ] 12.5 文書
+  - [x] 12.5 文書
     - 触るファイル: `README.md` と `docs/judges.md`(部屋の寿命。最後の人が出るとすぐ消え、遅くとも約3時間で消える)、`docs/how-we-used-kiro.md`(プレイテスト 4 の行の「Branch `room-modes/playtest-4`」を「PR #68」に。数字を PR #68 の後の `main` に合わせて数え直す。スペックの表)
     - 数字は、コマンドで数え直し、報告にコマンドを書く
     - 完了の確認: `npm.cmd run lint`(Prettier)

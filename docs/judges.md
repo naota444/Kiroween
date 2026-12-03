@@ -81,7 +81,7 @@ If someone is slow, the game moves on by itself after 60 seconds: the screens of
 
 ### After a game
 
-When a game ends, the result scrolls as one page under the room header, and the lower screen shows only **Stay** and **Leave**. **Leave** takes you out of the room. **Stay** means "one more game". When two people have chosen Stay, or everyone who is still in the room has chosen Stay, the room goes back to the lobby: the old result and the old drawings are cleared, and the next **Start** picks a game at random again. People who have not chosen stay in the room and come back to the lobby too. If only one person chooses Stay, they wait for the others (the screen says "Waiting for others"). Playing again does not extend the life of the room: it is still deleted about 3 hours after it was created.
+When a game ends, the result scrolls as one page under the room header, and the lower screen shows only **Stay** and **Leave**. **Leave** takes you out of the room. **Stay** means "one more game". When two people have chosen Stay, or everyone who is still in the room has chosen Stay, the room goes back to the lobby: the old result and the old drawings are cleared, and the next **Start** picks a game at random again. People who have not chosen stay in the room and come back to the lobby too. If only one person chooses Stay, they wait for the others (the screen says "Waiting for others"). Playing again does not extend the life of the room: it is still deleted about 3 hours after it was created, or as soon as the last person leaves.
 
 ## If the connection is lost
 
@@ -90,10 +90,10 @@ The app talks to the server over a WebSocket connection.
 - A connection that is idle for 10 minutes is closed by the service.
 - Any connection is closed after 2 hours.
 
-If this happens, press **Back to start** (or reload the page) and join the room again with its code. Rooms and drawings are deleted automatically about 3 hours after the room is created, so an old room may no longer exist.
+If this happens, press **Back to start** (or reload the page) and join the room again with its code. A room and its drawings are deleted as soon as the last person leaves (or loses the connection), and at the latest about 3 hours after the room is created, so an old room may no longer exist. The app then says that the room was not found.
 
 ## Privacy
 
 - No account or login is needed.
 - Your exact location is never sent to or stored by the server.
-- Rooms and drawings are removed automatically after about 3 hours.
+- Rooms and drawings are removed when the last person leaves, and at the latest after about 3 hours.

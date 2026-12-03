@@ -67,7 +67,7 @@ Limits that keep the cost fixed:
 
 - No account, no login, no text chat (text is used only for guesses in "What's this?": 20 characters at most, checked against a block list, shown as plain text and not logged).
 - Only a coarse area (about 1 km) is sent to the server. Your exact position never leaves your device.
-- Rooms and drawings are deleted automatically about **3 hours** after the room is created.
+- A room and its drawings are deleted as soon as the last person leaves, and at the latest about **3 hours** after the room is created.
 - No sound and no camera.
 
 ## Architecture
