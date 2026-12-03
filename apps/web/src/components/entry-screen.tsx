@@ -58,11 +58,6 @@ export function EntryScreen({ location, rooms, entry, onAction, onSendMessage }:
       {/* エラー文言 */}
       {entry.error !== null && <p className="entry-screen__error">{entry.error}</p>}
 
-      {/* 位置あり: 部屋一覧 */}
-      {location.status === 'ready' && rooms !== null && (
-        <RoomListView rooms={rooms} onJoin={handleJoinRoom} onCreateRoom={handleCreateRoom} />
-      )}
-
       {/* 位置なし: テンキーと作成ボタン */}
       {location.status === 'unavailable' && (
         <>
@@ -78,7 +73,7 @@ export function EntryScreen({ location, rooms, entry, onAction, onSendMessage }:
         </>
       )}
 
-      {/* 位置あり / 取得中: Join with room code トグルボタン */}
+      {/* 位置あり / 取得中: Join with room code トグルボタンと、開いたテンキー。部屋の一覧より上に置く */}
       {location.status !== 'unavailable' && (
         <>
           <button
@@ -97,6 +92,10 @@ export function EntryScreen({ location, rooms, entry, onAction, onSendMessage }:
             />
           )}
         </>
+      )}
+      {/* 位置あり: 部屋一覧(部屋番号の入口より下。判断 46、段階 12) */}
+      {location.status === 'ready' && rooms !== null && (
+        <RoomListView rooms={rooms} onJoin={handleJoinRoom} onCreateRoom={handleCreateRoom} />
       )}
     </div>
   );

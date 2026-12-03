@@ -662,7 +662,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 判断 45(段階 12 の追記)。待つ人と観戦の人の `status-panel--story` は変えない
     - テスト: 描く人の帯に `1/4 Beginning` が出て、`Story:` が出ないこと。待つ人と観戦の人には、今までどおり `Story:` が出ること。残り時間が帯の右端にあること
     - _Requirements: 4.3、20.7_
-  - [ ] 12.2 画面: 入口の画面で、`Join with room code` とテンキーを一覧より上に
+  - [x] 12.2 画面: 入口の画面で、`Join with room code` とテンキーを一覧より上に
     - 画面の設計は承認済み
     - 触るファイル: `apps/web/src/components/entry-screen.tsx`、テスト(`entry-screen` のテスト)
     - 判断 46。位置なし(`unavailable`)の並びと、`Create a new room` の位置(一覧の最後)は変えない
