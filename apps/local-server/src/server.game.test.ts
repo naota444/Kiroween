@@ -152,9 +152,10 @@ describe('createLocalServer: 人2人で遊ぶゲーム', () => {
     expect(finished.view.prompt).toBe(playingA.view.prompt);
     expect(a.ofType('error').map((e) => e.code)).toEqual(['not_enough_players']);
 
-    // 終わったあとは、今までどおり: AI のコメントが届く
-    const comment = await a.waitFor('ai_comment');
-    expect(comment.text.length).toBeGreaterThan(0);
+    // 終わったあとも、AI のコメントは届かない(プレイテスト 4)
+    await sleep(300);
+    expect(a.ofType('ai_comment')).toEqual([]);
+    expect(b.ofType('ai_comment')).toEqual([]);
   });
   it('2人が picture_chain(チェーン v3)を最後まで遊べる。ゲーム中は AI の読みがどの接続にも届かず、描き終わるとすぐ result.chain が届く(Intent はない)', async () => {
     // 乱数 0 で、順番の並べ替えとボットの待ちを決める。モードは enabledModes で picture_chain に固定する

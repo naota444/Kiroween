@@ -620,7 +620,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - テスト: Property 33(core の部分)、Property 12(秘密は出題者だけ。司会者の偽物は、渡さない形でも、渡す形でも)
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
     - _Requirements: 11.1、11.6、12.6、19.1、19.4、19.6、14.5、14.9_
-  - [ ] 11.4 配線(Lambda と local-server)
+  - [x] 11.4 配線(Lambda と local-server)
     - 触るファイル: `backend/lambdas/src/handler.ts`(`HandlerDeps.aiHost` を省略できるようにして、渡さない)、`index.ts`(`selectAiHost` を呼ばない。Bedrock のクライアントは、審査員と読み取りのために残す)、`apps/local-server/src/server.ts`(`MockAiHost` を渡さない)、テスト(`handler.test.ts`、`index.test.ts`、`server.test.ts`、`server.game.test.ts`)
     - `select-ai-host.ts`、`bedrock-ai-host.ts` とそのテストは残す(呼ばれないだけ)。CDK、IAM、環境変数は変えない
     - テスト: Property 33(Lambda と local-server: 1台で絵を送っても `ai_comment` が届かない。ゲームの前後、ゲーム中、ゲームのない部屋)。審査員と読み取りは今までどおり動くこと

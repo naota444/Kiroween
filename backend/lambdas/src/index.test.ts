@@ -26,7 +26,7 @@ describe('lambdas 入口', () => {
   });
 });
 
-describe('lambdas 入口: AI 司会者の組み立て', () => {
+describe('lambdas 入口: AI の組み立て', () => {
   const original = process.env['TABLE_NAME'];
   beforeEach(() => {
     vi.resetModules();
@@ -56,36 +56,48 @@ describe('lambdas 入口: AI 司会者の組み立て', () => {
     await import('./index.js');
     const deps = createWsHandler.mock.calls[0]?.[0] as HandlerDeps;
     // vi.resetModules のあとなので、クラスとデータは、index.ts と同じモジュールの世代から取る
-    const { MockAiHost } = await import('@doodle-nearby/core');
+    const { MockAiJudge, MockAiWordReader } = await import('@doodle-nearby/core');
     const { BOT_DRAWINGS } = await import('@doodle-nearby/core/bot-drawings');
-    const { BedrockAiHost } = await import('./ai/bedrock-ai-host.js');
-    return { deps, createBedrockClient, createWsHandler, MockAiHost, BedrockAiHost, BOT_DRAWINGS };
+    const { BedrockAiJudge } = await import('./ai/bedrock-ai-judge.js');
+    const { BedrockAiWordReader } = await import('./ai/bedrock-ai-word-reader.js');
+    return {
+      deps,
+      createBedrockClient,
+      createWsHandler,
+      MockAiJudge,
+      MockAiWordReader,
+      BedrockAiJudge,
+      BedrockAiWordReader,
+      BOT_DRAWINGS,
+    };
   }
 
-  it('AI_MODE が未設定なら MockAiHost で、Bedrock のクライアントを作らない', async () => {
-    const { deps, createBedrockClient, MockAiHost } = await load({});
-    expect(deps.aiHost).toBeInstanceOf(MockAiHost);
-    expect(createBedrockClient).not.toHaveBeenCalled();
+  it('AI 司会者は渡さない(プレイテスト 4)。AI_MODE が bedrock でも、ほかの値でも', async () => {
+    for (const mode of [undefined, 'mock', '', 'Bedrock', 'bedrock ', 'true', 'bedrock']) {
+      vi.resetModules();
+      const { deps } = await load({ AI_MODE: mode });
+      expect(deps.aiHost, String(mode)).toBeUndefined();
+    }
   });
-
-  it.each(['mock', '', 'Bedrock', 'bedrock ', 'true'])(
-    'AI_MODE が %j なら MockAiHost で、Bedrock のクライアントを作らない',
-    async (mode) => {
-      const { deps, createBedrockClient, MockAiHost } = await load({ AI_MODE: mode });
-      expect(deps.aiHost).toBeInstanceOf(MockAiHost);
-      expect(createBedrockClient).not.toHaveBeenCalled();
-    },
-  );
-
-  it('AI_MODE が bedrock なら BedrockAiHost で、クライアントを起動時に1回だけ作る', async () => {
-    const { deps, createBedrockClient, createWsHandler, BedrockAiHost } = await load({
-      AI_MODE: 'bedrock',
-    });
-    expect(deps.aiHost).toBeInstanceOf(BedrockAiHost);
+  it('AI_MODE が bedrock でなければ、Bedrock のクライアントを作らない。審査員と読み取りは Mock', async () => {
+    for (const mode of [undefined, 'mock', '', 'Bedrock', 'bedrock ', 'true']) {
+      vi.resetModules();
+      const { deps, createBedrockClient, MockAiJudge, MockAiWordReader } = await load({
+        AI_MODE: mode,
+      });
+      expect(createBedrockClient, String(mode)).not.toHaveBeenCalled();
+      expect(deps.aiJudge).toBeInstanceOf(MockAiJudge);
+      expect(deps.aiWordReader).toBeInstanceOf(MockAiWordReader);
+    }
+  });
+  it('AI_MODE が bedrock なら、審査員と読み取りが Bedrock で、クライアントは1回だけ作る', async () => {
+    const { deps, createBedrockClient, createWsHandler, BedrockAiJudge, BedrockAiWordReader } =
+      await load({ AI_MODE: 'bedrock' });
+    expect(deps.aiJudge).toBeInstanceOf(BedrockAiJudge);
+    expect(deps.aiWordReader).toBeInstanceOf(BedrockAiWordReader);
     expect(createBedrockClient).toHaveBeenCalledTimes(1);
     expect(createWsHandler).toHaveBeenCalledTimes(1); // イベントごとには作らない
   });
-
   it('日次の上限は AI_DAILY_CAP から読み、不正な値なら既定の 2,000 にする。間隔は 20 秒', async () => {
     expect((await load({})).deps.aiLimits).toEqual({ windowMs: 20_000, dailyCap: 2000 });
     vi.resetModules();
