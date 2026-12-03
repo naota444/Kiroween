@@ -700,7 +700,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 判断 48。答える人、描く人、投票する人、結果の画面は変えない
     - テスト: 各モードの待つ人と Spectator で `room-screen--waiting` が付き、ヘッダーがスクロールの外、バナー・reveal・答えの一覧・盤面がスクロールの中、下の帯に残り時間があること。描く人・答える人・投票する人では付かないこと。CSS の静的な確認
     - _Requirements: 10.10、20.7、14.18_
-  - [ ] 13.3 画面: 拡大表示の中の答えの一覧をスクロールできるようにする
+  - [x] 13.3 画面: 拡大表示の中の答えの一覧をスクロールできるようにする
     - 触るファイル: `apps/web/src/styles/game.css`(`.enlarged__footer`)、テスト
     - 判断 48。絵と背景は、今までどおりタッチを受けない
     - テスト: CSS の静的な確認(`.enlarged__footer` に `pointer-events: auto`、`.enlarged` は `none` のまま)

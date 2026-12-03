@@ -382,11 +382,15 @@
   flex-direction: column;
   gap: 6px;
 }
+/* 答えの一覧はスクロールできるように、タッチとホイールを受ける(.enlarged の pointer-events: none を戻す。判断 48) */
 .enlarged__footer {
   flex-shrink: 0;
   width: 100%;
   max-height: 34%;
   overflow-y: auto;
+  pointer-events: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
   background: var(--lcd);
   border: var(--bevel) solid var(--ink);
 }
