@@ -633,7 +633,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - テスト: ヘッダーはスクロールの外、`ModeBanner` と結果はスクロールの中(`finished`)、`finished` の下の画面にキャンバスがない、AI のコメントがどこにも出ない、しりとりの結果に Intent の欄がない(Reading か「?」、`cat → tiger`、✓/✗ はある)
     - PC と、縦に持ったスマホで確かめる(所有者)
     - _Requirements: 7.11、10.1、10.2、10.9、18.1、19.2、14.17_
-  - [ ] 11.6 画面: 時間切れの前に描きかけの絵を送る
+  - [x] 11.6 画面: 時間切れの前に描きかけの絵を送る
     - **画面の設計は 11.5 と一緒に出して、承認を得る**
     - 触るファイル(予定): `apps/web/src/game/auto-draft.ts`(新規。予約の時刻の純関数)、`components/canvas-pad.tsx`(`draftAt`、`draftKey`。Send ボタンと同じ手順)、`game-panel.tsx`(`drawer` のときだけ渡す)、`state/app-state.ts`(`send.auto`。自動で送った絵の失敗とタイムアウトは、文言を出さずに `idle` へ)、テスト
     - 判断 44。サーバーの規則は変えない。変える必要があると分かったら、理由を書いて止まる

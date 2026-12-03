@@ -35,12 +35,17 @@ export function GamePanel({
   secretWord = null,
   answerError = null,
 }: Props) {
+  // 描く番の人だけ、時間切れの少し前に描きかけの絵を送る(プレイテスト 4、判断 44)
+  const draftAt =
+    role === 'drawer' && game !== null && game.phase === 'playing' ? game.skipAvailableAt : null;
   const pad = (
     <CanvasPad
       roomId={roomId}
       sendStatus={sendStatus}
       onAction={onAction}
       onSendMessage={onSendMessage}
+      draftAt={draftAt}
+      draftKey={game?.version ?? 0}
     />
   );
   // Skip ボタンは、自動スキップがあきらめたときだけ(判断 36)

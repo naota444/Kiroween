@@ -99,7 +99,8 @@ export type AppState = {
     error: string | null; // English display string
   };
   room: RoomView | null; // null = Entry screen, non-null = Room screen
-  send: { status: 'idle' | 'sending' | 'failed' };
+  /** auto: 時間切れの前に自動で送った絵(失敗しても文言を出さない。プレイテスト 4) */
+  send: { status: 'idle' | 'sending' | 'failed'; auto?: boolean };
 };
 
 // ---------------------------------------------------------------------------
@@ -118,7 +119,7 @@ export type AppAction =
   | { type: 'join_requested' }
   | { type: 'create_requested' }
   | { type: 'left_room' }
-  | { type: 'send_started' }
+  | { type: 'send_started'; auto?: boolean }
   | { type: 'send_timeout' }
   | { type: 'reset_connection' };
 
@@ -227,10 +228,14 @@ export function reducer(state: AppState, action: AppAction): AppState {
     // ---- Send status ----
 
     case 'send_started':
-      return { ...state, send: { status: 'sending' } };
+      return {
+        ...state,
+        send: action.auto ? { status: 'sending', auto: true } : { status: 'sending' },
+      };
 
     case 'send_timeout':
-      return { ...state, send: { status: 'failed' } };
+      // 自動で送った絵(時間切れの前)は、待ちが切れても何も出さない
+      return { ...state, send: { status: state.send.auto ? 'idle' : 'failed' } };
 
     // ---- Server messages ----
 
@@ -425,6 +430,8 @@ function handleServerMessage(
       const text = ERROR_MESSAGES[message.code];
       // If sending, mark as failed
       if (state.send.status === 'sending') {
+        // 自動で送った絵が断られた(場面が先に進んだなど)ときは、何も出さずに戻る(判断 44)
+        if (state.send.auto) return { ...state, send: { status: 'idle' } };
         return { ...state, send: { status: 'failed' } };
       }
       // 部屋の中で答えを送って断られたときは、入力欄の下に出す

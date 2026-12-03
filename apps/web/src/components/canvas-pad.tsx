@@ -5,6 +5,7 @@ import { PadEngine, toolAfterColorPick } from '../canvas/pad-engine.js';
 import type { Renderer, Tool } from '../canvas/pad-engine.js';
 import { PALETTE, penPaletteIndex } from '../canvas/palette.js';
 import { exportDrawing } from '../canvas/png/export-drawing.js';
+import { sendDecision, useAutoDraft } from '../game/auto-draft.js';
 import { LABELS } from '../labels.js';
 import type { AppAction } from '../state/app-state.js';
 import { ColorPalette } from './color-palette.js';
@@ -15,6 +16,10 @@ type Props = {
   sendStatus: 'idle' | 'sending' | 'failed';
   onAction: (action: AppAction) => void;
   onSendMessage: (msg: ClientMessage) => void;
+  /** 描く番のとき、締め切りの時刻(skipAvailableAt)。この少し前に描きかけの絵を送る。ほかは null */
+  draftAt?: number | null;
+  /** 場面の印(GameView.version)。変わったら、描きかけの絵の予約をし直す */
+  draftKey?: number;
 };
 
 type ToolSettings = {
@@ -23,7 +28,18 @@ type ToolSettings = {
   widthIndex: number;
 };
 
-export function CanvasPad({ roomId, sendStatus, onAction, onSendMessage }: Props) {
+export function CanvasPad({
+  roomId,
+  sendStatus,
+  onAction,
+  onSendMessage,
+  draftAt = null,
+  draftKey = 0,
+}: Props) {
+  const sendStatusRef = useRef(sendStatus);
+  sendStatusRef.current = sendStatus;
+  // 時間切れの少し前に、描きかけの絵を自動で送る(描く番の人だけ。判断 44)
+  useAutoDraft({ draftAt, draftKey, send: () => handleSend(true) });
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<PadEngine | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -131,10 +147,13 @@ export function CanvasPad({ roomId, sendStatus, onAction, onSendMessage }: Props
     setSendError(null);
   }
 
-  function handleSend() {
+  /** 絵を送る。auto は、時間切れの前の自動の送信(空なら何もしない。失敗しても文言を出さない) */
+  function handleSend(auto = false) {
     const canvas = canvasRef.current;
     const engine = engineRef.current;
     if (!canvas || !engine) return;
+    // 手で送った絵の返事を待っている間は、自動では送らない
+    if (auto && sendStatusRef.current === 'sending') return;
 
     const ctx = canvas.getContext('2d')!;
     const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
@@ -144,23 +163,20 @@ export function CanvasPad({ roomId, sendStatus, onAction, onSendMessage }: Props
       height: canvas.height,
     };
 
-    const result = exportDrawing(src, PALETTE);
+    const decision = sendDecision(exportDrawing(src, PALETTE), auto);
 
-    if (!result.ok) {
-      if (result.reason === 'blank') {
-        setSendError(LABELS.drawSomethingFirst);
-      } else {
-        setSendError(LABELS.drawingNotSent);
-      }
+    if (!decision.send) {
+      if (decision.error === 'blank') setSendError(LABELS.drawSomethingFirst);
+      else if (decision.error !== null) setSendError(LABELS.drawingNotSent);
       return;
     }
 
     setSendError(null);
-    onAction({ type: 'send_started' });
+    onAction(auto ? { type: 'send_started', auto: true } : { type: 'send_started' });
     onSendMessage({
       type: 'drawing_submit',
       roomId,
-      imageData: result.imageData,
+      imageData: decision.imageData,
       imageKey: null,
     });
 
@@ -234,7 +250,7 @@ export function CanvasPad({ roomId, sendStatus, onAction, onSendMessage }: Props
         sendError={sendError}
         onSet={handleSet}
         onClearAll={handleClearAll}
-        onSend={handleSend}
+        onSend={() => handleSend()}
       />
     </div>
   );
