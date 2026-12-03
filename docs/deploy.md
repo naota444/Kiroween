@@ -84,23 +84,22 @@ Check these in order.
 
 ## The AI roles
 
-No bot joins rooms: everyone in a room is a person. The Lambda function asks Amazon Bedrock (the model `amazon.nova-lite-v1:0`) in three roles:
+No bot joins rooms: everyone in a room is a person. The Lambda function asks Amazon Bedrock (the model `amazon.nova-lite-v1:0`) in two roles, both inside the games. The app has no AI host: the AI never comments on drawings.
 
-| Role      | When                                           | Limits                                                                     |
-| --------- | ---------------------------------------------- | -------------------------------------------------------------------------- |
-| AI host   | A drawing is sent in the lobby or after a game | Once per room every 20 seconds, 4-second timeout, never during a game      |
-| AI judge  | A vote in "Theme contest" ties                 | Once per tie, 8-second timeout                                             |
-| AI reader | After each drawing in "Picture chain"          | Once per drawing, 8-second timeout, inside the Lambda that got the drawing |
+| Role      | When                                  | Limits                                                                     |
+| --------- | ------------------------------------- | -------------------------------------------------------------------------- |
+| AI judge  | A vote in "Theme contest" ties        | Once per tie, 8-second timeout                                             |
+| AI reader | After each drawing in "Picture chain" | Once per drawing, 8-second timeout, inside the Lambda that got the drawing |
 
-All three roles share the same daily limit: at most `AI_DAILY_CAP` calls per UTC day over all rooms. A failed or late call is not retried: the drawing is delivered anyway, and the game goes on (no comment, the tie stands, or the drawing counts as fitting the chain). The Lambda timeout is 15 seconds, which the 8-second reader call and the other work in one invocation fit in.
+Both roles share the same daily limit: at most `AI_DAILY_CAP` calls per UTC day over all rooms. A failed or late call is not retried: the drawing is delivered anyway, and the game goes on (the tie stands, or the drawing counts as fitting the chain). The Lambda timeout is 15 seconds, which the 8-second reader call and the other work in one invocation fit in.
 
 Three environment variables of the function control this. Their values come from `infra/lib/constants.ts`.
 
-| Variable       | Value now               | Meaning                                                                |
-| -------------- | ----------------------- | ---------------------------------------------------------------------- |
-| `AI_MODE`      | `bedrock`               | `bedrock` calls Bedrock. Anything else (or unset) uses fixed comments. |
-| `AI_MODEL_ID`  | `amazon.nova-lite-v1:0` | The model. The role may use this one model only.                       |
-| `AI_DAILY_CAP` | `2000`                  | Most Bedrock calls per UTC day, for all rooms together (0 to 100,000). |
+| Variable       | Value now               | Meaning                                                                    |
+| -------------- | ----------------------- | -------------------------------------------------------------------------- |
+| `AI_MODE`      | `bedrock`               | `bedrock` calls Bedrock. Anything else (or unset) uses fixed mock answers. |
+| `AI_MODEL_ID`  | `amazon.nova-lite-v1:0` | The model. The role may use this one model only.                           |
+| `AI_DAILY_CAP` | `2000`                  | Most Bedrock calls per UTC day, for all rooms together (0 to 100,000).     |
 
 ### Turn the AI off at once
 
@@ -124,11 +123,11 @@ Set `AI_DAILY_CAP` in the same way, or change `AI_DAILY_CAP` in `infra/lib/const
 
 ### Change the model
 
-Change `AI_MODEL_ID` in `infra/lib/constants.ts` and deploy, so that the environment variable and the permission change together. The role is allowed to use only the model in that constant. If you change only the environment variable of the function, Bedrock answers `AccessDeniedException`; the call fails safely (no comment, nothing breaks), but the AI roles do not work. The model must also be available in the selected Region.
+Change `AI_MODEL_ID` in `infra/lib/constants.ts` and deploy, so that the environment variable and the permission change together. The role is allowed to use only the model in that constant. If you change only the environment variable of the function, Bedrock answers `AccessDeniedException`; the call fails safely (nothing breaks), but the AI roles do not work. The model must also be available in the selected Region.
 
 ### Cost and the spend limit
 
-Bedrock costs at most the daily limit times the cost of one call. One call costs roughly 0.0001 US dollars, so the default 2000 calls per day are about 0.2 US dollars per day at most. If the project's spend limit is exceeded, the whole project stops, not only the AI host; see "When the app stops responding".
+Bedrock costs at most the daily limit times the cost of one call. One call costs roughly 0.0001 US dollars, so the default 2000 calls per day are about 0.2 US dollars per day at most. If the project's spend limit is exceeded, the whole project stops, not only the AI; see "When the app stops responding".
 
 ## Removing the app after the contest
 

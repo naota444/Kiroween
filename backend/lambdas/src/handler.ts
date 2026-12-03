@@ -41,8 +41,11 @@ export type HandlerDeps = {
   random?: () => number;
   newId?: () => string;
   log: (line: string) => void;
-  /** AI 司会者(AI_MODE が bedrock のときだけ Bedrock。それ以外は固定の仮コメント) */
-  aiHost: AiHost;
+  /**
+   * AI 司会者。プレイテスト 4 から本番では渡さない(省略すると、どの場面でも呼ばない。room-modes の要件 19)。
+   * テストで、渡したときの動きを確かめるためだけに残す
+   */
+  aiHost?: AiHost;
   /** 描いて投票の同点を決める AI 審査員(AI_MODE が bedrock のときだけ Bedrock)。省略すると MockAiJudge */
   aiJudge?: AiJudge;
   /** picture_chain の絵を英単語として読む AI(AI_MODE が bedrock のときだけ Bedrock)。省略すると MockAiWordReader */
@@ -130,7 +133,7 @@ export function createWsHandler(
       clock,
       ...(random !== undefined ? { random } : {}),
       ...(newId !== undefined ? { newId } : {}),
-      aiHost,
+      ...(aiHost !== undefined ? { aiHost } : {}),
       ...(aiJudge !== undefined ? { aiJudge } : {}),
       ...(aiWordReader !== undefined ? { aiWordReader } : {}),
       ...(enabledModes !== undefined ? { enabledModes } : {}),

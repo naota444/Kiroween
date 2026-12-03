@@ -60,7 +60,7 @@ describe('ChainResult: 要約', () => {
 });
 
 describe('ChainResult: Turn のカード', () => {
-  it('絵、描いたつもり、AI の読み(ほかの候補つき)、つながりを、この順に出す', () => {
+  it('絵、名札、AI の読み(ほかの候補つき)、つながりを、この順に出す。Intent の行はない(プレイテスト 4)', () => {
     const html = render(
       chain(
         [
@@ -78,19 +78,21 @@ describe('ChainResult: Turn のカード', () => {
         { reason: 'limit', turn: 1 },
       ),
     );
-    expect(html).toContain('Meant: a cat');
+    expect(html).not.toContain('Meant:');
+    expect(html).not.toContain('a cat');
+    expect(html).not.toContain('little cat');
+    expect(html).not.toContain('chain-result__intent');
     expect(html).toContain('AI saw: cat');
     expect(html).toContain('AI saw: kitten');
     expect(html).toContain('(also: cat, kitty)');
     expect(html).toContain('cat \u2192 kitten');
     expect(html).toContain('aria-label="Linked"');
-    const order = ['AAAA', 'Meant: a cat', 'AI saw: cat', 'BBBB', 'Meant: little cat', 'kitten'];
+    const order = ['AAAA', 'aria-label="red cat"', 'AI saw: cat', 'BBBB', 'AI saw: kitten'];
     const positions = order.map((s) => html.indexOf(s));
     expect(positions.every((p) => p >= 0)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
   });
-
-  it("候補が1つだけなら also を出さない。読めなかった絵は「AI couldn't read this」", () => {
+  it('候補が1つだけなら also を出さない。読めなかった絵は「AI saw: ?」', () => {
     const html = render(
       chain([turn({ reading: 'cat', candidates: ['cat'] }), turn({ drawingId: 'd1' })], {
         reason: 'limit',
@@ -98,10 +100,10 @@ describe('ChainResult: Turn のカード', () => {
       }),
     );
     expect(html).not.toContain('also:');
-    expect(html).toContain('AI couldn&#x27;t read this');
+    expect(html).toContain('AI saw: ?');
+    expect(html).not.toContain('read this');
   });
-
-  it('✗ で終わった Turn: 読みと、ほかの候補と、Not linked。Intent がなければ No answer', () => {
+  it('✗ で終わった Turn: 読みと、ほかの候補と、Not linked。No answer は出ない', () => {
     const html = render(
       chain(
         [
@@ -120,9 +122,8 @@ describe('ChainResult: Turn のカード', () => {
     expect(html).toContain('(also: puppy)');
     expect(html).toContain('aria-label="Not linked"');
     expect(html).toContain('\u2717');
-    expect(html).toContain('No answer');
+    expect(html).not.toContain('No answer');
   });
-
   it('同じ単語で終わった Turn は「Same word」', () => {
     const html = render(
       chain(
@@ -142,7 +143,6 @@ describe('ChainResult: Turn のカード', () => {
     expect(html).toContain('aria-label="Same word"');
     expect(html).not.toContain('aria-label="Linked"');
   });
-
   it('飛ばした Turn は「Skipped」だけ。描いた人の名札を出す。画像がなければ表示できない', () => {
     const html = render(
       chain([turn({ drawingId: null, drawer: null }), turn({ drawingId: 'zzz' })], {
@@ -152,14 +152,13 @@ describe('ChainResult: Turn のカード', () => {
     );
     expect(html).toContain('Skipped');
     expect(html).toContain('Can&#x27;t show this drawing');
-    expect(html.match(/AI saw|read this/g)).toHaveLength(1); // 飛ばした Turn には AI の行がない
+    expect(html.match(/AI saw/g)).toHaveLength(1); // 飛ばした Turn には AI の行がない
     expect(html).toContain('aria-label="red cat"');
   });
-
-  it('空の Turn でも落ちない。HTML は文字として出る。入力欄も innerHTML もない', () => {
+  it('空の Turn でも落ちない。読みの HTML は文字として出る。入力欄も innerHTML もない', () => {
     expect(render(chain([], { reason: 'limit', turn: 0 }))).not.toContain('chain-result__step');
     const html = render(
-      chain([turn({ intent: '<b>x</b>', reading: 'a', candidates: ['a'] })], {
+      chain([turn({ reading: '<b>x</b>', candidates: ['<b>x</b>'] })], {
         reason: 'limit',
         turn: 0,
       }),

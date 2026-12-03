@@ -11,7 +11,7 @@ export type RoomMode = (typeof ROOM_MODES)[number];
 
 export const COMMENT_MAX_CHARS = 20; // コードポイント
 export const COMMENT_INTERVAL_MS = 2_000;
-export const SKIP_AFTER_MS = 45_000;
+export const SKIP_AFTER_MS = 60_000; // プレイテスト 4 で 45 秒から変えた
 export const PANEL_LABELS = ['Beginning', 'Middle', 'Twist', 'Ending'] as const;
 
 /** Start に必要な人の参加者数。ボットは数えない。MODE_MIN_HUMANS の最小値と同じ */

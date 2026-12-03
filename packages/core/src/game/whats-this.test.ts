@@ -193,7 +193,7 @@ describe('whats_this の規則', () => {
     });
   });
 
-  it('スキップ: 45 秒以上たてば、答えだけを公開して次のラウンドへ(勝者なし。絵の前でも後でも)', () => {
+  it('スキップ: 60 秒以上たてば、答えだけを公開して次のラウンドへ(勝者なし。絵の前でも後でも)', () => {
     const now = 1_000 + SKIP_AFTER_MS;
     const drawing = begin(3);
     const skippedDrawing = asPlaying(
@@ -214,7 +214,7 @@ describe('whats_this の規則', () => {
     expect(sum(skippedGuessing.scores)).toBe(0);
   });
 
-  it('スキップは、45 秒より前なら wrong_phase', () => {
+  it('スキップは、60 秒より前なら wrong_phase', () => {
     expect(
       reduceGame(
         begin(3),
@@ -251,7 +251,7 @@ describe('whats_this の規則', () => {
   });
 
   describe('退出', () => {
-    it('今の出題者が抜けると、そのラウンドを飛ばして次へ(45 秒を待たない)。ラウンド数も減る', () => {
+    it('今の出題者が抜けると、そのラウンドを飛ばして次へ(60 秒を待たない)。ラウンド数も減る', () => {
       const state = begin(4);
       const [a, b, c, d] = state.order as [PlayerKey, PlayerKey, PlayerKey, PlayerKey];
       const next = asPlaying(apply(state, { type: 'left', who: a, humansLeft: 3 }));

@@ -18,7 +18,6 @@ export const LABELS = {
   stay: 'Stay',
   waitingForOthers: 'Waiting for others',
   inGame: 'In game',
-  aiHost: 'AI host',
   // Game (lobby, turns, result)
   lobbyBanner: 'The game is chosen when someone presses Start.',
   start: 'Start',
@@ -27,9 +26,9 @@ export const LABELS = {
   waitingFor: 'Waiting for',
   watching: 'A game is in progress. You are watching.',
   skip: 'Skip',
+  timeLeft: 'Time left',
   drawPrompt: 'Draw:',
   isDrawing: 'is drawing\u2026',
-  isNaming: 'is writing what they meant to draw\u2026',
   aiReading: 'The AI is looking at the drawing\u2026',
   turnOf: 'Turn',
   tapToVote: 'Tap a drawing in the upper screen, then vote.',
@@ -57,7 +56,7 @@ export const LABELS = {
     picture_chain: {
       icon: '\u{1F517}',
       name: 'Picture Chain',
-      rule: `Draw only. The AI reads each drawing as a word. It's a word chain (Japanese "shiritori"): your word must start with the last letter of the word before. At the end, tell what you meant to draw.`,
+      rule: `Draw only. The AI reads each drawing as a word. It's a word chain (Japanese "shiritori"): your word must start with the last letter of the word before.`,
     },
     whats_this: {
       icon: '\u2753',

@@ -1,4 +1,4 @@
-import type { ParticipantIdentity } from '@doodle-nearby/core';
+import { SKIP_AFTER_MS, type ParticipantIdentity } from '@doodle-nearby/core';
 import { act } from 'react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -38,7 +38,6 @@ function show(
       you={you}
       participants={[you]}
       drawings={drawings}
-      comment={null}
       sendStatus="idle"
       onAction={vi.fn()}
       onSendMessage={vi.fn()}
@@ -63,7 +62,7 @@ describe('審査の場面(judging)', () => {
   it('待ち時間のあとは、画面が自動で game_skip を送る(判定が止まったときも進む)。Skip ボタンは出ない', () => {
     vi.useFakeTimers();
     try {
-      vi.setSystemTime(1_000 + 45_000);
+      vi.setSystemTime(1_000 + SKIP_AFTER_MS);
       const send = vi.fn();
       const el = show(judgingView(2), KEYS[0], { onSendMessage: send });
       expect(send).not.toHaveBeenCalled();
@@ -82,7 +81,7 @@ describe('自動スキップがあきらめたとき', () => {
   it('6 回送っても進まなければ、Skip ボタンが出て、押すと game_skip を送る', () => {
     vi.useFakeTimers();
     try {
-      vi.setSystemTime(1_000 + 45_000);
+      vi.setSystemTime(1_000 + SKIP_AFTER_MS);
       const send = vi.fn();
       const el = show(judgingView(2), KEYS[0], { onSendMessage: send });
       act(() => {

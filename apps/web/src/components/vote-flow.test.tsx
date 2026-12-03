@@ -41,7 +41,6 @@ function mount(game: ReturnType<typeof votingView>, youKey: string, send = vi.fn
         you={you}
         participants={[you]}
         drawings={drawings}
-        comment={null}
         sendStatus="idle"
         onAction={vi.fn()}
         onSendMessage={send}

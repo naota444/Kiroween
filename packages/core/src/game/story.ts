@@ -105,7 +105,7 @@ export function storySkip(state: StoryPlaying, ctx: GameContext): Reduced {
 
 /**
  * 人が抜けたとき。抜けた人を left に足し、その人の番は飛ばす。
- * 今の人が抜けたなら、そのコマは空にして次へ(45 秒は待たない)。
+ * 今の人が抜けたなら、そのコマは空にして次へ(60 秒は待たない)。
  * ほかの人なら、コマは変えない。どちらも、残りが 2 人未満なら、ここまでのコマで終わる
  */
 export function storyLeft(state: StoryPlaying, who: PlayerKey, ctx: GameContext): Reduced {

@@ -38,8 +38,6 @@ export function pictureChainStart(players: number): ModeState {
     candidates: [],
     readings: [],
     linkedFrom: [],
-    intents: [],
-    end: null,
   };
 }
 
@@ -48,11 +46,6 @@ export function chainActor(state: PictureChainPlaying): PlayerKey | null {
   const n = state.order.length;
   if (n === 0) return null;
   return state.order[state.cursor % n] ?? null;
-}
-
-/** naming で、今 Intent を送る人(今の Turn の絵を描いた人)。いなければ null */
-export function chainNamer(state: PictureChainPlaying): PlayerKey | null {
-  return state.drawers[state.cursor] ?? null;
 }
 
 // ---- つながりの判定(純関数) ----
@@ -121,20 +114,20 @@ function padTo<T>(items: readonly T[], n: number, fill: T): T[] {
   return out;
 }
 
-/** 結果と naming に使う配列の長さ。描いた Turn の最後まで(今の Turn を含むかは、呼び出し側が決める) */
+/** 結果に使う配列の長さ。描いた Turn の最後まで(今の Turn を含むかは、呼び出し側が決める) */
 function turnCount(state: PictureChainPlaying, includeCurrent: boolean): number {
   return Math.min(state.limit, includeCurrent ? state.cursor + 1 : state.cursor);
 }
 
 // ---- 結果 ----
 
-/** 今の状態から、結果の chain を作る。画面は計算しない。count 個の Turn を出す */
-function buildChainResult(
-  state: PictureChainPlaying,
-  count: number,
-  end: ChainEnd,
-  intents: readonly (string | null)[],
-): ChainResult {
+/** Turn ごとの記録(状態のうち、結果に使う部分)。保存された古い naming の状態の読み替えにも使う */
+export type ChainRecords = Pick<
+  PictureChainPlaying,
+  'drawings' | 'drawers' | 'candidates' | 'readings' | 'linkedFrom'
+>;
+/** Turn ごとの記録から、結果の chain を作る。画面は計算しない。count 個の Turn を出す */
+export function buildChainResult(state: ChainRecords, count: number, end: ChainEnd): ChainResult {
   const turns: ChainResult['turns'] = [];
   let unread = 0;
   for (let i = 0; i < count; i += 1) {
@@ -148,7 +141,7 @@ function buildChainResult(
     turns.push({
       drawingId,
       drawer: state.drawers[i] ?? null,
-      intent: intents[i] ?? null,
+      intent: null, // プレイテスト 4 から Intent は送らない(契約に残すだけ)
       reading: state.readings[i] ?? null,
       linkedFrom,
       candidates: candidates ?? [],
@@ -160,7 +153,7 @@ function buildChainResult(
 
 /** 終わらせる。chain を結果に入れる(勝者はいない) */
 function finish(state: PictureChainPlaying, end: ChainEnd, count: number): Reduced {
-  const chain = buildChainResult(state, count, end, state.intents);
+  const chain = buildChainResult(state, count, end);
   return {
     ok: true,
     effects: [],
@@ -184,52 +177,21 @@ function finish(state: PictureChainPlaying, end: ChainEnd, count: number): Reduc
 
 // ---- 描く部分の進み方 ----
 
-/** index より後で、Intent を求める最初の Turn(絵があり、描いた人がまだいる)。なければ -1 */
-function nextNamingTurn(state: PictureChainPlaying, after: number, count: number): number {
-  for (let i = after + 1; i < count; i += 1) {
-    const drawer = state.drawers[i] ?? null;
-    if ((state.drawings[i] ?? null) !== null && drawer !== null && !state.left.includes(drawer)) {
-      return i;
-    }
-  }
-  return -1;
-}
-
 /**
- * 描く部分を終えて、naming へ進む。Intent を求める Turn がなければ、そのまま finished。
+ * 描く部分を終えて、すぐ finished にする(プレイテスト 4。naming はない)。
  * count は、結果に出す Turn の数(描いた Turn と、飛ばした Turn)
  */
-function toNaming(
-  state: PictureChainPlaying,
-  end: ChainEnd,
-  count: number,
-  ctx: GameContext,
-): Reduced {
+function endChain(state: PictureChainPlaying, end: ChainEnd, count: number): Reduced {
   const padded: PictureChainPlaying = {
     ...state,
-    end,
     drawings: padTo(state.drawings, count, null),
     drawers: padTo(state.drawers, count, null),
     candidates: padTo(state.candidates, count, null),
     readings: padTo(state.readings, count, null),
     linkedFrom: padTo(state.linkedFrom, count, null),
-    intents: padTo(state.intents, count, null),
   };
-  const first = nextNamingTurn(padded, -1, count);
-  if (first < 0) return finish(padded, end, count);
-  return {
-    ok: true,
-    effects: [],
-    state: {
-      ...padded,
-      version: state.version + 1,
-      stepStartedAt: ctx.now,
-      step: 'naming',
-      cursor: first,
-    },
-  };
+  return finish(padded, end, count);
 }
-
 /**
  * Turn の記録(絵、描いた人、候補、Reading、つながり)を入れて、次の Turn へ進む。
  * 次の番の人が抜けていれば、その Turn は飛ばす。上限に達したら limit で終わる
@@ -271,7 +233,7 @@ function advance(
     next += 1;
   }
   if (next >= state.limit) {
-    return toNaming(current, { reason: 'limit', turn: state.limit - 1 }, state.limit, ctx);
+    return endChain(current, { reason: 'limit', turn: state.limit - 1 }, state.limit);
   }
   return {
     ok: true,
@@ -349,7 +311,7 @@ export function pictureChainRead(
         null,
       ),
     };
-    return toNaming(marked, { reason: link.kind, turn: state.cursor }, state.cursor + 1, ctx);
+    return endChain(marked, { reason: link.kind, turn: state.cursor }, state.cursor + 1);
   }
   return advance(state, { ...record, reading: link.reading, linkedFrom: link.linkedFrom }, ctx);
 }
@@ -370,43 +332,13 @@ function firstLinking(
   return null;
 }
 
-/** 描く部分が終わったあと、描いた人が、自分の絵の Intent を送る(text は整形済み) */
-export function pictureChainComment(
-  state: PictureChainPlaying,
-  by: PlayerKey,
-  text: string,
-  ctx: GameContext,
-): Reduced {
-  if (state.step !== 'naming' || chainNamer(state) !== by)
-    return { ok: false, error: 'wrong_phase' };
-  return nextNaming({ ...state, intents: setAt(state.intents, state.cursor, text, null) }, ctx);
-}
-
-/** 今の Intent を済ませて、次の Intent へ。なければ finished */
-function nextNaming(state: PictureChainPlaying, ctx: GameContext): Reduced {
-  const count = state.drawings.length;
-  const next = nextNamingTurn(state, state.cursor, count);
-  if (next < 0) return finish(state, state.end ?? { reason: 'limit', turn: count - 1 }, count);
-  return {
-    ok: true,
-    effects: [],
-    state: {
-      ...state,
-      version: state.version + 1,
-      stepStartedAt: ctx.now,
-      cursor: next,
-    },
-  };
-}
-
 /**
  * 待ち時間のあとのスキップ(待ち時間の判定は、呼び出し側が行う)。
  * drawing: 今の Turn を飛ばす(絵なし。つながったものとして進む)。
- * reading: 読めなかったことにして進む。naming: 今の Intent を飛ばす
+ * reading: 読めなかったことにして進む
  */
 export function pictureChainSkip(state: PictureChainPlaying, ctx: GameContext): Reduced {
   if (state.step === 'reading') return pictureChainRead(state, state.cursor, null, ctx);
-  if (state.step === 'naming') return nextNaming(state, ctx);
   return advance(
     state,
     { drawing: null, drawer: null, candidates: null, reading: null, linkedFrom: null },
@@ -417,9 +349,9 @@ export function pictureChainSkip(state: PictureChainPlaying, ctx: GameContext): 
 /**
  * 人が抜けたとき。
  * - 人が0人なら、そこまでで finished(勝者なし)
- * - 人が MIN_HUMANS 未満になったら、drawing と reading の間なら left で描く部分を終えて、naming へ
- * - 今の番の人(drawing)、今 Intent を送る人(naming)が抜けたら、skip と同じ(45 秒を待たない)
- * - ほかの人なら、left に足すだけ(その人の Turn と Intent は、来たときに飛ばす)
+ * - 人が MIN_HUMANS 未満になったら、left で描く部分を終えて、すぐ finished
+ * - 今の番の人(drawing)が抜けたら、skip と同じ(60 秒を待たない)
+ * - ほかの人なら、left に足すだけ(その人の Turn は、来たときに飛ばす)
  */
 export function pictureChainLeft(
   state: PictureChainPlaying,
@@ -430,16 +362,13 @@ export function pictureChainLeft(
   if (!state.order.includes(who) || state.left.includes(who))
     return { ok: true, effects: [], state };
   const marked: PictureChainPlaying = { ...state, left: [...state.left, who] };
+  const count = turnCount(state, state.step === 'reading');
   if (humansLeft <= 0) {
-    const count =
-      state.step === 'naming' ? state.drawings.length : turnCount(state, state.step === 'reading');
-    return finish(marked, state.end ?? { reason: 'left', turn: Math.max(0, count - 1) }, count);
+    return endChain(marked, { reason: 'left', turn: Math.max(0, count - 1) }, count);
   }
-  if (state.step !== 'naming' && humansLeft < MIN_HUMANS) {
-    const count = turnCount(state, state.step === 'reading');
-    return toNaming(marked, { reason: 'left', turn: state.cursor }, count, ctx);
+  if (humansLeft < MIN_HUMANS) {
+    return endChain(marked, { reason: 'left', turn: state.cursor }, count);
   }
   if (state.step === 'drawing' && chainActor(state) === who) return pictureChainSkip(marked, ctx);
-  if (state.step === 'naming' && chainNamer(state) === who) return nextNaming(marked, ctx);
   return { ok: true, effects: [], state: { ...marked, version: state.version + 1 } };
 }

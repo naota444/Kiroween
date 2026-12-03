@@ -6,7 +6,6 @@ import { useNow } from '../game/use-now.js';
 import { LABELS } from '../labels.js';
 import type { AnswerRound, AppAction, BoardDrawing } from '../state/app-state.js';
 import { AnswerList, AnswerRounds, answersToShow } from './answer-list.js';
-import { AiComment } from './ai-comment.js';
 import { ChainResult } from './chain-result.js';
 import { CommentOverlay, type FlowingComment } from './comment-overlay.js';
 import { EnlargedDrawing } from './enlarged-drawing.js';
@@ -26,7 +25,6 @@ type Props = {
   you: ParticipantIdentity | null;
   participants: ParticipantIdentity[];
   drawings: BoardDrawing[];
-  comment: string | null;
   sendStatus: 'idle' | 'sending' | 'failed';
   onAction: (action: AppAction) => void;
   onSendMessage: (msg: ClientMessage) => void;
@@ -79,7 +77,6 @@ export function RoomScreen({
   you,
   participants,
   drawings,
-  comment,
   sendStatus,
   onAction,
   onSendMessage,
@@ -91,20 +88,14 @@ export function RoomScreen({
 }: Props) {
   const [enlargedId, setEnlargedId] = useState<string | null>(null);
   const role = roleOf(game, you);
-  // 45 秒たったら、画面が自動で game_skip を送る(あきらめたときだけ Skip ボタンを出す)
+  // 60 秒たったら、画面が自動で game_skip を送る(あきらめたときだけ Skip ボタンを出す)
   const autoSkip = useAutoSkip({ game, you, roomId, send: onSendMessage });
   const clock = useNow(now, 500);
   // 自動で拡大する絵(閉じられる)
   // whats_this: 推測の場面の絵(ラウンドごとに1回)
-  // picture_chain: 描く人には、前の絵(前が飛ばされたなら、その前の絵)。Intent を送る人には、自分の絵。
-  // どちらも、本人にだけ、Turn ごとに1回
+  // picture_chain: 描く人には、前の絵(前が飛ばされたなら、その前の絵)。本人にだけ、Turn ごとに1回
   const chainPlaying = game !== null && game.mode === 'picture_chain' && game.phase === 'playing';
-  const chainKey =
-    chainPlaying && role === 'drawer'
-      ? `c${game.round}`
-      : chainPlaying && role === 'answerer'
-        ? `n${game.round}`
-        : null;
+  const chainKey = chainPlaying && role === 'drawer' ? `c${game.round}` : null;
   const guessKey =
     role === 'answerer' && game !== null && game.mode === 'whats_this' && game.step === 'guessing'
       ? `w${game.round}`
@@ -113,10 +104,8 @@ export function RoomScreen({
     game === null
       ? null
       : game.mode === 'picture_chain'
-        ? role === 'answerer'
-          ? (game.panels[game.round - 1]?.drawingId ?? null)
-          : ([...game.panels.slice(0, game.round - 1)].reverse().find((p) => p.drawingId !== null)
-              ?.drawingId ?? null)
+        ? ([...game.panels.slice(0, game.round - 1)].reverse().find((p) => p.drawingId !== null)
+            ?.drawingId ?? null)
         : (game.panels[0]?.drawingId ?? null);
   useEffect(() => {
     if (guessKey !== null && guessDrawingId !== null) setEnlargedId(guessDrawingId);
@@ -157,6 +146,8 @@ export function RoomScreen({
     game !== null &&
     game.phase === 'playing' &&
     (game.step === 'voting' || game.step === 'judging');
+  // 結果の画面: ヘッダーの下は、バナーと結果をまとめた1つのスクロール。下の画面は帯だけ(プレイテスト 4、判断 40)
+  const finishedLayout = game !== null && game.phase === 'finished';
   const showStory = game !== null && game.phase === 'finished' && game.mode === 'story';
   const showVotes =
     game !== null &&
@@ -178,8 +169,64 @@ export function RoomScreen({
   // 出題の絵を拡大している間は、一覧を拡大表示の中(絵の下)に出す。それ以外は、上の画面の帯の下
   const answersInEnlarged =
     answerEntries !== null && enlarged !== undefined && enlarged.drawingId === roundDrawingId;
+  // 上の画面のヘッダーより下(バナー、お題、答え、盤面か結果)
+  const upper = (
+    <>
+      <ModeBanner game={game} />
+      {game !== null && game.phase === 'playing' && game.prompt !== null ? (
+        <p className="prompt-bar">{`${game.mode === 'story' ? LABELS.storyPrompt : LABELS.drawPrompt} ${game.prompt}`}</p>
+      ) : null}
+      {reveal !== null ? (
+        <p className="prompt-bar prompt-bar--reveal">
+          {SCORES_LABELS.answerWas} <strong>{reveal.word}</strong>
+          {' \u2013 '}
+          {reveal.winner === null ? (
+            SCORES_LABELS.nobodyGuessed
+          ) : (
+            <>
+              {SCORES_LABELS.guessedBy} <NameTag identity={reveal.winner} size={20} />
+            </>
+          )}
+        </p>
+      ) : null}
+      {answerEntries !== null && !answersInEnlarged ? (
+        <div className="room-screen__answers">
+          <AnswerList entries={answerEntries} />
+        </div>
+      ) : null}
+      <div className="room-screen__board">
+        {showStory ? (
+          <StoryResult game={game} drawings={drawings} />
+        ) : chainResult !== null ? (
+          <ChainResult
+            chain={chainResult}
+            images={Object.fromEntries(drawings.map((d) => [d.drawingId, d.imageData]))}
+          />
+        ) : showScores ? (
+          <ScoresResult
+            scores={game.scores}
+            winners={winnersOf(game)}
+            reveal={null}
+            details={<AnswerRounds rounds={answers} />}
+          />
+        ) : showVotes ? (
+          <VoteResult
+            prompt={null}
+            entries={voteEntries(game, drawings)}
+            winners={winnersOf(game)}
+            onEnlarge={setEnlargedId}
+            judge={judgeOf(game)}
+          />
+        ) : (
+          <SharedBoard drawings={drawings} you={you} onSelect={(d) => setEnlargedId(d.drawingId)} />
+        )}
+      </div>
+    </>
+  );
   return (
-    <div className={`room-screen${votingLayout ? ' room-screen--voting' : ''}`}>
+    <div
+      className={`room-screen${votingLayout ? ' room-screen--voting' : ''}${finishedLayout ? ' room-screen--finished' : ''}`}
+    >
       {/* 上画面: ヘッダーと共有ボード */}
       <section className="screen screen--top">
         <header className="room-screen__header">
@@ -191,60 +238,7 @@ export function RoomScreen({
             {LABELS.leave}
           </button>
         </header>
-        <ModeBanner game={game} />
-        {game !== null && game.phase === 'playing' && game.prompt !== null ? (
-          <p className="prompt-bar">{`${game.mode === 'story' ? LABELS.storyPrompt : LABELS.drawPrompt} ${game.prompt}`}</p>
-        ) : null}
-        {reveal !== null ? (
-          <p className="prompt-bar prompt-bar--reveal">
-            {SCORES_LABELS.answerWas} <strong>{reveal.word}</strong>
-            {' \u2013 '}
-            {reveal.winner === null ? (
-              SCORES_LABELS.nobodyGuessed
-            ) : (
-              <>
-                {SCORES_LABELS.guessedBy} <NameTag identity={reveal.winner} size={20} />
-              </>
-            )}
-          </p>
-        ) : null}
-        {answerEntries !== null && !answersInEnlarged ? (
-          <div className="room-screen__answers">
-            <AnswerList entries={answerEntries} />
-          </div>
-        ) : null}
-        <div className="room-screen__board">
-          <AiComment comment={comment} />
-          {showStory ? (
-            <StoryResult game={game} drawings={drawings} />
-          ) : chainResult !== null ? (
-            <ChainResult
-              chain={chainResult}
-              images={Object.fromEntries(drawings.map((d) => [d.drawingId, d.imageData]))}
-            />
-          ) : showScores ? (
-            <ScoresResult
-              scores={game.scores}
-              winners={winnersOf(game)}
-              reveal={null}
-              details={<AnswerRounds rounds={answers} />}
-            />
-          ) : showVotes ? (
-            <VoteResult
-              prompt={null}
-              entries={voteEntries(game, drawings)}
-              winners={winnersOf(game)}
-              onEnlarge={setEnlargedId}
-              judge={judgeOf(game)}
-            />
-          ) : (
-            <SharedBoard
-              drawings={drawings}
-              you={you}
-              onSelect={(d) => setEnlargedId(d.drawingId)}
-            />
-          )}
-        </div>
+        {finishedLayout ? <div className="room-screen__scroll">{upper}</div> : upper}
         {enlarged !== undefined ? (
           <EnlargedDrawing
             imageData={enlarged.imageData}
@@ -285,6 +279,7 @@ export function RoomScreen({
           onSendMessage={onSendMessage}
           secretWord={secretWord}
           skipVisible={autoSkip.gaveUp}
+          {...(now === undefined ? {} : { now })}
           answerError={answerError}
         />
       </section>

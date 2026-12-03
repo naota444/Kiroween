@@ -4,6 +4,7 @@ import { LABELS, panelShort, panelTitle } from '../labels.js';
 import type { AppAction } from '../state/app-state.js';
 import { ANSWER_BAR_LABELS, AnswerBar } from './answer-bar.js';
 import { CanvasPad } from './canvas-pad.js';
+import { Countdown } from './countdown.js';
 import { NameTag } from './name-tag.js';
 
 type Props = {
@@ -20,6 +21,8 @@ type Props = {
   secretWord?: string | null;
   /** 答えの送信で返ったエラーの文言 */
   answerError?: string | null;
+  /** テスト用: 現在時刻を固定する(残り時間の表示)。省略すると、500 ms ごとに読む */
+  now?: number;
 };
 
 /** 下の画面: 役割ごとに、描く・Start・待つ、を切り替える */
@@ -34,15 +37,23 @@ export function GamePanel({
   skipVisible = false,
   secretWord = null,
   answerError = null,
+  now,
 }: Props) {
+  // 描く番の人だけ、時間切れの少し前に描きかけの絵を送る(プレイテスト 4、判断 44)
+  const draftAt =
+    role === 'drawer' && game !== null && game.phase === 'playing' ? game.skipAvailableAt : null;
   const pad = (
     <CanvasPad
       roomId={roomId}
       sendStatus={sendStatus}
       onAction={onAction}
       onSendMessage={onSendMessage}
+      draftAt={draftAt}
+      draftKey={game?.version ?? 0}
     />
   );
+  // 残り時間(playing で締め切りがあるとき。全員に同じもの。判断 45)
+  const countdown = <Countdown game={game} {...(now === undefined ? {} : { now })} />;
   // Skip ボタンは、自動スキップがあきらめたときだけ(判断 36)
   const canSkip = skipVisible && game !== null && game.phase === 'playing' && role !== 'spectator';
   const skip = canSkip ? (
@@ -55,7 +66,7 @@ export function GamePanel({
   ) : null;
 
   if (game !== null && role === 'finished') {
-    // 結果の画面: もう1回遊ぶ(Stay)か、部屋を出る(Leave)か。キャンバスはそのまま下に残す
+    // 結果の画面: もう1回遊ぶ(Stay)か、部屋を出る(Leave)か。キャンバスは出さない(プレイテスト 4)
     const stayed =
       you !== null && game.stay.some((p) => p.color === you.color && p.icon === you.icon);
     return (
@@ -83,7 +94,6 @@ export function GamePanel({
             </p>
           ) : null}
         </div>
-        {pad}
       </>
     );
   }
@@ -121,6 +131,7 @@ export function GamePanel({
           <span className="turn-bar__prompt">{`${LABELS.storyPrompt} ${game.prompt ?? ''}`}</span>
           <span className="turn-bar__panel">{panelTitle(game.round, game.rounds, storyLabel)}</span>
           {skip}
+          <span className="turn-bar__countdown">{countdown}</span>
         </div>
         {pad}
       </>
@@ -143,6 +154,7 @@ export function GamePanel({
           <span className="turn-bar__title">{LABELS.yourTurn}</span>
           <span>{detail}</span>
           {skip}
+          <span className="turn-bar__countdown">{countdown}</span>
         </div>
         {pad}
       </>
@@ -150,13 +162,12 @@ export function GamePanel({
   }
 
   if (role === 'answerer') {
-    // 答える人の下の画面は、キャンバスの代わりに入力欄だけにする(キーボードで画面が縮むため)
-    const isChain = game.mode === 'picture_chain';
+    // 答える人(whats_this の推測)の下の画面は、キャンバスの代わりに入力欄だけにする(キーボードで画面が縮むため)
     return (
       <div className="answer-panel">
+        <div className="answer-panel__countdown">{countdown}</div>
         <AnswerBar
-          caption={isChain ? ANSWER_BAR_LABELS.chainCaption : null}
-          placeholder={isChain ? ANSWER_BAR_LABELS.chainPlaceholder : ANSWER_BAR_LABELS.placeholder}
+          placeholder={ANSWER_BAR_LABELS.placeholder}
           error={answerError}
           onSubmit={(text) => onSendMessage({ type: 'comment_submit', roomId, text })}
         />
@@ -165,10 +176,11 @@ export function GamePanel({
     );
   }
   // しりとりでほかの人の番。reading は AI が読んでいる間(だれの番でもない)。
-  // drawing と naming は「<名札> is …」だけ(読みと Intent は、終わるまで誰にも見せない)
+  // drawing は「<名札> is drawing…」だけ(読みは、終わるまで誰にも見せない)
   if (game.mode === 'picture_chain' && (role === 'waiting' || role === 'spectator')) {
     return (
       <div className="status-panel">
+        <span className="status-panel__countdown">{countdown}</span>
         {game.step === 'reading' ? (
           <p className="status-panel__text">{LABELS.aiReading}</p>
         ) : (
@@ -176,7 +188,7 @@ export function GamePanel({
             {game.actors.map((p) => (
               <NameTag key={`${p.color}:${p.icon}`} identity={p} size={36} />
             ))}
-            <span>{game.step === 'naming' ? LABELS.isNaming : LABELS.isDrawing}</span>
+            <span>{LABELS.isDrawing}</span>
           </p>
         )}
         {skip}
@@ -187,6 +199,7 @@ export function GamePanel({
   if ((role === 'waiting' || role === 'spectator') && game.mode === 'story') {
     return (
       <div className="status-panel status-panel--story">
+        <span className="status-panel__countdown">{countdown}</span>
         {role === 'spectator' ? <p className="status-panel__text">{LABELS.watching}</p> : null}
         <p className="status-panel__text">{`${LABELS.storyPrompt} ${game.prompt ?? ''}`}</p>
         <p className="status-panel__drawing">
@@ -203,6 +216,7 @@ export function GamePanel({
   const voting = game.step === 'voting' && game.votes !== null;
   return (
     <div className="status-panel">
+      <span className="status-panel__countdown">{countdown}</span>
       <p className="status-panel__text">
         {game.step === 'judging'
           ? LABELS.judging

@@ -56,17 +56,15 @@ export type ModeState =
     }
   | {
       mode: 'picture_chain'; // チェーン v3(判断 30)
-      cursor: number; // 何番目の Turn か(0 から)。drawing / reading は今の Turn、naming は今 Intent を求める Turn。番の人は order[cursor % order.length]
-      step: 'drawing' | 'reading' | 'naming'; // drawing: 番の人が絵を描く / reading: AI が読んでいる / naming: 描いた人が Intent を送る
+      cursor: number; // 何番目の Turn か(0 から)。番の人は order[cursor % order.length]
+      step: 'drawing' | 'reading'; // drawing: 番の人が絵を描く / reading: AI が読んでいる。naming はプレイテスト 4 でやめた(保存された naming は migrateGame が finished にする)
       limit: number; // Turn の上限(start のときの人数から決めて、固定する)
-      left: PlayerKey[]; // 抜けた人(その人の Turn と Intent は飛ばす)
+      left: PlayerKey[]; // 抜けた人(その人の Turn は飛ばす)
       drawings: (string | null)[]; // Turn ごとの絵の drawingId。飛ばした Turn は null
       drawers: (PlayerKey | null)[]; // Turn ごとの、絵を描いた人。飛ばした Turn は null
       candidates: (string[] | null)[]; // Turn ごとの AI の候補(整形済み。多くて3つ)。読めなかった・飛ばした Turn は null。playing の間は誰にも送らない
       readings: (string | null)[]; // Turn ごとの Reading(つながった組み合わせの今の側の単語)。なければ null。playing の間は誰にも送らない
       linkedFrom: (string | null)[]; // Turn ごとの、つながった組み合わせの前の側の単語。つながりを使わなかった Turn は null
-      intents: (string | null)[]; // Turn ごとの Intent(描いたつもり)。まだ・飛ばしたものは null。playing の間は誰にも送らない
-      end: ChainEnd | null; // 描く部分が終わった理由。drawing と reading の間は null
     };
 /** picture_chain の描く部分が終わった理由と、その Turn(0 から)。left は、人が2人未満になったとき */
 export type ChainEnd = { reason: 'broken' | 'repeat' | 'limit' | 'left'; turn: number };
@@ -74,7 +72,7 @@ export type ChainEnd = { reason: 'broken' | 'repeat' | 'limit' | 'left'; turn: n
 export type ChainTurnResult = {
   drawingId: string | null; // 飛ばした Turn は null
   drawer: PlayerKey | null; // 絵を描いた人。飛ばした Turn と古い部屋は null
-  intent: string | null; // 描いた人が送った Intent。なければ null(古い部屋は、古い言葉)
+  intent: string | null; // 契約に残すだけ。プレイテスト 4 から常に null(Intent は送らない)
   reading: string | null; // その Turn の Reading。読めなかったとき、飛ばしたとき、古い部屋は null
   linkedFrom: string | null; // つながった組み合わせの前の側の単語。つながりを使わなかった Turn と古い部屋は null
   candidates: string[]; // AI の候補のすべて。読めなかった Turn と古い部屋は空

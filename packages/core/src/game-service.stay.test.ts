@@ -64,7 +64,7 @@ async function setup(mode: RoomMode, humans: number) {
 }
 type Env = Awaited<ReturnType<typeof setup>>;
 
-/** story を始め、45 秒ずつ待って、4コマを全部スキップして finished にする */
+/** story を始め、60 秒ずつ待って、4コマを全部スキップして finished にする */
 async function finishStory(env: Env) {
   await env.start();
   for (let i = 0; i < 4; i += 1) {
@@ -78,7 +78,7 @@ const gameStates = (messages: ServerMessage[]) =>
   messages.flatMap((m) => (m.type === 'game_state' ? [m.view] : []));
 
 describe('自動スキップ: サーバー側(Property 29)', () => {
-  it('45 秒たつ前の game_skip は、状態を変えず、エラーも送らない', async () => {
+  it('60 秒たつ前の game_skip は、状態を変えず、エラーも送らない', async () => {
     const env = await setup('story', 3);
     await env.start();
     env.ports.clear();
@@ -95,7 +95,7 @@ describe('自動スキップ: サーバー側(Property 29)', () => {
     env.ports.clear();
     await Promise.all([env.skip(1), env.skip(2), env.skip(3)]);
     expect(await env.game()).toMatchObject({ version: 2, cursor: 1 });
-    await env.skip(2); // 新しい場面は、まだ 45 秒たっていない
+    await env.skip(2); // 新しい場面は、まだ 60 秒たっていない
     expect(await env.game()).toMatchObject({ version: 2, cursor: 1 });
     expect(env.errorsOf()).toEqual([]);
     // 全員に、場面が進んだ game_state が1回ずつ届く
@@ -128,7 +128,7 @@ describe('自動スキップ: サーバー側(Property 29)', () => {
     expect(env.ports.sent).toEqual([]);
   });
 
-  it('picture_chain の naming でも、45 秒後の game_skip で次の Intent に進み、2通めは捨てられる', async () => {
+  it('picture_chain は、描く部分が終わったら finished で、naming には入らない', async () => {
     const env = await setup('picture_chain', 2);
     await env.start();
     for (let i = 0; i < 6; i += 1) {
@@ -142,15 +142,9 @@ describe('自動スキップ: サーバー側(Property 29)', () => {
       expect(gate.ok).toBe(true);
       if (gate.ok) await gate.publish(IMAGE);
     }
-    expect(await env.game()).toMatchObject({ step: 'naming', cursor: 0 });
-    env.clock.advance(SKIP_AFTER_MS);
-    env.ports.clear();
-    await Promise.all([env.skip(1), env.skip(2)]);
-    expect(await env.game()).toMatchObject({ step: 'naming', cursor: 1 });
-    expect(env.errorsOf()).toEqual([]);
+    expect(await env.game()).toMatchObject({ phase: 'finished', mode: 'picture_chain' });
   });
 });
-
 describe('もう1回(Stay): GameService(Property 31)', () => {
   it('1人目の Stay は finished のまま。View に Stay した人が入る。同じ人の2回目は何も送らない', async () => {
     const env = await setup('story', 3);

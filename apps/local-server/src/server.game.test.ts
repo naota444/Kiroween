@@ -1,4 +1,9 @@
-import { MockAiWordReader, createManualClock, type ServerMessage } from '@doodle-nearby/core';
+import {
+  MockAiWordReader,
+  SKIP_AFTER_MS,
+  createManualClock,
+  type ServerMessage,
+} from '@doodle-nearby/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { createLocalServer, type LocalServer } from './server.js';
@@ -147,11 +152,12 @@ describe('createLocalServer: 人2人で遊ぶゲーム', () => {
     expect(finished.view.prompt).toBe(playingA.view.prompt);
     expect(a.ofType('error').map((e) => e.code)).toEqual(['not_enough_players']);
 
-    // 終わったあとは、今までどおり: AI のコメントが届く
-    const comment = await a.waitFor('ai_comment');
-    expect(comment.text.length).toBeGreaterThan(0);
+    // 終わったあとも、AI のコメントは届かない(プレイテスト 4)
+    await sleep(300);
+    expect(a.ofType('ai_comment')).toEqual([]);
+    expect(b.ofType('ai_comment')).toEqual([]);
   });
-  it('2人が picture_chain(チェーン v3)を最後まで遊べる。ゲーム中は AI の読みも Intent もどの接続にも届かず、最後に result.chain が届く', async () => {
+  it('2人が picture_chain(チェーン v3)を最後まで遊べる。ゲーム中は AI の読みがどの接続にも届かず、描き終わるとすぐ result.chain が届く(Intent はない)', async () => {
     // 乱数 0 で、順番の並べ替えとボットの待ちを決める。モードは enabledModes で picture_chain に固定する
     vi.spyOn(Math, 'random').mockReturnValue(0);
     const clock = createManualClock(Date.now());
@@ -185,10 +191,9 @@ describe('createLocalServer: 人2人で遊ぶゲーム', () => {
     ];
     const moverAt = (i: number) =>
       players.find((p) => sameIdentity(p.you, playing.view.order[i % 2] as Identity));
-    const intents = ['i0', 'i1', 'i2', 'i3', 'i4', 'i5'];
     const leaked = (): boolean => {
       const all = JSON.stringify([...a.messages, ...b.messages]);
-      return [...readings, ...intents].some((w) => all.includes(`"${w}"`));
+      return readings.some((w) => all.includes(`"${w}"`));
     };
     // 絵だけを描く。AI の読みが終わるまで、次の人は待つ
     for (let i = 0; i < readings.length; i += 1) {
@@ -201,18 +206,11 @@ describe('createLocalServer: 人2人で遊ぶゲーム', () => {
         }),
       );
       await a.waitFor('drawing_added', (m) => m.seq === i + 1);
-      const next = i < readings.length - 1 ? 'drawing' : 'naming';
-      await a.waitFor('game_state', (m) => m.view.step === next && m.view.panels.length === i + 1);
-      expect(leaked()).toBe(false);
-    }
-    // 描いた人が、Turn の順に Intent を送る
-    for (const [i, intent] of intents.entries()) {
-      clock.advance(2_100); // 同じ接続の連投制限(2 秒)をこえる
-      moverAt(i)?.socket.send(
-        JSON.stringify({ type: 'comment_submit', roomId: created.roomId, text: intent }),
-      );
-      if (i < intents.length - 1) {
-        await a.waitFor('game_state', (m) => m.view.step === 'naming' && m.view.round === i + 2);
+      if (i < readings.length - 1) {
+        await a.waitFor(
+          'game_state',
+          (m) => m.view.step === 'drawing' && m.view.panels.length === i + 1,
+        );
         expect(leaked()).toBe(false);
       }
     }
@@ -223,11 +221,16 @@ describe('createLocalServer: 人2人で遊ぶゲーム', () => {
       expect(chain?.end).toEqual({ reason: 'limit', turn: 5 });
       expect(chain?.unread).toBe(0);
       expect(chain?.turns.map((t) => t.reading)).toEqual(readings);
-      expect(chain?.turns.map((t) => t.intent)).toEqual(intents);
+      expect(chain?.turns.map((t) => t.intent)).toEqual([null, null, null, null, null, null]);
       expect(chain?.turns.map((t) => t.linked)).toEqual([null, true, true, true, true, true]);
     }
     expect(a.ofType('comment_added')).toEqual([]);
     expect(a.ofType('error')).toEqual([]);
+    // 描き終わったあとも、文字は求めない(comment_submit は断られる)
+    clock.advance(2_100);
+    first.send(JSON.stringify({ type: 'comment_submit', roomId: created.roomId, text: 'i0' }));
+    const refused = await a.waitFor('error');
+    expect(refused.code).toBe('wrong_phase');
   });
 
   it('部屋の流れ: 放置は自動スキップで進み(重複はエラーなし)、ゲーム中は入れず、Stay で lobby に戻って、もう1回遊べる', async () => {
@@ -259,7 +262,7 @@ describe('createLocalServer: 人2人で遊ぶゲーム', () => {
     expect(refused.message).toBe('A game is in progress. You can join when it ends.');
     expect(c.ofType('room_joined')).toEqual([]);
 
-    // 45 秒たつ前の game_skip は、何も返さない。たったあと、2人が同時に送っても、1コマだけ進む
+    // 60 秒たつ前の game_skip は、何も返さない。たったあと、2人が同時に送っても、1コマだけ進む
     const skipBoth = () => {
       for (const socket of [first, second]) {
         socket.send(JSON.stringify({ type: 'game_skip', roomId: created.roomId }));
@@ -268,17 +271,17 @@ describe('createLocalServer: 人2人で遊ぶゲーム', () => {
     skipBoth();
     await sleep(150);
     expect(a.ofType('game_state').at(-1)?.view).toMatchObject({ phase: 'playing', round: 1 });
-    clock.advance(45_000);
+    clock.advance(SKIP_AFTER_MS);
     skipBoth();
     await a.waitFor('game_state', (m) => m.view.round === 2);
     await sleep(150);
     expect(a.ofType('game_state').filter((m) => m.view.round === 2)).toHaveLength(1);
     for (let round = 3; round <= 4; round += 1) {
-      clock.advance(45_000);
+      clock.advance(SKIP_AFTER_MS);
       skipBoth();
       await a.waitFor('game_state', (m) => m.view.round === round);
     }
-    clock.advance(45_000);
+    clock.advance(SKIP_AFTER_MS);
     skipBoth();
     await a.waitFor('game_state', (m) => m.view.phase === 'finished');
     await sleep(150);

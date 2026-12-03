@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { DEFAULT_MOCK_COMMENTS, MAX_MESSAGE_BYTES, type ServerMessage } from '@doodle-nearby/core';
+import { MAX_MESSAGE_BYTES, type ServerMessage } from '@doodle-nearby/core';
 import { BOT_DRAWINGS } from '@doodle-nearby/core/bot-drawings';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
@@ -132,7 +132,7 @@ const sameIdentity = (a: Identity, b: Identity): boolean =>
   a.color === b.color && a.icon === b.icon;
 
 describe('createLocalServer without the bot (default, playtest 1)', () => {
-  it('adds no bot to a new room, and still sends ai_comment after a drawing', async () => {
+  it('adds no bot to a new room, and sends no ai_comment after a drawing (playtest 4)', async () => {
     server = await createLocalServer({ port: 0, host: '127.0.0.1' });
     const socket = await connect(server.port);
     const inbox = collect(socket);
@@ -149,12 +149,11 @@ describe('createLocalServer without the bot (default, playtest 1)', () => {
       }),
     );
     await inbox.waitFor('drawing_added', (m) => sameIdentity(m.sender, joined.you));
-    const comment = await inbox.waitFor('ai_comment');
-    expect(DEFAULT_MOCK_COMMENTS).toContain(comment.text);
-    // ボットの返信(1〜5 秒後)を待たない代わりに、少し待って、ボットの参加も絵もないことを確かめる
+    // 少し待って、AI のコメントも、ボットの参加も絵もないことを確かめる
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(inbox.messages.filter((m) => m.type === 'participant_joined')).toEqual([]);
     expect(inbox.messages.filter((m) => m.type === 'drawing_added')).toHaveLength(1);
+    expect(inbox.messages.filter((m) => m.type === 'ai_comment')).toEqual([]);
   });
 });
 
@@ -175,7 +174,7 @@ describe('createLocalServer with the bot', () => {
     expect(inbox.messages.filter((m) => m.type === 'participant_joined')).toHaveLength(1);
   });
 
-  it('after a drawing, sends ai_comment and then a drawing from the bot', async () => {
+  it('after a drawing, the bot replies with a drawing, and no ai_comment is sent (playtest 4)', async () => {
     botReplyInOneSecond();
     server = await createLocalServer({ port: 0, host: '127.0.0.1', botJoinsRooms: true });
     const socket = await connect(server.port);
@@ -195,20 +194,17 @@ describe('createLocalServer with the bot', () => {
     // 自分の絵が先に配られ、そのあとにコメントが届く
     const mine = await inbox.waitFor('drawing_added', (m) => sameIdentity(m.sender, joined.you));
     expect(mine.imageData).toBe(TINY_PNG);
-    const comment = await inbox.waitFor('ai_comment');
-    expect(DEFAULT_MOCK_COMMENTS).toContain(comment.text);
-    expect(inbox.messages.indexOf(comment)).toBeGreaterThan(inbox.messages.indexOf(mine));
     // 1〜5 秒あとに、ボットが事前の絵を1枚返す
     const reply = await inbox.waitFor('drawing_added', (m) => sameIdentity(m.sender, bot));
     expect(BOT_DRAWINGS.map((d) => d.imageData)).toContain(reply.imageData);
     expect(reply.seq).toBe(2);
-    // コメントは1回だけ(20 秒の間隔があるので、ボットの絵の分は出ない)
+    // AI 司会者は渡していないので、コメントはない
     await new Promise((resolve) => setTimeout(resolve, 150));
-    expect(inbox.messages.filter((m) => m.type === 'ai_comment')).toHaveLength(1);
+    expect(inbox.messages.filter((m) => m.type === 'ai_comment')).toEqual([]);
     expect(inbox.messages.filter((m) => m.type === 'error')).toEqual([]);
   });
 
-  it('uses the mock host whatever AI_MODE says, and does not read it', async () => {
+  it('sends no ai_comment whatever AI_MODE says, and does not read it', async () => {
     vi.stubEnv('AI_MODE', 'bedrock');
     vi.stubEnv('AI_DAILY_CAP', '0');
     botReplyInOneSecond();
@@ -226,9 +222,9 @@ describe('createLocalServer with the bot', () => {
         imageKey: null,
       }),
     );
-    // 日次の上限が 0 の設定は読まれないので、コメントは固定の仮コメントのまま
-    const comment = await inbox.waitFor('ai_comment');
-    expect(DEFAULT_MOCK_COMMENTS).toContain(comment.text);
+    await inbox.waitFor('drawing_added');
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(inbox.messages.filter((m) => m.type === 'ai_comment')).toEqual([]);
     const source = readFileSync(new URL('./server.ts', import.meta.url), 'utf8');
     expect(source).not.toMatch(/process\.env|@aws-sdk|bedrock-ai-host/);
   });
@@ -266,7 +262,7 @@ describe('createLocalServer with the bot', () => {
         imageKey: null,
       }),
     );
-    await inbox.waitFor('ai_comment');
+    await inbox.waitFor('drawing_added');
     await expect(server.close()).resolves.toBeUndefined(); // 保留中のタイマーが、終了を邪魔しない
     server = undefined;
   });

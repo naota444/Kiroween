@@ -28,8 +28,10 @@ export function roleOf(view: GameView | null, you: ParticipantIdentity | null): 
     case 'voting':
       return 'voter';
     case 'guessing':
-    case 'naming':
       return 'answerer';
+    case 'naming':
+      // naming はプレイテスト 4 でやめた。古い View が届いても、何もさせない
+      return 'waiting';
     default:
       return 'drawer';
   }

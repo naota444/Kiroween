@@ -108,7 +108,6 @@ export function App() {
         you={state.room.you}
         participants={state.room.participants}
         drawings={state.room.drawings}
-        comment={state.room.comment}
         comments={state.room.comments}
         secret={state.room.secret}
         answerError={state.room.answerError}

@@ -16,7 +16,6 @@ import {
 import { BOT_DRAWINGS } from '@doodle-nearby/core/bot-drawings';
 import { createBedrockClient } from './ai/create-bedrock-client.js';
 import type { BedrockClientLike } from './ai/bedrock-ai-host.js';
-import { selectAiHost } from './ai/select-ai-host.js';
 import { selectAiJudge } from './ai/select-ai-judge.js';
 import { selectAiWordReader } from './ai/select-ai-word-reader.js';
 import { DynamoDbConnectionStore } from './connection-store.js';
@@ -52,12 +51,11 @@ const sender: ConnectionSender = (endpoint) => {
 };
 
 const log = (line: string): void => console.log(line);
-// AI 司会者は、モジュールのスコープで1回だけ作る(ウォームな実行環境の間は使い回す)。
-// AI_MODE が bedrock のときだけ Bedrock のクライアントを作る。未設定・不正な値は MockAiHost
-// AI 審査員(描いて投票の同点)も、同じ Bedrock のクライアントを使い回す(クライアントは最初に必要になったとき1回だけ作る)。
+// AI は2つ: AI 審査員(描いて投票の同点)と、しりとりの読み取り。モジュールのスコープで1回だけ作る。
+// AI_MODE が bedrock のときだけ Bedrock を使い、2つで同じクライアントを使い回す(最初に必要になったとき1回だけ作る)。
+// AI 司会者のコメントは、プレイテスト 4 でやめた(渡さないので、呼ばれない。room-modes の要件 19)
 let bedrockClient: BedrockClientLike | undefined;
 const sharedClient = (): BedrockClientLike => (bedrockClient ??= createBedrockClient());
-const aiHost = selectAiHost(process.env, { createClient: sharedClient, log });
 const aiJudge = selectAiJudge(process.env, { getClient: sharedClient, log });
 const aiWordReader = selectAiWordReader(process.env, { getClient: sharedClient, log });
 const aiLimits = {
@@ -71,7 +69,6 @@ export const handler = createWsHandler({
   orderRooms: orderRoomSummaries,
   clock: systemClock,
   log,
-  aiHost,
   aiJudge,
   aiWordReader,
   preparedDrawings: BOT_DRAWINGS,

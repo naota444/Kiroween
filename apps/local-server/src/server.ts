@@ -3,7 +3,6 @@ import type { AddressInfo } from 'node:net';
 import {
   MAX_MESSAGE_BYTES,
   MemoryRoomStore,
-  MockAiHost,
   MockAiJudge,
   MockAiWordReader,
   SWEEP_INTERVAL_MS,
@@ -85,12 +84,11 @@ export async function createLocalServer(options: LocalServerOptions): Promise<Lo
   };
 
   // RoomService と BotService は、このファクトリだけで作る(bot: 宛の送信を捨てるポートを、両方に渡す)。
-  // AI 司会者は常に固定の仮コメント(MockAiHost)。AI_MODE などの環境変数は読まない。ローカルで Bedrock を呼ばないため
+  // AI 司会者は渡さない(プレイテスト 4。コメントはしない)。AI_MODE などの環境変数は読まない。ローカルで Bedrock を呼ばないため
   const { roomService: service, botService } = createBotRoomServices({
     store: new MemoryRoomStore(),
     orderRooms: orderRoomSummaries,
     clock,
-    aiHost: new MockAiHost(),
     // 同点の審査も固定のモック(ローカルで Bedrock を呼ばない)
     aiJudge: new MockAiJudge(),
     aiWordReader: options.aiWordReader ?? new MockAiWordReader(),

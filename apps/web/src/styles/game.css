@@ -365,26 +365,17 @@
   overflow-y: auto;
   border-bottom: 2px solid var(--lcd-ink);
 }
-/* 結果の画面の共通の枠(ResultLayout。プレイテスト 2): 要約は上に固定し、中身はスクロールする */
+/* 結果の画面の共通の枠(ResultLayout)。要約と中身を順に並べるだけ。
+   スクロールは、上の画面の room-screen__scroll が、バナーとまとめて行う(プレイテスト 4、判断 40) */
 .result-layout {
-  flex: 1;
-  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 .result-layout__summary {
-  flex-shrink: 0;
-  max-height: 50%;
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 6px;
-}
-.result-layout__body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
 }
 .enlarged__footer {
   flex-shrink: 0;
@@ -460,13 +451,7 @@
 }
 
 /* Turn のカード: 描いたつもり(Intent)、AI の読み、つながり */
-.chain-result__intent {
-  margin: 0;
-  font-size: 16px;
-  overflow-wrap: anywhere;
-}
 
-.chain-result__intent--none,
 .chain-result__ai--none {
   opacity: 0.6;
   font-style: italic;

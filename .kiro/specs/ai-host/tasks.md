@@ -2,6 +2,9 @@
 
 ## Overview
 
+
+> **プレイテスト 4 の変更(room-modes の要件 19)**: AI 司会者のコメントを、どの場面でも止めた。local-server と Lambda は `BotService` に `aiHost` を渡さず、AI 司会者は呼ばれない(`ai_comment` を送らない、Ai_Slot も取らない)。画面もコメントを出さない。遊んでみて、AI の一言を待ってしまい、人どうしで話さなかったため。この Spec の要件 3、4(部屋ごとの間隔)、9 と、`AiHost`、`MockAiHost`、`BedrockAiHost` のコードとテストは、記録として残す(消さない)。1日の上限(要件 8)は、room-modes の AI 審査員と AI_Reader が使う。
+
 審査員が1人・1台でも試せるように、ボット参加者と AI 司会者(Amazon Bedrock `amazon.nova-lite-v1:0`)を足す。新しく書くのは、`packages/core` のボットの判断ロジック(`BotService`、`createBotRoomServices`、`guardBotPorts`)、AI 呼び出しの制限(`claimAiSlot`、`ai-limits`、`isAcceptableForAi`)、`AiHost` の interface と `MockAiHost`、`BedrockAiHost`(`backend/lambdas`)、事前の絵のサブパス `@doodle-nearby/core/bot-drawings`、`local-server` と Lambda ハンドラーの薄い変更、CDK の IAM・環境変数・バンドルの変更である。`RoomService`、既存のメッセージ型、`RoomStore` の既存メソッドの意味は変えない。`ai_comment` は既存のメッセージをそのまま使う。
 
 CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態を保つ。Windows では `npm` を `npm.cmd` で呼ぶ。

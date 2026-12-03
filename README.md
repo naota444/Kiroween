@@ -13,13 +13,13 @@ The idea is a revival of an old one: the hand-drawn chat of handheld game consol
 - The screen has two parts, like a folding console. The **upper screen** shows what everyone drew. The **lower screen** is your drawing pad.
 - Nearby rooms are found from a coarse location (about 1 km). If you do not share your location, you can use a 4-digit room code.
 - Someone presses **Start** and the app picks one of four games at random.
-- An AI host writes a short, friendly comment about the drawings. Two other AI roles help inside the games (see [AI](#ai)).
+- Two AI roles help inside the games: a judge for tied votes and a reader for "Picture chain" (see [AI](#ai)).
 
 ## Try it
 
 Public URL (free to use): **https://d329xriydisdnk.cloudfront.net**
 
-- **With one device:** create a room, draw something and press **Send**. The AI host writes a comment about your drawing. A game needs two or more people, so **Start** cannot be pressed with one person.
+- **With one device:** create a room, draw something and press **Send**. Your drawing appears on the upper screen. A game needs two or more people, so **Start** cannot be pressed with one person. The AI works only inside the games.
 - **With the games:** open the URL in **two browser tabs** (or on two devices), create a room in one and join it with its 4-digit code in the other. Use **three** tabs or devices to also get "What's this?".
 - Use a phone upright, or a PC browser (the app appears as a portrait-shaped screen in the middle of the window).
 
@@ -29,43 +29,43 @@ The step-by-step guide for judges is in [`docs/judges.md`](docs/judges.md).
 
 When someone presses **Start**, one of these is chosen at random (for the people in the room at that moment).
 
-| Game              | How it is played                                                                                                                                                                                                                                                                                                                                                                                            |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Theme contest** | Everyone draws the same theme, then everyone votes for the best drawing (your own included). If the vote ties, an AI judge picks one of the tied drawings.                                                                                                                                                                                                                                                  |
-| **What's this?**  | Needs 3 or more people. One player secretly gets a word and draws it. The others type guesses (up to 20 characters) that float across the picture and stay in a list. The first correct guess wins the round; the guesser and the drawer each get a point.                                                                                                                                                  |
-| **Story**         | One well-known folk tale or fairy tale (for example "The Three Little Pigs") is shown. Players draw one panel each, in turn, labeled Beginning, Middle, Twist and Ending.                                                                                                                                                                                                                                   |
-| **Picture chain** | You only draw. After each drawing an AI reads it as an English word. The next player must draw something whose word starts with the last letter of the word before. The chain ends when a drawing does not fit, repeats an earlier word, or the turn limit is reached. Afterwards each player tells what they meant to draw, and the result shows the drawings, what the AI saw, and where the chain broke. |
+| Game              | How it is played                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Theme contest** | Everyone draws the same theme, then everyone votes for the best drawing (your own included). If the vote ties, an AI judge picks one of the tied drawings.                                                                                                                                                                                                                                                                                                                     |
+| **What's this?**  | Needs 3 or more people. One player secretly gets a word and draws it. The others type guesses (up to 20 characters) that float across the picture and stay in a list. The first correct guess wins the round; the guesser and the drawer each get a point.                                                                                                                                                                                                                     |
+| **Story**         | One well-known folk tale or fairy tale (for example "The Three Little Pigs") is shown. Players draw one panel each, in turn, labeled Beginning, Middle, Twist and Ending.                                                                                                                                                                                                                                                                                                      |
+| **Picture chain** | You only draw. After each drawing an AI reads it as an English word. The next player must draw something whose word starts with the last letter of the word before. The chain ends when a drawing does not fit, repeats an earlier word, or the turn limit is reached. Nobody types anything. The result appears right away: each drawing with its player's name, what the AI saw ("?" if it was not read), the link between the words (for example `cat → tiger`) and ✓ or ✗. |
 
 Games work with two players, except "What's this?" (three or more).
 
 ## AI
 
-All AI calls use Amazon Bedrock (model `amazon.nova-lite-v1:0`) and are behind interfaces, so a fixed mock runs locally and in tests. There are three roles:
+All AI calls use Amazon Bedrock (model `amazon.nova-lite-v1:0`) and are behind interfaces, so a fixed mock runs locally and in tests. There are two roles:
 
-| Role          | When it runs                                                          | What it does                                                       |
-| ------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| **AI host**   | When someone draws in the lobby or after a game (never during a game) | Writes one short comment in easy English                           |
-| **AI judge**  | When a vote in "Theme contest" ties                                   | Picks one of the tied drawings and gives a one-line reason         |
-| **AI reader** | After each drawing in "Picture chain"                                 | Reads the drawing as up to three English words, to check the chain |
+| Role          | When it runs                          | What it does                                                       |
+| ------------- | ------------------------------------- | ------------------------------------------------------------------ |
+| **AI judge**  | When a vote in "Theme contest" ties   | Picks one of the tied drawings and gives a one-line reason         |
+| **AI reader** | After each drawing in "Picture chain" | Reads the drawing as up to three English words, to check the chain |
 
 Limits that keep the cost fixed:
 
-- The AI host is called at most once every **20 seconds** per room.
-- All three roles share one daily limit of **2,000 calls** (all rooms together, per UTC day).
-- A call that takes too long is dropped: **4 seconds** for the host, **8 seconds** for the judge and the reader. Nothing is retried.
-- If the AI fails or the limit is reached, the game goes on without it: no comment, a tie stands, or the drawing counts as fitting the chain.
+- Both roles share one daily limit of **2,000 calls** (all rooms together, per UTC day).
+- A call that takes more than **8 seconds** is dropped. Nothing is retried.
+- If the AI fails or the limit is reached, the game goes on without it: a tie stands, or the drawing counts as fitting the chain.
 - Each AI call gets only the drawing (and, for the judge, the theme). Names, votes and earlier words are never sent.
 
 ## Room flow
 
 - **Start:** one of the four games is chosen at random. Two or more people are needed.
-- **Nobody has to press Skip:** if a step takes more than 45 seconds, the players' screens send the skip by themselves, and the game moves on. A Skip button shows up only if that does not work.
+- **Nobody has to press Skip:** if a step takes more than 60 seconds, the players' screens send the skip by themselves, and the game moves on. A Skip button shows up only if that does not work.
+- **Time left:** every player sees the time left in the step (for example `0:42`). It turns red at 10 seconds.
+- **A late drawing is not lost:** about 2 seconds before time is up, the drawer's screen sends the drawing in progress, as if **Send** were pressed. A blank pad sends nothing.
 - **No joining during a game:** while a game is being played, a new person cannot join, by code or from the room list (the list marks the room "In game"). A person whose connection drops during a game cannot return to that game, and can join again when it ends.
-- **After a game:** the result screen shows **Stay** and **Leave**. When two people choose Stay (or everyone left in the room did), the room goes back to the lobby and the next Start picks a game again. Playing again does not extend the room's life.
+- **After a game:** the result is one scroll under the room header, and the lower screen shows only **Stay** and **Leave**. When two people choose Stay (or everyone left in the room did), the room goes back to the lobby and the next Start picks a game again. Playing again does not extend the room's life.
 
 ## Privacy
 
-- No account, no login, no text chat (text is used only for guesses in "What's this?" and for "what I meant to draw" in "Picture chain": 20 characters at most, checked against a block list, shown as plain text and not logged).
+- No account, no login, no text chat (text is used only for guesses in "What's this?": 20 characters at most, checked against a block list, shown as plain text and not logged).
 - Only a coarse area (about 1 km) is sent to the server. Your exact position never leaves your device.
 - Rooms and drawings are deleted automatically about **3 hours** after the room is created.
 - No sound and no camera.

@@ -20,6 +20,7 @@ import {
   type ConnectionState,
   type RoomList,
   type ServerMessage,
+  SKIP_AFTER_MS,
 } from '@doodle-nearby/core';
 import fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
@@ -121,6 +122,8 @@ function setup(
     delayMs?: number;
     aiLimits?: AiSlotLimits;
     aiHost?: FakeAiHost;
+    /** true なら、AI 司会者を渡さない(プレイテスト 4 の本番と同じ)。aiHost は呼ばれたかの確認だけに使う */
+    noAiHost?: boolean;
     /** 描いて投票の同点を決める AI 審査員(省略すると MockAiJudge) */
     aiJudge?: AiJudge;
     random?: () => number;
@@ -150,7 +153,7 @@ function setup(
     clock,
     newId: () => `id-${(n += 1)}`,
     log: (l) => logs.push(l),
-    aiHost,
+    ...(options.noAiHost ? {} : { aiHost }),
     ...(options.aiJudge ? { aiJudge: options.aiJudge } : {}),
     ...(options.random ? { random: options.random } : {}),
     ...(options.aiWordReader ? { aiWordReader: options.aiWordReader } : {}),
@@ -591,7 +594,7 @@ describe('createWsHandler with the AI judge', () => {
   });
 });
 describe('createWsHandler with the AI word reader (picture_chain)', () => {
-  it('reads each drawing inside drawing_submit, hides the readings while playing, and ends on a broken link', async () => {
+  it('reads each drawing inside drawing_submit, hides the readings while playing, and finishes at once on a broken link', async () => {
     const reads: string[] = [];
     const answers = [['apple'], ['dog']]; // apple の e から、dog はつながらない
     const aiWordReader: AiWordReader = {
@@ -615,30 +618,25 @@ describe('createWsHandler with the AI word reader (picture_chain)', () => {
       const g = await game();
       const room = await t.store.getRoomById(roomId);
       if (g?.phase !== 'playing' || g.mode !== 'picture_chain') throw new Error('not chain');
-      const key =
-        (g.step === 'naming' ? g.drawers[g.cursor] : g.order[g.cursor % g.order.length]) ?? '';
+      const key = g.order[g.cursor % g.order.length] ?? '';
       return room?.participants.find((p) => `${p.identity.color}:${p.identity.icon}` === key)
         ?.connectionId as string;
     };
-    for (let i = 0; i < 2; i += 1) {
-      await t.send(await actorId(), {
+    const drawOnce = async () =>
+      t.send(await actorId(), {
         type: 'drawing_submit',
         roomId,
         imageData: PNG,
         imageKey: null,
       });
-    }
-    expect(reads).toEqual([PNG, PNG]);
-    const naming = await game();
-    expect(naming).toMatchObject({ step: 'naming', end: { reason: 'broken', turn: 1 } });
+    await drawOnce();
     // playing の間は、読みがどのメッセージにもない
     expect(JSON.stringify([...t.fake.to('conn-aaaa'), ...t.fake.to('conn-bbbb')])).not.toContain(
       '"apple"',
     );
-    for (const intent of ['an apple', 'a dog']) {
-      t.clock.advance(2_100);
-      await t.send(await actorId(), { type: 'comment_submit', roomId, text: intent });
-    }
+    await drawOnce();
+    expect(reads).toEqual([PNG, PNG]);
+    // 描く部分が終わったら、すぐ finished(プレイテスト 4。Intent は求めない)
     const done = await game();
     expect(done).toMatchObject({
       phase: 'finished',
@@ -646,13 +644,52 @@ describe('createWsHandler with the AI word reader (picture_chain)', () => {
         chain: {
           end: { reason: 'broken', turn: 1 },
           turns: [
-            { reading: 'apple', intent: 'an apple' },
-            { reading: 'dog', intent: 'a dog', linked: false },
+            { reading: 'apple', intent: null },
+            { reading: 'dog', intent: null, linked: false },
           ],
         },
       },
     });
+    // 文字は求めないので、comment_submit は断られる
+    t.clock.advance(2_100);
+    await t.send('conn-aaaa', { type: 'comment_submit', roomId, text: 'an apple' });
+    const errors = t.fake.to('conn-aaaa').flatMap((m) => (m.type === 'error' ? [m.code] : []));
+    expect(errors).toEqual(['wrong_phase']);
     expect(t.fake.to('conn-bbbb').filter((m) => m.type === 'ai_comment')).toHaveLength(0);
+  });
+});
+describe('createWsHandler without the AI host (playtest 4, the production wiring)', () => {
+  it('never calls the AI host and sends no ai_comment: in the lobby, during a game, after it, and in a room without a game', async () => {
+    const t = setup({ noAiHost: true, enabledModes: ['story'] });
+    const claims: number[] = [];
+    const original = t.store.claimAiSlot.bind(t.store);
+    t.store.claimAiSlot = async (...args) => {
+      claims.push(1);
+      return original(...args);
+    };
+    await t.connect('conn-aaaa');
+    await t.send('conn-aaaa', { type: 'create_room', geohash: null });
+    const roomId = t.connections.states.get('conn-aaaa')?.roomId ?? '';
+    await t.connect('conn-bbbb');
+    await t.send('conn-bbbb', { type: 'join_by_code', roomCode: await roomCodeOf(t, 'conn-aaaa') });
+    // lobby
+    await t.send('conn-aaaa', { type: 'drawing_submit', roomId, imageData: PNG, imageKey: null });
+    // playing: skip the four panels
+    await t.send('conn-aaaa', { type: 'game_start', roomId });
+    for (let i = 0; i < 4; i += 1) {
+      t.clock.advance(SKIP_AFTER_MS);
+      await t.send('conn-aaaa', { type: 'game_skip', roomId });
+    }
+    expect((await t.store.getRoomById(roomId))?.game?.phase).toBe('finished');
+    // finished
+    t.clock.advance(SKIP_AFTER_MS);
+    await t.send('conn-bbbb', { type: 'drawing_submit', roomId, imageData: PNG, imageKey: null });
+    expect(t.aiHost.calls).toHaveLength(0);
+    expect(claims).toEqual([]);
+    for (const id of ['conn-aaaa', 'conn-bbbb']) {
+      expect(t.fake.to(id).filter((m) => m.type === 'ai_comment')).toEqual([]);
+      expect(t.fake.to(id).filter((m) => m.type === 'drawing_added')).toHaveLength(2);
+    }
   });
 });
 describe('createWsHandler: the room flow (auto skip, no joining during a game, Stay)', () => {
@@ -682,7 +719,7 @@ describe('createWsHandler: the room flow (auto skip, no joining during a game, S
     // an early game_skip and a repeated one do nothing and say nothing
     t.fake.sent.length = 0;
     await t.send('conn-bbbb', { type: 'game_skip', roomId });
-    t.clock.advance(45_000);
+    t.clock.advance(SKIP_AFTER_MS);
     await Promise.all([
       t.send('conn-aaaa', { type: 'game_skip', roomId }),
       t.send('conn-bbbb', { type: 'game_skip', roomId }),
@@ -692,7 +729,7 @@ describe('createWsHandler: the room flow (auto skip, no joining during a game, S
 
     // finish the story by skipping, then Stay twice
     for (let i = 0; i < 3; i += 1) {
-      t.clock.advance(45_000);
+      t.clock.advance(SKIP_AFTER_MS);
       await t.send('conn-aaaa', { type: 'game_skip', roomId });
     }
     expect(await game()).toMatchObject({ phase: 'finished' });
