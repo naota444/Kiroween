@@ -705,7 +705,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - 判断 48。絵と背景は、今までどおりタッチを受けない
     - テスト: CSS の静的な確認(`.enlarged__footer` に `pointer-events: auto`、`.enlarged` は `none` のまま)
     - _Requirements: 10.11、14.18_
-  - [ ] 13.4 文書
+  - [x] 13.4 文書
     - 触るファイル: `docs/judges.md`(What's this? の説明に、待つ間は上の画面が1つのスクロールになることを1文)、`docs/how-we-used-kiro.md`(段階 13 の行を別に足す。Dec 3、PR #70。数字を PR #69 の後の `main` に合わせて数え直す。スペックの表)
     - 数字は、コマンドで数え直し、報告にコマンドを書く
     - 完了の確認: `npm.cmd run lint`(Prettier)

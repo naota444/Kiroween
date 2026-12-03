@@ -12,7 +12,7 @@ We built the app spec by spec. Each spec has `requirements.md`, `design.md` and 
 | `local-prototype` | The web app (two screens, drawing pad, room list), the room logic in `packages/core`, and the local WebSocket server                                            | 14           | 7                     | 28                     | 58             |
 | `aws-deploy`      | DynamoDB room store, Lambda handler, three CDK stacks, smoke test, deploy and judge documents                                                                   | 12           | 11                    | 6                      | 28             |
 | `ai-host`         | The Bedrock AI host (no longer used since play-test 4), the bot participant, daily and per-room limits for AI calls                                             | 9            | 21                    | 12                     | 29             |
-| `room-modes`      | The mini-games, the lobby and Start flow, text limits, secret handling, the AI judge and reader, the room flow, and deleting a room when the last person leaves | 20           | 46 (numbered 1 to 47) | 35                     | 94             |
+| `room-modes`      | The mini-games, the lobby and Start flow, text limits, secret handling, the AI judge and reader, the room flow, and deleting a room when the last person leaves | 20           | 47 (numbered 1 to 48) | 36                     | 99             |
 
 How the specs were used:
 
@@ -41,6 +41,7 @@ After the first version worked, we played it with real people, in two tabs and o
 | Dec 3       | **Play-test 3.** A stuck game waited until someone pressed Skip; new people could join a game in progress; a room could be played only once                                                                                                                                         | The screens skip by themselves after 45 seconds (60 since play-test 4) (the server still has no timer), nobody can join during a game, and Stay or Leave brings the room back to the lobby (decisions 36 to 39, properties 29 to 31, stage 10 with 9 tasks)                                                                                                                                                        | PR #65         |
 | Dec 3       | **Play-test 4.** With a fixed summary, the result drawings were small on phones; people waited for the AI host's comment instead of talking to each other; typing what you meant at the end of "Picture chain" stopped the talk; 45 seconds was often too short to finish a drawing | The result scrolls as one page and the lower screen shows only Stay and Leave; the AI host is no longer called (the judge and the reader stay); "Picture chain" asks for no typing and shows the result at once; 60 seconds per step, a countdown on every screen, and the drawing in progress is sent 2 seconds before time is up (decisions 40 to 45, properties 32 to 35, stage 11 with 9 tasks)                | PR #68         |
 | Dec 3       | **After play-test 4.** In "Story", the drawer's band grew to four lines with the time left, and the canvas shrank to 177 px; with many rooms, the room code keypad opened far down the screen; a room that everyone had left stayed in the nearby list for about 3 hours            | The drawer's band is one line in every mode (an addition to decision 45); Join with room code and its keypad are above the room list (decision 46); a room is deleted as soon as the last person leaves, by a conditional delete that never removes a room with people in it, with the DynamoDB TTL kept as the fallback (decision 47, stage 12 with 6 tasks; `local-prototype` and `aws-deploy` were changed too) | PR #69         |
+| Dec 3       | **Waiting screen ("What's this?" play-test).** While waiting for the guesses of others, the answer list could not be scrolled; while someone else drew, the "Waiting" panel took half the screen and the answers of the last round were hard to read                                | The bottom screen of a player who only waits (or watches) is one status line, and the upper screen scrolls as one page; the answer list in the enlarged drawing takes touches again (it had inherited `pointer-events: none` from the enlarged view, found with a headless browser check) (decision 48, property 36, stage 13 with 5 tasks)                                                                        | PR #70         |
 
 Two details show why fixing the spec first mattered:
 
@@ -85,11 +86,11 @@ The specs, steering files, hooks, application code and tests were all made in Ki
 
 ## Numbers
 
-Counted from the repository on `main` after pull request #68, and from the specs and a full test run of the branch `room-modes/story-canvas` (stage 12).
+Counted from the repository on `main` after pull request #69, and from the specs and a full test run of the branch `room-modes/waiting-screen` (stage 13).
 
 - 5 specs, 7 steering files, 4 hooks.
-- 356 commits on `main`, merged through 68 pull requests (from November 12 to December 3, on 14 different days). Of the commits, 279 are not merge commits.
-- On `main`, 55 commits have a title starting with `Spec` (spec fixes made on their own), and 191 have a title starting with `Task <number>` (one per task).
-- 235 numbered tasks, 63 requirements and 88 correctness properties in the five specs.
+- 365 commits on `main`, merged through 69 pull requests (from November 12 to December 3, on 14 different days). Of the commits, 287 are not merge commits.
+- On `main`, 56 commits have a title starting with `Spec` (spec fixes made on their own), and 197 have a title starting with `Task <number>` (one per task).
+- 240 numbered tasks, 63 requirements and 89 correctness properties in the five specs.
 - CI runs lint, typecheck, tests and `cdk synth` on every pull request, and CD deploys the app to AWS after a merge to `main`.
-- The latest full test run: 1,474 tests passed and 58 were skipped, in 129 test files (1 more file is skipped; the skipped tests are the ones that need real AWS).
+- The latest full test run: 1,491 tests passed and 58 were skipped, in 132 test files (1 more file is skipped; the skipped tests are the ones that need real AWS).
