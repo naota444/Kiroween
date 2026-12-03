@@ -157,7 +157,7 @@ export function whatsThisSkip(state: WhatsThisPlaying, ctx: GameContext): Reduce
 
 /**
  * 参加者が抜けたとき。抜けた人を order から除く(出題の順番が詰まり、ラウンド数も減る)。
- * 今の出題者が抜けたときは、そのラウンドを飛ばして次へ進む(45 秒は待たない)。
+ * 今の出題者が抜けたときは、そのラウンドを飛ばして次へ進む(60 秒は待たない)。
  * 残りが2人未満になったら、続けられないので、そこまでの点数で終わる
  */
 export function whatsThisLeft(state: WhatsThisPlaying, who: PlayerKey, ctx: GameContext): Reduced {

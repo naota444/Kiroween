@@ -178,7 +178,7 @@ describe('GameService: game_start', () => {
 });
 
 describe('GameService: game_skip', () => {
-  it('45秒より前は何も返さず(エラーも送らない)、そのあとは成功して全員に game_state が届く', async () => {
+  it('60秒より前は何も返さず(エラーも送らない)、そのあとは成功して全員に game_state が届く', async () => {
     const { store, ports, clock, service } = await setup({ humans: 3 });
     await service.handle(conn(1), start);
     ports.clear();
@@ -333,7 +333,7 @@ describe('GameService: gateDrawing', () => {
 });
 
 describe('GameService: onLeft と sendViewTo', () => {
-  it('今のコマの人が抜けると、45秒を待たずに進み、残りの人に game_state が届く', async () => {
+  it('今のコマの人が抜けると、60秒を待たずに進み、残りの人に game_state が届く', async () => {
     const { store, ports, service } = await setup({ humans: 3 });
     await service.handle(conn(1), start);
     const game = (await store.getRoomById(ROOM_ID))?.game;

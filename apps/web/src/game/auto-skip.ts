@@ -1,7 +1,7 @@
 import type { ClientMessage, GameView, ParticipantIdentity } from '@doodle-nearby/core';
 import { useEffect, useRef, useState } from 'react';
 
-/** 45 秒の時刻(skipAvailableAt)のあと、自分の順番の分に足す余裕 */
+/** 60 秒の時刻(skipAvailableAt)のあと、自分の順番の分に足す余裕 */
 export const AUTO_SKIP_MARGIN_MS = 1_000;
 /** order の i 番目の人は、i × この値だけ遅らせる(全員が同時に送らない) */
 export const AUTO_SKIP_STAGGER_MS = 1_500;
@@ -29,7 +29,7 @@ type Options = {
 };
 
 /**
- * 45 秒たったら、画面が自動で game_skip を送る(プレイテスト 3、判断 36)。
+ * 60 秒たったら、画面が自動で game_skip を送る(プレイテスト 3、判断 36)。
  * playing で、自分が order にいるときだけ。version が変わる(場面が進む)たびに、予約し直す。
  * 送って AUTO_SKIP_RETRY_MS たっても version が変わらなければ送り直し、AUTO_SKIP_MAX_TRIES 回で止めて gaveUp にする。
  * サーバーは、早い送信と重複を、エラーなしで捨てる(画面は何も出さない)

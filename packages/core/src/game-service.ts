@@ -413,7 +413,7 @@ export class GameService {
         await this.publish(applied.room, applied.state, applied.effects, applied.previous);
       }
     } catch {
-      // 読み取りの失敗で、ほかの処理を止めない。reading のままなら、45 秒後の skip で進める
+      // 読み取りの失敗で、ほかの処理を止めない。reading のままなら、60 秒後の skip で進める
     }
   }
   /**

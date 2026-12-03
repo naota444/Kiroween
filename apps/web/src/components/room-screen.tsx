@@ -91,7 +91,7 @@ export function RoomScreen({
 }: Props) {
   const [enlargedId, setEnlargedId] = useState<string | null>(null);
   const role = roleOf(game, you);
-  // 45 秒たったら、画面が自動で game_skip を送る(あきらめたときだけ Skip ボタンを出す)
+  // 60 秒たったら、画面が自動で game_skip を送る(あきらめたときだけ Skip ボタンを出す)
   const autoSkip = useAutoSkip({ game, you, roomId, send: onSendMessage });
   const clock = useNow(now, 500);
   // 自動で拡大する絵(閉じられる)

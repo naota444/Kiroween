@@ -1,4 +1,9 @@
-import { MockAiWordReader, createManualClock, type ServerMessage } from '@doodle-nearby/core';
+import {
+  MockAiWordReader,
+  SKIP_AFTER_MS,
+  createManualClock,
+  type ServerMessage,
+} from '@doodle-nearby/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { createLocalServer, type LocalServer } from './server.js';
@@ -256,7 +261,7 @@ describe('createLocalServer: 人2人で遊ぶゲーム', () => {
     expect(refused.message).toBe('A game is in progress. You can join when it ends.');
     expect(c.ofType('room_joined')).toEqual([]);
 
-    // 45 秒たつ前の game_skip は、何も返さない。たったあと、2人が同時に送っても、1コマだけ進む
+    // 60 秒たつ前の game_skip は、何も返さない。たったあと、2人が同時に送っても、1コマだけ進む
     const skipBoth = () => {
       for (const socket of [first, second]) {
         socket.send(JSON.stringify({ type: 'game_skip', roomId: created.roomId }));
@@ -265,17 +270,17 @@ describe('createLocalServer: 人2人で遊ぶゲーム', () => {
     skipBoth();
     await sleep(150);
     expect(a.ofType('game_state').at(-1)?.view).toMatchObject({ phase: 'playing', round: 1 });
-    clock.advance(45_000);
+    clock.advance(SKIP_AFTER_MS);
     skipBoth();
     await a.waitFor('game_state', (m) => m.view.round === 2);
     await sleep(150);
     expect(a.ofType('game_state').filter((m) => m.view.round === 2)).toHaveLength(1);
     for (let round = 3; round <= 4; round += 1) {
-      clock.advance(45_000);
+      clock.advance(SKIP_AFTER_MS);
       skipBoth();
       await a.waitFor('game_state', (m) => m.view.round === round);
     }
-    clock.advance(45_000);
+    clock.advance(SKIP_AFTER_MS);
     skipBoth();
     await a.waitFor('game_state', (m) => m.view.phase === 'finished');
     await sleep(150);

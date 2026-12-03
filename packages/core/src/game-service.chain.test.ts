@@ -199,7 +199,7 @@ describe('GameService: picture_chain の読み取り', () => {
     expect(env.logs.some((l) => l.includes('ai_daily_cap_reached'))).toBe(true);
   });
 
-  it('遅れて届いた答えは捨てる(先に 45 秒の skip で進んでいる)', async () => {
+  it('遅れて届いた答えは捨てる(先に 60 秒の skip で進んでいる)', async () => {
     let release: (r: AiWordReadResult) => void = () => undefined;
     const slow: AiWordReader = {
       read: () => new Promise<AiWordReadResult>((resolve) => (release = resolve)),

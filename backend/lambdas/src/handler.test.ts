@@ -20,6 +20,7 @@ import {
   type ConnectionState,
   type RoomList,
   type ServerMessage,
+  SKIP_AFTER_MS,
 } from '@doodle-nearby/core';
 import fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
@@ -682,7 +683,7 @@ describe('createWsHandler: the room flow (auto skip, no joining during a game, S
     // an early game_skip and a repeated one do nothing and say nothing
     t.fake.sent.length = 0;
     await t.send('conn-bbbb', { type: 'game_skip', roomId });
-    t.clock.advance(45_000);
+    t.clock.advance(SKIP_AFTER_MS);
     await Promise.all([
       t.send('conn-aaaa', { type: 'game_skip', roomId }),
       t.send('conn-bbbb', { type: 'game_skip', roomId }),
@@ -692,7 +693,7 @@ describe('createWsHandler: the room flow (auto skip, no joining during a game, S
 
     // finish the story by skipping, then Stay twice
     for (let i = 0; i < 3; i += 1) {
-      t.clock.advance(45_000);
+      t.clock.advance(SKIP_AFTER_MS);
       await t.send('conn-aaaa', { type: 'game_skip', roomId });
     }
     expect(await game()).toMatchObject({ phase: 'finished' });

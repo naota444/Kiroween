@@ -7,7 +7,7 @@ import { identityFromKey, playerKey } from './game/types.js';
 import type { GameData } from './game/types.js';
 import { MemoryRoomStore } from './memory-room-store.js';
 import type { ErrorCode, ServerMessage } from './messages.js';
-import { COMMENT_INTERVAL_MS, type RoomMode } from './room-modes.js';
+import { COMMENT_INTERVAL_MS, SKIP_AFTER_MS, type RoomMode } from './room-modes.js';
 import type { ConnectionState, Room } from './room-types.js';
 import { createFakePorts, createSequentialIds } from './testing/room-service-fixture.js';
 
@@ -244,7 +244,7 @@ describe('GameService: whats_this の答えの correct', () => {
     const guesser = env.guessers[0]!;
     env.ports.clear();
     await env.say(guesser, 'zzzzz');
-    env.clock.advance(45_000);
+    env.clock.advance(SKIP_AFTER_MS);
     await env.service.handle(guesser.state, { type: 'game_skip', roomId: ROOM_ID });
     const sent = added(env.ports.sent.map((s) => s.message));
     expect(sent.length).toBeGreaterThan(0);

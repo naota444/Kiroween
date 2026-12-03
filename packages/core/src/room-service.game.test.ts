@@ -228,7 +228,7 @@ describe('RoomService + GameService: 絵の門番(要件 3.2)', () => {
 });
 
 describe('RoomService + GameService: 退出(要件 3.3、3.4)', () => {
-  it('描く番の人が退出すると、45秒を待たずに次の人へ進む', async () => {
+  it('描く番の人が退出すると、60秒を待たずに次の人へ進む', async () => {
     const env = setup();
     const { roomId, states } = await startedRoom(env, 3);
     const actor = await actorOf(env, roomId, states);

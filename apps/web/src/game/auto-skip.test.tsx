@@ -1,4 +1,9 @@
-import type { ClientMessage, GameView, ParticipantIdentity } from '@doodle-nearby/core';
+import {
+  SKIP_AFTER_MS,
+  type ClientMessage,
+  type GameView,
+  type ParticipantIdentity,
+} from '@doodle-nearby/core';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KEYS, chainView, judgingView, storyView, who, whatsThisView } from './test-support.js';
@@ -56,7 +61,7 @@ describe('autoSkipDelay', () => {
 
 describe('useAutoSkip(Property 29: 画面側)', () => {
   // storyView(3, 0, 10_000): stepStartedAt 10_000 なので、skipAvailableAt は 55_000。order は KEYS の順
-  const at = 10_000 + 45_000;
+  const at = 10_000 + SKIP_AFTER_MS;
 
   it('時刻の前は送らない。時刻 + 余裕で、1番目の人が送る', () => {
     vi.setSystemTime(at - 2_000);
@@ -97,11 +102,11 @@ describe('useAutoSkip(Property 29: 画面側)', () => {
     mounted.render(<Probe game={next} you={who(KEYS[1])} send={send} />);
     advance(AUTO_SKIP_MARGIN_MS + 2 * AUTO_SKIP_STAGGER_MS + 40_000);
     expect(send).not.toHaveBeenCalled();
-    // 新しい場面の時刻(at + 45 秒)を過ぎると、送る
-    vi.setSystemTime(at + 45_000);
+    // 新しい場面の時刻(at + 60 秒)を過ぎると、送る
+    vi.setSystemTime(at + SKIP_AFTER_MS);
     mounted.render(
       <Probe
-        game={{ ...next, version: 3, skipAvailableAt: at + 45_000 }}
+        game={{ ...next, version: 3, skipAvailableAt: at + SKIP_AFTER_MS }}
         you={who(KEYS[1])}
         send={send}
       />,

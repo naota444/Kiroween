@@ -608,7 +608,7 @@ CI(lint / typecheck / test / synth)は、各タスクの終わりに通る状態
     - テスト: Property 32、Property 26(終わり方)、Property 20(2人で最後まで)、Property 28(Reading は `finished` まで見えない)
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`
     - _Requirements: 7.2、7.7、7.8、7.9、7.11、7.12、7.14、7.15、8.1、8.5、13.14、14.14、14.17_
-  - [ ] 11.2 60 秒(core とテスト)
+  - [x] 11.2 60 秒(core とテスト)
     - 触るファイル: `packages/core/src/room-modes.ts`(`SKIP_AFTER_MS = 60_000`)、コードのコメントの「45 秒」、`45_000` や `44_999` を直に書いているテスト(core、local-server、Lambda、web)
     - テストは、できるだけ `SKIP_AFTER_MS` から計算する形にする(値を直に書かない)。境目(1 ms 前は断られ、ちょうどで受け付ける)は、全モード・全場面で確かめる
     - 判断 43

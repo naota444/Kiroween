@@ -166,7 +166,7 @@ describe('story の規則(お題つきの4コマ以上)', () => {
     });
   });
 
-  it('スキップ: 45秒後に今のコマが空(null)になり、次の人へ進む。ほかのコマの段階は変わらない', () => {
+  it('スキップ: 60秒後に今のコマが空(null)になり、次の人へ進む。ほかのコマの段階は変わらない', () => {
     const state = begin(5);
     const result = reduceGame(
       state,
@@ -183,7 +183,7 @@ describe('story の規則(お題つきの4コマ以上)', () => {
     );
   });
 
-  it('スキップは、45秒より前なら wrong_phase', () => {
+  it('スキップは、60秒より前なら wrong_phase', () => {
     expect(
       reduceGame(
         begin(3),
@@ -207,7 +207,7 @@ describe('story の規則(お題つきの4コマ以上)', () => {
   });
 
   describe('退出', () => {
-    it('今の人が抜けると、そのコマは空で、45秒を待たずに次の人へ進む', () => {
+    it('今の人が抜けると、そのコマは空で、60秒を待たずに次の人へ進む', () => {
       const state = begin(3);
       const [a, b] = state.order as [PlayerKey, PlayerKey, PlayerKey];
       const moved = reduceGame(state, { type: 'left', who: a, humansLeft: 2 }, makeCtx());
