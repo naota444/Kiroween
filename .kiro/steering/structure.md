@@ -7,7 +7,7 @@ inclusion: always
 npm workspaces のモノレポにする。
 
 ```
-Kiroween/            # リポジトリのルート(.kiro はここに置く)
+doodle-nearby/       # リポジトリのルート(.kiro はここに置く)
 ├─ apps/
 │  ├─ web/            # Vite + React。上下2画面の UI、キャンバス、部屋一覧
 │  └─ local-server/   # ローカル開発用 WebSocket サーバー(core を呼ぶだけ)

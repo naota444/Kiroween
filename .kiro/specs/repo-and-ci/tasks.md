@@ -131,6 +131,7 @@
     - 触るファイル: `infra/lib/constants.ts`(`GITHUB_REPO_NAME` を `'doodle-nearby'` に)、`infra/lib/constants.test.ts`、`infra/lib/github-oidc-stack.test.ts`(`EXPECTED_SUB`、スナップショット、古い `owner/repo` 形式でないことの確認を新しい名前で)、`.kiro/steering/structure.md`(木構造の1行目を `doodle-nearby/` に)
     - テスト: 信頼ポリシーの `StringEquals` の `sub` が、定数を使わずに書いた文字列 `repo:naota444@332404299/doodle-nearby@1455173037:ref:refs/heads/main` と完全一致する。`GITHUB_REPO` が `naota444/doodle-nearby`
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`、`npm.cmd run build`、`npm.cmd run synth -w infra`
+    - ※ 結果(2026-12-03。ルートで1つずつ順に実行した): `npm.cmd run lint`、`npm.cmd run typecheck`、`npm.cmd test`(1491 件が成功、58 件はスキップ。132 ファイル)、`npm.cmd run build` は成功した。`npm.cmd run synth -w infra` は、`AWS_EC2_METADATA_DISABLED=true` で AWS の認証情報なしに成功し、4つのスタックを出力した。`cdk.out/GithubOidcStack.template.json` の信頼ポリシーの `sub` は `repo:naota444@332404299/doodle-nearby@1455173037:ref:refs/heads/main` だった。`GithubOidcStack` はデプロイしていない(下の checkpoint が残っているので、6.5 は [x] にしない)
     - **checkpoint(人の作業)**: 所有者が、自分の認証情報で `cd infra && npx cdk deploy GithubOidcStack` を実行し、そのあとで CD を再実行して、認証が通ることを確かめる。CD は `GithubOidcStack` を更新しない(`'DoodleNearby*'` だけ)。デプロイと確認が済むまで、このタスクは [x] にしない
     - _Requirements: 6.3, 6.8_
 - [x] 7. 【トラック C】.gitignore
