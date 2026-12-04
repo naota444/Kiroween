@@ -100,6 +100,13 @@ export function CanvasPad({
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, w, h);
       },
+      // 1つ戻る(undo): 操作の前の画素を丸ごと写し、戻すときに書き戻す(local-prototype 決定事項 8)
+      snapshot() {
+        return ctx.getImageData(0, 0, w, h);
+      },
+      restore(snapshot: unknown) {
+        ctx.putImageData(snapshot as ImageData, 0, 0);
+      },
     };
 
     engineRef.current = new PadEngine(renderer, w, h);
@@ -192,6 +199,8 @@ export function CanvasPad({
     if (prevSendStatus.current === 'sending' && sendStatus === 'idle') {
       setTimeout(() => {
         engineRef.current?.clearAll();
+        // 受理のあとの消去は、戻せる操作にしない(要件 2.17)
+        engineRef.current?.resetHistory();
         setHasContent(false);
         setSendError(null);
       }, 500);

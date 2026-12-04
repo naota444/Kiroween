@@ -9,6 +9,8 @@ function makeRenderer(): Renderer {
     drawDot: vi.fn(),
     drawLine: vi.fn(),
     clear: vi.fn(),
+    snapshot: vi.fn(),
+    restore: vi.fn(),
   };
 }
 

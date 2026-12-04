@@ -502,7 +502,7 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`。見た目は PC とスマホで目視する
     - _Requirements: 2.3, 2.13_
 
-  - [ ] 6.8 `PadEngine` と `Renderer` に、戻せる履歴と undo を足す
+  - [x] 6.8 `PadEngine` と `Renderer` に、戻せる履歴と undo を足す
     - 触るファイル: `apps/web/src/canvas/pad-engine.ts`(`UNDO_LIMIT = 10`、`canUndo`、`undo()`、`resetHistory()`。`Renderer` に `snapshot()` / `restore()`)、`apps/web/src/components/canvas-pad.tsx`(`snapshot` は `getImageData`、`restore` は `putImageData`。送った絵が受理されて消したら `resetHistory()`)、`apps/web/src/canvas/pad-engine.test.ts`、`pad-engine` の偽の `Renderer` を使うテスト
     - 範囲の中で始まった `pointerDown`(ペン、消しゴム、塗りつぶし)と `clearAll` の直前に、画素と `hasContent` を積む。範囲の外で始まった操作は積まない。上限は 10 件で、古いものから捨てる。undo で `hasContent` も戻す(送信ボタンの有効/無効も戻る)。ツール・色・太さは変えない。redo は作らない
     - サーバー、`packages/core`、`backend`、`infra`、メッセージ型、送る絵の形式は変えない。描きかけの絵の自動送信(room-modes 判断 44)は変えない
