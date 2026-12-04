@@ -876,6 +876,8 @@ export type Renderer = {
   dot(x: number, y: number, color: string, width: number): void;
   segment(x0: number, y0: number, x1: number, y1: number, color: string, width: number): void;
   clear(): void;
+  snapshot(): unknown; // 1つ戻る(undo)のために、いまの画素を写して返す(本番は ImageData)
+  restore(snapshot: unknown): void; // snapshot で写した画素に書き戻す
 };
 export type PadSettings = { tool: Tool; colorIndex: 0 | 1 | 2; widthIndex: 0 | 1 | 2 };
 
@@ -887,7 +889,10 @@ export class PadEngine {
   pointerDown(x: number, y: number): void; // 点を描く(要件 2.6)。塗りつぶしのときは、その点から塗る(要件 2.13)
   pointerMove(x: number, y: number): void; // 線をつなぐ(要件 2.5、2.7)。境界の外に出たら、境界の点で線を終える(要件 2.10)
   pointerUp(): void;
-  clearAll(): void; // ツール・色・太さは変えない(要件 2.8)
+  clearAll(): void; // ツール・色・太さは変えない(要件 2.8)。1つ戻れる操作として履歴に積む
+  readonly canUndo: boolean; // 戻せる操作があるか(undo ボタンの有効/無効。要件 2.15)
+  undo(): void; // 直前の1操作の前の画素と hasContent に戻す(要件 2.14、2.16)
+  resetHistory(): void; // 戻せる履歴を空にする(送った絵が受理されてキャンバスを消したとき。要件 2.17)
 }
 ```
 
@@ -896,6 +901,7 @@ export class PadEngine {
 - **キャンバス要素**(`CanvasPad`): `pointerdown` / `pointermove` / `pointerup` / `pointercancel`(Pointer Events)、`setPointerCapture`。CSS で `touch-action: none` を指定し、`pointerdown` で `preventDefault()` する(要件 2.9)。
 - **サイズ**: マウント時に1度だけ、表示サイズ × `min(devicePixelRatio, 2)` で内部の解像度を決める。以降、表示の大きさが変わっても内部の解像度は変えない(変えるとキャンバスが消える。アドレスバーの出入りでビューポートの高さが変わるため)。ポインターの座標は、`getBoundingClientRect` の幅と内部の幅の比で換算する。
 - **送信ボタン**: `hasContent` が `false` の間は `disabled`(要件 2.11、2.12、3.6)。送信中も `disabled`。
+- **1つ戻る(undo)**(要件 2.14〜2.18): `PadEngine` が、操作を始める直前の状態(`Renderer.snapshot()` で写した画素と、そのときの `hasContent`)を履歴に積む。積むのは、範囲の中で始まった `pointerDown`(ペンと消しゴムの1ストロークの始まり、塗りつぶし1回)と、`clearAll` の直前だけ。範囲の外で始まった `pointerDown`(何も描かない)は積まない。`pointerMove` と `pointerUp` は積まない(1ストロークは1操作)。履歴は最大 10 件(`UNDO_LIMIT`)で、11 件目を積むときは最も古いものを捨てる。`undo()` は最後に積んだ状態を取り出し、`Renderer.restore()` で画素を書き戻し、`hasContent` もその値に戻す。ツール・色・太さは変えない。履歴が空なら何もしない。redo は作らない。送った絵が受理されてキャンバスを消すとき(500ms 以内の消去)は、`clearAll()` のあとに `resetHistory()` を呼び、受理のあとの消去は戻せる操作にしない。`CanvasPad` は `Renderer.snapshot()` を `ctx.getImageData(0, 0, w, h)`、`restore()` を `ctx.putImageData(snapshot, 0, 0)` で作る。1件は内部解像度の画素(最大で 512×512 程度 × 4 バイト)で、10 件でも数 MB に収まる。描きかけの絵の自動送信(room-modes 判断 44)は、送る瞬間のキャンバスをそのまま書き出すので、undo の影響は受けない(戻したあとの絵が送られる)。サーバー、メッセージ型、送る絵の形式は変えない
 - **送信**(要件 3.1〜3.5): `getImageData` → `exportDrawing`(8.7)→ `DrawingSubmit{ roomId, imageData, imageKey: null }` を送る。`send_started` で10秒のタイマーを開始する。受理の合図は `drawing_added`(8.2)。受理されたらキャンバスを消す(500ms以内)。`error` または10秒の時間切れなら、描いた内容を残し、`Your drawing wasn't sent. Please try again.` を出し、もう一度押せる。`exportDrawing` が `blank` を返したら、`Draw something first.` を出す。
 - 遅れて届いた `drawing_added`(時間切れの後)は、通常の他人の絵と同じく共有ボードに出る。送り直した場合に、同じ絵が2回出ることがある(まれ。許容する)。
 
@@ -1204,6 +1210,12 @@ export default defineConfig({
 
 **Validates: Requirements 5.2, 5.5, 5.11**
 
+### Property 29: 1つ戻る(undo)は、その操作の前に戻す
+
+*For any* 操作の列(範囲の中と外での `pointerDown` / `pointerMove` / `pointerUp`、塗りつぶし、`clearAll`、ツール・色・太さの変更)のあとに、`k` 回(`k ≤ 10`、かつ履歴に積まれた操作の数以下)の `undo()` をすると、画素と `hasContent` は、最後の `k` 個の操作の前と同じになる。ツール・色・太さは変わらない。履歴に積まれる操作は 10 件までで、`canUndo` は履歴が空でないときだけ true。`resetHistory()` のあとは `canUndo` が false で、`undo()` は何も変えない。
+
+**Validates: Requirements 2.14, 2.15, 2.16, 2.17**
+
 ## Error Handling
 
 | 場面 | 動作 |
@@ -1280,7 +1292,7 @@ export default defineConfig({
 - **PNG の変換(要件 13.8)**: `canvas/png/*.test.ts`。ブラウザの `canvas` に触れない純関数なので、jsdom に `canvas` がなくても動く。ファイルの先頭に `// @vitest-environment node` を付け、jsdom の Realm の違いによる `Uint8Array` の不一致を避ける。ケース: 512 を超える元(幅、高さ、両方)、512 以下の元、極端な縦長・横長、すべて白(`blank`)、ノイズ(最悪のサイズ)。各ケースで、PNG の署名と IHDR の寸法が512以下、縦横比が保たれること、`node:zlib` で展開した索引画素が期待どおりであること。Property 19、20。
 - **リデューサー**: Property 23〜25 と、遷移の例示(入口 → 部屋 → 入口、接続の切断、送信の成功・失敗・時間切れ)。
 - **テンキー**: Property 22。
-- **描画エンジン**: Property 21 と、点(タップ)、消しゴム、境界の例示。偽の `Renderer` で命令を記録する。
+- **描画エンジン**: Property 21 と、点(タップ)、消しゴム、境界の例示。偽の `Renderer` で命令を記録する。1つ戻る(undo)は Property 29 と例示(全消しを戻す、上限 10 件、範囲の外の操作は積まない、受理のあとは戻せない)。偽の `Renderer` に小さな画素の配列を持たせ、`snapshot` / `restore` で写す。
 - **位置情報**: `requestGeohash` を偽の `geolocation` と偽のタイマー(`vi.useFakeTimers`)で。許可、拒否、`geolocation` なし、10秒の時間切れ。Property 28。
 - **接続ラッパー**: 偽の `WebSocket` で、`onMessage` に `parseServerMessage` に成功したものだけが届くこと、`onClose` が呼ばれること。Property 27。
 - **画面の静的な確認**: 全画面(入口の各状態、部屋)の `renderToString` に、`<input`、`<textarea`、`contenteditable`、`<audio`、`<video` がないこと(要件 1.3、1.5、14.4)。ソースに `getUserMedia` がないこと(要件 1.6)。`labels.ts` と `error-messages.ts` の文言に日本語の文字(ひらがな、カタカナ、漢字)がないこと(要件 1.4)。
@@ -1314,6 +1326,7 @@ export default defineConfig({
 | 1.3、1.5、1.6 文字入力・音・カメラなし | 全コンポーネント(`button` だけ) | 静的な確認 |
 | 1.4 英語 | `labels.ts`、`error-messages.ts` | 静的な確認 |
 | 2.1〜2.12 キャンバス | `PadEngine`、`CanvasPad`、`Toolbar`、`palette.ts` | Property 21、例示 |
+| 2.14〜2.18 1つ戻る(undo) | `PadEngine`(履歴)、`Renderer.snapshot` / `restore`、`CanvasPad`、`ColorPalette`(undo ボタン) | Property 29、例示 |
 | 3.1〜3.7 絵の送信 | `canvas/png/*`、`CanvasPad`、`reducer`(`send`)、`RoomService`(予算の検査) | Property 18〜20、リデューサー |
 | 4.1〜4.9 共有ボード | `SharedBoard`、`NameTag`、`reducer`、`identity-view.ts` | Property 23、24、例示 |
 | 5.1〜5.5、5.11 位置と入口 | `request-geohash.ts`、`EntryScreen`、`RoomListView` | Property 5、28、例示 |
@@ -1354,3 +1367,4 @@ export default defineConfig({
 | 5 | 1 MiB を超える入力で `ws` が接続を閉じることは許容し、README に書く |
 | 6 | 同じ接続元 IP の部屋を優先する機能は、この Spec では作らない |
 | 7 | `runRoomStoreContract` は第3引数 `{ deletesImmediately: boolean }` を必須で受け取る。`true` のときだけ「`deleteExpired` の後に `getRoomById` / `getRoomByCode` が `null`、絵が消える(消した部屋の一覧も返す)」を検査する。期限切れ番号の再利用(`deleteExpired` の前後どちらでも)、`deleteExpired` が例外にならないこと(削除対象がなくても)、期限内の部屋と絵が読めることは、すべてのストアで必須。`MemoryRoomStore` は `true`。`DynamoDbRoomStore`(aws-deploy)は `false` の想定。理由: TTL による削除は遅れうる。位置なしの部屋は GSI にないため、すぐ探すには Scan が要る。Lambda には `sweepExpired` を呼ぶタイマーがない。期限切れの部屋を見せないことは `RoomService` の読み取り時の判定(`expiresAt <= now`)が保証する |
+| 8 | 1つ戻る(undo)は、操作の前の画素を丸ごと写して戻す(`ImageData`。最大 10 件)。描画命令を記録して最初から描き直す方式は、塗りつぶしと消しゴムの結果を同じに再現するのが難しく、命令が増えるほど遅くなるので使わない。履歴は `PadEngine` に持ち、画素の写しと書き戻しは `Renderer` に任せる(`PadEngine` を DOM に依存させないため)。redo は作らない(締め切りが近いため、範囲を絞る) |
