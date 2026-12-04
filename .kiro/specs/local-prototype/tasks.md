@@ -440,7 +440,7 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     - 公開 URL のスモークテストは 2026-12-01 に通っている。PC とスマホで、片方が描いた絵がもう片方の画面に出ることは、aws-deploy 7.2 で確認済みである
     - **所有者の確認が必要(確かめられていないため、5 は [x] にしない)**: ① `@vitejs/plugin-basic-ssl` で、PC の `https://localhost:5173` とスマホの LAN の IP で開けること ② iOS Safari と Android Chrome で、証明書の警告のあとに `navigator.geolocation` が使えること、位置情報を許可しない端末で部屋番号の参加ができること ③ 実機の手描きの絵の `imageData` が 30,000 文字以内であること ④ dev で `ngeohash` の事前バンドルによるリロードが起きないこと ⑤ 画面のレイアウト(上下 50%±5、360〜430px で横スクロールなし、タッチでスクロール・ズームしない)。保留しているタスクの有無も、所有者が確認する
 
-- [x] 6. 【グループ W: 追加】額縁、レトロ調 GUI、色の追加、キャンバスの拡大、太い線、塗りつぶし
+- [ ] 6. 【グループ W: 追加】額縁、レトロ調 GUI、色の追加、キャンバスの拡大、太い線、塗りつぶし、1つ戻る(undo)
   - 要件 1〜5 に加える追加作業。`apps/web` だけを触り、`packages/core` とサーバーには触れない。文字入力は作らない(`product.md` の方針どおり)。
 
   - [x] 6.1 描ける範囲を額縁で示す
@@ -502,6 +502,27 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     - 完了の確認: `npm.cmd test`、`npm.cmd run typecheck`、`npm.cmd run lint`、`npm.cmd run build`。見た目は PC とスマホで目視する
     - _Requirements: 2.3, 2.13_
 
+  - [x] 6.8 `PadEngine` と `Renderer` に、戻せる履歴と undo を足す
+    - 触るファイル: `apps/web/src/canvas/pad-engine.ts`(`UNDO_LIMIT = 10`、`canUndo`、`undo()`、`resetHistory()`。`Renderer` に `snapshot()` / `restore()`)、`apps/web/src/components/canvas-pad.tsx`(`snapshot` は `getImageData`、`restore` は `putImageData`。送った絵が受理されて消したら `resetHistory()`)、`apps/web/src/canvas/pad-engine.test.ts`、`pad-engine` の偽の `Renderer` を使うテスト
+    - 範囲の中で始まった `pointerDown`(ペン、消しゴム、塗りつぶし)と `clearAll` の直前に、画素と `hasContent` を積む。範囲の外で始まった操作は積まない。上限は 10 件で、古いものから捨てる。undo で `hasContent` も戻す(送信ボタンの有効/無効も戻る)。ツール・色・太さは変えない。redo は作らない
+    - サーバー、`packages/core`、`backend`、`infra`、メッセージ型、送る絵の形式は変えない。描きかけの絵の自動送信(room-modes 判断 44)は変えない
+    - テスト: Property 29(fast-check。偽の `Renderer` に小さな画素の配列を持たせる)、全消しを戻せる、11 件目を積むと最も古いものが捨てられる、範囲の外の操作は積まない、`resetHistory()` のあとは戻せない、undo でツール・色・太さが変わらない
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npx vitest run`、`npm.cmd run build`
+    - _Requirements: 2.14, 2.15, 2.16, 2.17, 2.18_
+
+  - [x] 6.9 色のパレットのいちばん下に undo ボタンを置く
+    - **画面の設計を先に出して、承認を得る**(`implementation-workflow.md`)
+    - 触るファイル: `apps/web/src/components/color-palette.tsx`(undo ボタン。アイコン「↶」、`aria-label` は `Undo`、戻せないときは `disabled`)、`apps/web/src/components/canvas-pad.tsx`(`canUndo` を渡し、押したら `undo()` して `hasContent` を更新する)、`apps/web/src/labels.ts`(文言)、`apps/web/src/styles/room.css`、テスト。`docs/judges.md` や `README.md` に描画ツールの説明があれば、undo を1行足す
+    - 細いスマホ(幅 360px)の縦向きで、パレットと額縁がはみ出さないこと。PC の横長の画面(6.5)でも置き場所が崩れないこと
+    - テスト: undo ボタンがパレットの中で色の後ろにあること、`aria-label` が `Undo`、戻せないときは無効で、描くと有効になり、押すと前の状態に戻ること
+    - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npx vitest run`、`npm.cmd run build`
+    - _Requirements: 2.14, 2.15_
+
+  - [ ] 6.10 チェックポイント(1つ戻る)
+    - ※ 結果: `npm.cmd run lint`、`npm.cmd run typecheck`、`npx vitest run`(1503 件が成功、58 件はスキップ。133 ファイル)、`npm.cmd run build` が通った。パレットの大きさは headless Edge で測った(台紙が 250px 以下で2列。高さ 735px の画面で色 36×47px、undo 76×43px。PC 430×900 で色 36×33px、undo 36×29px。どの画面でもパレットと額縁ははみ出さない)。スマホの縦向きと PC での確認は人が行う。まだ確認されていないので、6.10 は [x] にしない
+    - `npm.cmd run lint`、`npm.cmd run typecheck`、`npx vitest run`、`npm.cmd run build` がルートで通ること。スマホの縦向き(幅 360px を含む)と PC での確認(undo ボタンの位置と見た目、ペン・消しゴム・塗りつぶし・全消しを戻せること、10 回まで戻せること、送信が受理されたあとは戻せないこと)は、人が行う。確認されるまで [x] にしない
+    - _Requirements: 2.14, 2.15, 2.16, 2.17, 2.18_
+
 ## Notes
 
 - タスクに `*` が付いたサブタスクは任意で、日程が厳しいときは省ける。必須のテストは、上の表の6つ(1.4、1.6、3.5、4.6、4.9、4.11)だけである
@@ -538,7 +559,10 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     { "id": 18, "tasks": ["6.4"] },
     { "id": 19, "tasks": ["6.5"] },
     { "id": 20, "tasks": ["6.6"] },
-    { "id": 21, "tasks": ["6.7"] }
+    { "id": 21, "tasks": ["6.7"] },
+    { "id": 22, "tasks": ["6.8"] },
+    { "id": 23, "tasks": ["6.9"] },
+    { "id": 24, "tasks": ["6.10"] }
   ]
 }
 ```

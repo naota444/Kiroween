@@ -79,6 +79,8 @@ export const LABELS = {
   erase: 'Erase',
   fill: 'Fill',
   clear: 'Clear',
+  undo: 'Undo', // 1つ戻る(local-prototype 要件 2.14)。ボタンは undoIcon を出し、この文言は aria-label
+  undoIcon: '\u21b6',
   drawSomethingFirst: 'Draw something first.',
   drawingNotSent: "Your drawing wasn't sent. Please try again.",
   cantShowDrawing: "Can't show this drawing",

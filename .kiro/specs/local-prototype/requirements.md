@@ -81,6 +81,11 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
 11. WHILE the Canvas_Pad has no drawn content, THE Web_App SHALL disable the send button.
 12. WHILE the Canvas_Pad has drawn content, THE Web_App SHALL enable the send button.
 13. WHEN a participant taps the Canvas_Pad inside its boundary with the fill tool selected, THE Canvas_Pad SHALL fill the connected area of similar color around the tapped point with the selected pen color, and SHALL NOT change any content outside that area. The fill tool SHALL NOT draw a stroke while the finger moves.
+14. THE Canvas_Pad SHALL provide an undo button. WHEN a participant presses the undo button, THE Canvas_Pad SHALL return to the state just before the last operation, where one operation is one pen stroke, one eraser stroke, one fill, or one clear-all.
+15. THE Canvas_Pad SHALL keep the states of at most the last 10 operations to undo, and SHALL discard older states. WHILE there is no operation to undo, THE Web_App SHALL disable the undo button.
+16. WHEN the Canvas_Pad undoes an operation, whether it has drawn content (and so whether the send button is enabled, requirements 2.11 and 2.12) SHALL return to the state just before that operation as well, and the tool, color, and width selections SHALL remain unchanged.
+17. WHEN a drawing has been sent and accepted and the Canvas_Pad has been cleared (requirement 3.3), THE Canvas_Pad SHALL empty the states to undo.
+18. THE Canvas_Pad SHALL NOT provide redo.
 
 ---
 

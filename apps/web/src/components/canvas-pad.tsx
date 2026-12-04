@@ -50,6 +50,7 @@ export function CanvasPad({
     widthIndex: 0,
   });
   const [hasContent, setHasContent] = useState(false);
+  const [canUndo, setCanUndo] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
 
   // マウント時に1度だけ内部解像度を決める
@@ -100,6 +101,13 @@ export function CanvasPad({
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, w, h);
       },
+      // 1つ戻る(undo): 操作の前の画素を丸ごと写し、戻すときに書き戻す(local-prototype 決定事項 8)
+      snapshot() {
+        return ctx.getImageData(0, 0, w, h);
+      },
+      restore(snapshot: unknown) {
+        ctx.putImageData(snapshot as ImageData, 0, 0);
+      },
     };
 
     engineRef.current = new PadEngine(renderer, w, h);
@@ -122,6 +130,7 @@ export function CanvasPad({
     setSendError(null); // 描き始めたら、前のエラー文言は消す
     engineRef.current?.pointerDown(x, y);
     setHasContent(engineRef.current?.hasContent ?? false);
+    setCanUndo(engineRef.current?.canUndo ?? false);
   }
 
   function handlePointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
@@ -144,6 +153,14 @@ export function CanvasPad({
   function handleClearAll() {
     engineRef.current?.clearAll();
     setHasContent(false);
+    setCanUndo(engineRef.current?.canUndo ?? false);
+    setSendError(null);
+  }
+  /** 1つ戻る。描いた内容があるか(Send の有効/無効)も、その時点に戻る(要件 2.16) */
+  function handleUndo() {
+    engineRef.current?.undo();
+    setHasContent(engineRef.current?.hasContent ?? false);
+    setCanUndo(engineRef.current?.canUndo ?? false);
     setSendError(null);
   }
 
@@ -192,7 +209,10 @@ export function CanvasPad({
     if (prevSendStatus.current === 'sending' && sendStatus === 'idle') {
       setTimeout(() => {
         engineRef.current?.clearAll();
+        // 受理のあとの消去は、戻せる操作にしない(要件 2.17)
+        engineRef.current?.resetHistory();
         setHasContent(false);
+        setCanUndo(false);
         setSendError(null);
       }, 500);
       if (timerRef.current !== null) {
@@ -240,6 +260,8 @@ export function CanvasPad({
           onSelect={(colorIndex) =>
             handleSet({ tool: toolAfterColorPick(settings.tool), colorIndex })
           }
+          canUndo={canUndo}
+          onUndo={handleUndo}
         />
       </div>
       <Toolbar

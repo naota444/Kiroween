@@ -326,6 +326,35 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* 1つ戻る(undo)。色の丸と同じ大きさで、色のあとに少し間を空けて置く(local-prototype タスク 6.9) */
+.color-palette__undo {
+  min-width: 0;
+  min-height: 0;
+  margin-top: 4px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 700 18px/1 var(--font-mono);
+  color: var(--ink);
+  background: var(--btn);
+  border: 3px solid var(--ink);
+  border-radius: 3px;
+  box-shadow:
+    inset 2px 2px 0 rgb(255 255 255 / 40%),
+    inset -2px -2px 0 rgb(0 0 0 / 25%);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.color-palette__undo:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.color-palette__undo:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 0;
+}
 /* 暗い台紙の上なので、選んでいる色には白い輪を付ける */
 .color-palette__swatch--active,
 .color-palette__swatch:focus-visible {
@@ -333,15 +362,18 @@
   outline-offset: 0;
 }
 
-/* 台紙が低くて、1列だと色が 24px 未満になるときは2列にする(1つが 50px 前後になる) */
-@container (max-height: 220px) {
+/* 台紙が低くて、1列だと色と undo が 24px 未満になるときは2列にする(undo は2列にまたがる)。
+   境目は、undo を足したので 220px から 250px に上げた(タスク 6.9。高さ 735px のブラウザで、1列だと undo が 20px になったため) */
+@container (max-height: 250px) {
   .canvas-frame {
     --palette-w: 76px;
   }
-
   .color-palette {
     width: 76px;
     grid-template-columns: 1fr 1fr;
+  }
+  .color-palette__undo {
+    grid-column: 1 / -1;
   }
 }
 

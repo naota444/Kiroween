@@ -16,7 +16,15 @@ export interface Renderer {
   drawDot(x: number, y: number, color: string, width: number): void;
   drawLine(x1: number, y1: number, x2: number, y2: number, color: string, width: number): void;
   clear(): void;
+  /** 1つ戻る(undo)のために、いまの画素を写して返す(本番は ImageData)。PadEngine は中身を見ない */
+  snapshot(): unknown;
+  /** snapshot() で写した画素に書き戻す */
+  restore(snapshot: unknown): void;
 }
+/** 1つ戻る(undo)で戻せる操作の数の上限(要件 2.15) */
+export const UNDO_LIMIT = 10;
+/** 戻せる1操作ぶんの記録: 操作の直前の画素と hasContent */
+type UndoEntry = { snapshot: unknown; hasContent: boolean };
 
 // ---------------------------------------------------------------------------
 // Tool type
@@ -56,7 +64,8 @@ export class PadEngine {
   private prevY: number = 0;
 
   private _hasContent: boolean = false;
-
+  /** 戻せる操作の履歴(古い順。最大 UNDO_LIMIT 件) */
+  private history: UndoEntry[] = [];
   constructor(
     private readonly renderer: Renderer,
     private readonly width: number,
@@ -67,6 +76,10 @@ export class PadEngine {
 
   get hasContent(): boolean {
     return this._hasContent;
+  }
+  /** 戻せる操作があるか(undo ボタンの有効/無効。要件 2.15) */
+  get canUndo(): boolean {
+    return this.history.length > 0;
   }
 
   // ---- Tool settings ----
@@ -87,7 +100,8 @@ export class PadEngine {
       this.outOfBounds = true;
       return;
     }
-
+    // 範囲の中で始まった操作(ペンと消しゴムの1ストローク、塗りつぶし1回)は、始める前の状態を積む
+    this.remember();
     // 塗りつぶしは、タップした点から1回だけ塗る。太さは使わず、ドラッグしても線は引かない
     if (this.tool === 'fill') {
       this.renderer.fill(x, y, this.colorIndex);
@@ -134,12 +148,33 @@ export class PadEngine {
   // ---- Clear ----
 
   clearAll(): void {
+    this.remember(); // 全消しも1つ戻れる操作(押し間違いを戻すため)
     this.renderer.clear();
     this._hasContent = false;
     // ツール・色・太さは変えない
   }
 
+  // ---- Undo(要件 2.14〜2.18) ----
+  /** 直前の1操作の前の画素と hasContent に戻す。ツール・色・太さは変えない。戻せる操作がなければ何もしない */
+  undo(): void {
+    const entry = this.history.pop();
+    if (entry === undefined) return;
+    this.renderer.restore(entry.snapshot);
+    this._hasContent = entry.hasContent;
+    // 描いている途中で戻したら、そのストロークはそこで終える
+    this.pressing = false;
+    this.outOfBounds = false;
+  }
+  /** 戻せる履歴を空にする(送った絵が受理されて、キャンバスを消したとき。要件 2.17) */
+  resetHistory(): void {
+    this.history = [];
+  }
   // ---- Private helpers ----
+  /** いまの状態を履歴に積む。上限を超えたら、最も古いものを捨てる。redo は作らない */
+  private remember(): void {
+    this.history.push({ snapshot: this.renderer.snapshot(), hasContent: this._hasContent });
+    if (this.history.length > UNDO_LIMIT) this.history.shift();
+  }
 
   private isInBounds(x: number, y: number): boolean {
     return x >= 0 && x <= this.width && y >= 0 && y <= this.height;
