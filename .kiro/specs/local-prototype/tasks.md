@@ -519,6 +519,7 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     - _Requirements: 2.14, 2.15_
 
   - [ ] 6.10 チェックポイント(1つ戻る)
+    - ※ 結果: `npm.cmd run lint`、`npm.cmd run typecheck`、`npx vitest run`(1503 件が成功、58 件はスキップ。133 ファイル)、`npm.cmd run build` が通った。パレットの大きさは headless Edge で測った(台紙が 250px 以下で2列。高さ 735px の画面で色 36×47px、undo 76×43px。PC 430×900 で色 36×33px、undo 36×29px。どの画面でもパレットと額縁ははみ出さない)。スマホの縦向きと PC での確認は人が行う。まだ確認されていないので、6.10 は [x] にしない
     - `npm.cmd run lint`、`npm.cmd run typecheck`、`npx vitest run`、`npm.cmd run build` がルートで通ること。スマホの縦向き(幅 360px を含む)と PC での確認(undo ボタンの位置と見た目、ペン・消しゴム・塗りつぶし・全消しを戻せること、10 回まで戻せること、送信が受理されたあとは戻せないこと)は、人が行う。確認されるまで [x] にしない
     - _Requirements: 2.14, 2.15, 2.16, 2.17, 2.18_
 
