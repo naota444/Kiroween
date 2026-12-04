@@ -45,6 +45,15 @@ describe('CanvasPad のパレット', () => {
     expect(toolbarHtml).not.toContain('toolbar__color');
   });
 
+  it('パレットのいちばん下に undo ボタンがあり、最初は戻せる操作がないので押せない', () => {
+    const html = render();
+    const palette = html.slice(
+      html.indexOf('class="color-palette"'),
+      html.indexOf('class="toolbar"'),
+    );
+    expect(palette).toMatch(/class="color-palette__undo" disabled=""[^>]*aria-label="Undo"/);
+    expect(html.slice(html.indexOf('class="toolbar"'))).not.toContain('color-palette__undo');
+  });
   it('最初はペンの1番目の色(黒)が選ばれている', () => {
     expect(render()).toMatch(/aria-label="black" aria-pressed="true"/);
   });

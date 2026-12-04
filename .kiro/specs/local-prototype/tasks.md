@@ -510,7 +510,7 @@ AWS を使わずに、スマホ2台(または PC とスマホ)で「近くの部
     - 完了の確認: `npm.cmd run lint`、`npm.cmd run typecheck`、`npx vitest run`、`npm.cmd run build`
     - _Requirements: 2.14, 2.15, 2.16, 2.17, 2.18_
 
-  - [ ] 6.9 色のパレットのいちばん下に undo ボタンを置く
+  - [x] 6.9 色のパレットのいちばん下に undo ボタンを置く
     - **画面の設計を先に出して、承認を得る**(`implementation-workflow.md`)
     - 触るファイル: `apps/web/src/components/color-palette.tsx`(undo ボタン。アイコン「↶」、`aria-label` は `Undo`、戻せないときは `disabled`)、`apps/web/src/components/canvas-pad.tsx`(`canUndo` を渡し、押したら `undo()` して `hasContent` を更新する)、`apps/web/src/labels.ts`(文言)、`apps/web/src/styles/room.css`、テスト。`docs/judges.md` や `README.md` に描画ツールの説明があれば、undo を1行足す
     - 細いスマホ(幅 360px)の縦向きで、パレットと額縁がはみ出さないこと。PC の横長の画面(6.5)でも置き場所が崩れないこと
